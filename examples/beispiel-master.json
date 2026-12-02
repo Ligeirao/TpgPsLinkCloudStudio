@@ -1,0 +1,56 @@
+{
+  "metadata": {
+    "id": "3f0c2a8e-6b1d-4c7a-9e55-0a1b2c3d4e5f",
+    "name": "900 - MASTER - Beispiel Projektabgleich",
+    "description": "Beispieljob für das Studio: liest Projekte, gleicht sie ab und schreibt Änderungen zurück."
+  },
+  "blocks": [
+    {
+      "id": "1",
+      "actions": [
+        "SetParameter",
+        { "id": "SP_Empfaenger", "input": { "value": "'team@example.com'" }, "output": { "result": { "targetParameter": "@Empfaenger" } } },
+        "ExecuteBlock",
+        { "id": "C1_Laden", "input": { "blockId": "laden" } },
+        "If",
+        { "id": "IF_HatDaten", "input": { "condition": "(SELECT COUNT(*) FROM Projekte) > 0", "thenBlockId": "abgleichen", "elseBlockId": "leer" } },
+        "SendMail",
+        { "id": "MAIL_Fertig", "input": { "to": "@Empfaenger", "subject": "'Beispieljob fertig'", "body": "Geschrieben: @(SELECT COUNT(*) FROM MaintainResult)@" } }
+      ]
+    },
+    {
+      "id": "laden",
+      "actions": [
+        "QueryOData",
+        { "id": "ODATA_Projekte", "input": { "systemLink": "PPP", "entity": "tpg_projects", "select": "tpg_projectid,tpg_name,statecode", "filter": "'statecode eq 0'" }, "output": { "result": { "targetParameter": "@Projekte" } } },
+        "ExecuteSapRfc",
+        { "id": "RFC_Auftraege", "input": { "systemLink": "SAP", "rfcCalls": [ { "name": "BAPI_ALM_ORDER_GET_DETAIL", "inputParameters": [ { "name": "NUMBER", "expressionOrQuery": "'000000377534'" } ] } ] }, "output": { "ET_HEADER": { "targetParameter": "@SapAuftraege" } } },
+        "For",
+        { "id": "FOR_Seiten", "input": { "fromValue": 1, "toValue": 3, "step": 1, "valueParameterName": "@Seite", "doBlockId": "seite" } }
+      ]
+    },
+    {
+      "id": "seite",
+      "actions": [
+        "Query",
+        { "id": "Q_Seite", "input": { "query": "SELECT * FROM SapAuftraege" }, "output": { "result": { "targetParameter": "@SapSeite" } } }
+      ]
+    },
+    {
+      "id": "abgleichen",
+      "actions": [
+        "AnalyzeDifferences",
+        { "id": "DIFF_Projekte", "input": { "left": "@SapAuftraege", "right": "@Projekte", "match": "_right.tpg_name = _left.KTEXT", "mapCases": [ { "condition": "_isUpdate", "mappings": [ { "rightColumnName": "tpg_name", "valueExpression": "_left.KTEXT" } ] } ] }, "output": { "duplicates": { "targetParameter": "@duplicates" }, "operations": { "targetParameter": "@operations" }, "mappings": { "targetParameter": "@mappings" }, "mappedOperations": { "targetParameter": "@mappedOperations" } } },
+        "MaintainOData",
+        { "id": "MAINTAIN_Projekte", "input": { "systemLink": "PPP", "entities": [ { "entityName": "tpg_projects", "keyColumnNames": [ "tpg_projectid" ], "operations": "@operations", "mappings": "@mappings" } ] }, "output": { "result": { "targetParameter": "@MaintainResult" } } }
+      ]
+    },
+    {
+      "id": "leer",
+      "actions": [
+        "SetParameter",
+        { "id": "SP_Leer", "input": { "value": 0 }, "output": { "result": { "targetParameter": "@MaintainResult" } } }
+      ]
+    }
+  ]
+}

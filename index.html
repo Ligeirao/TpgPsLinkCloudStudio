@@ -1,0 +1,2340 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>PSLink Job Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+
+.CodeMirror {
+  
+  font-family: monospace;
+  height: 300px;
+  color: black;
+  direction: ltr;
+}
+.CodeMirror-lines {
+  padding: 4px 0; 
+}
+.CodeMirror pre.CodeMirror-line,
+.CodeMirror pre.CodeMirror-line-like {
+  padding: 0 4px; 
+}
+.CodeMirror-scrollbar-filler, .CodeMirror-gutter-filler {
+  background-color: white; 
+}
+.CodeMirror-gutters {
+  border-right: 1px solid #ddd;
+  background-color: #f7f7f7;
+  white-space: nowrap;
+}
+.CodeMirror-linenumbers {}
+.CodeMirror-linenumber {
+  padding: 0 3px 0 5px;
+  min-width: 20px;
+  text-align: right;
+  color: #999;
+  white-space: nowrap;
+}
+.CodeMirror-guttermarker { color: black; }
+.CodeMirror-guttermarker-subtle { color: #999; }
+.CodeMirror-cursor {
+  border-left: 1px solid black;
+  border-right: none;
+  width: 0;
+}
+.CodeMirror div.CodeMirror-secondarycursor {
+  border-left: 1px solid silver;
+}
+.cm-fat-cursor .CodeMirror-cursor {
+  width: auto;
+  border: 0 !important;
+  background: #7e7;
+}
+.cm-fat-cursor div.CodeMirror-cursors {
+  z-index: 1;
+}
+.cm-fat-cursor .CodeMirror-line::selection,
+.cm-fat-cursor .CodeMirror-line > span::selection, 
+.cm-fat-cursor .CodeMirror-line > span > span::selection { background: transparent; }
+.cm-fat-cursor .CodeMirror-line::-moz-selection,
+.cm-fat-cursor .CodeMirror-line > span::-moz-selection,
+.cm-fat-cursor .CodeMirror-line > span > span::-moz-selection { background: transparent; }
+.cm-fat-cursor { caret-color: transparent; }
+@-moz-keyframes blink {
+  0% {}
+  50% { background-color: transparent; }
+  100% {}
+}
+@-webkit-keyframes blink {
+  0% {}
+  50% { background-color: transparent; }
+  100% {}
+}
+@keyframes blink {
+  0% {}
+  50% { background-color: transparent; }
+  100% {}
+}
+.CodeMirror-overwrite .CodeMirror-cursor {}
+.cm-tab { display: inline-block; text-decoration: inherit; }
+.CodeMirror-rulers {
+  position: absolute;
+  left: 0; right: 0; top: -50px; bottom: 0;
+  overflow: hidden;
+}
+.CodeMirror-ruler {
+  border-left: 1px solid #ccc;
+  top: 0; bottom: 0;
+  position: absolute;
+}
+.cm-s-default .cm-header {color: blue;}
+.cm-s-default .cm-quote {color: #090;}
+.cm-negative {color: #d44;}
+.cm-positive {color: #292;}
+.cm-header, .cm-strong {font-weight: bold;}
+.cm-em {font-style: italic;}
+.cm-link {text-decoration: underline;}
+.cm-strikethrough {text-decoration: line-through;}
+.cm-s-default .cm-keyword {color: #708;}
+.cm-s-default .cm-atom {color: #219;}
+.cm-s-default .cm-number {color: #164;}
+.cm-s-default .cm-def {color: #00f;}
+.cm-s-default .cm-variable,
+.cm-s-default .cm-punctuation,
+.cm-s-default .cm-property,
+.cm-s-default .cm-operator {}
+.cm-s-default .cm-variable-2 {color: #05a;}
+.cm-s-default .cm-variable-3, .cm-s-default .cm-type {color: #085;}
+.cm-s-default .cm-comment {color: #a50;}
+.cm-s-default .cm-string {color: #a11;}
+.cm-s-default .cm-string-2 {color: #f50;}
+.cm-s-default .cm-meta {color: #555;}
+.cm-s-default .cm-qualifier {color: #555;}
+.cm-s-default .cm-builtin {color: #30a;}
+.cm-s-default .cm-bracket {color: #997;}
+.cm-s-default .cm-tag {color: #170;}
+.cm-s-default .cm-attribute {color: #00c;}
+.cm-s-default .cm-hr {color: #999;}
+.cm-s-default .cm-link {color: #00c;}
+.cm-s-default .cm-error {color: #f00;}
+.cm-invalidchar {color: #f00;}
+.CodeMirror-composing { border-bottom: 2px solid; }
+div.CodeMirror span.CodeMirror-matchingbracket {color: #0b0;}
+div.CodeMirror span.CodeMirror-nonmatchingbracket {color: #a22;}
+.CodeMirror-matchingtag { background: rgba(255, 150, 0, .3); }
+.CodeMirror-activeline-background {background: #e8f2ff;}
+/* The rest of this file contains styles related to the mechanics of
+   the editor. You probably shouldn't touch them. */
+.CodeMirror {
+  position: relative;
+  overflow: hidden;
+  background: white;
+}
+.CodeMirror-scroll {
+  overflow: scroll !important; 
+  
+  
+  margin-bottom: -50px; margin-right: -50px;
+  padding-bottom: 50px;
+  height: 100%;
+  outline: none; 
+  position: relative;
+  z-index: 0;
+}
+.CodeMirror-sizer {
+  position: relative;
+  border-right: 50px solid transparent;
+}
+/* The fake, visible scrollbars. Used to force redraw during scrolling
+   before actual scrolling happens, thus preventing shaking and
+   flickering artifacts. */
+.CodeMirror-vscrollbar, .CodeMirror-hscrollbar, .CodeMirror-scrollbar-filler, .CodeMirror-gutter-filler {
+  position: absolute;
+  z-index: 6;
+  display: none;
+  outline: none;
+}
+.CodeMirror-vscrollbar {
+  right: 0; top: 0;
+  overflow-x: hidden;
+  overflow-y: scroll;
+}
+.CodeMirror-hscrollbar {
+  bottom: 0; left: 0;
+  overflow-y: hidden;
+  overflow-x: scroll;
+}
+.CodeMirror-scrollbar-filler {
+  right: 0; bottom: 0;
+}
+.CodeMirror-gutter-filler {
+  left: 0; bottom: 0;
+}
+.CodeMirror-gutters {
+  position: absolute; left: 0; top: 0;
+  min-height: 100%;
+  z-index: 3;
+}
+.CodeMirror-gutter {
+  white-space: normal;
+  height: 100%;
+  display: inline-block;
+  vertical-align: top;
+  margin-bottom: -50px;
+}
+.CodeMirror-gutter-wrapper {
+  position: absolute;
+  z-index: 4;
+  background: none !important;
+  border: none !important;
+}
+.CodeMirror-gutter-background {
+  position: absolute;
+  top: 0; bottom: 0;
+  z-index: 4;
+}
+.CodeMirror-gutter-elt {
+  position: absolute;
+  cursor: default;
+  z-index: 4;
+}
+.CodeMirror-gutter-wrapper ::selection { background-color: transparent }
+.CodeMirror-gutter-wrapper ::-moz-selection { background-color: transparent }
+.CodeMirror-lines {
+  cursor: text;
+  min-height: 1px; 
+}
+.CodeMirror pre.CodeMirror-line,
+.CodeMirror pre.CodeMirror-line-like {
+  
+  -moz-border-radius: 0; -webkit-border-radius: 0; border-radius: 0;
+  border-width: 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  margin: 0;
+  white-space: pre;
+  word-wrap: normal;
+  line-height: inherit;
+  color: inherit;
+  z-index: 2;
+  position: relative;
+  overflow: visible;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-font-variant-ligatures: contextual;
+  font-variant-ligatures: contextual;
+}
+.CodeMirror-wrap pre.CodeMirror-line,
+.CodeMirror-wrap pre.CodeMirror-line-like {
+  word-wrap: break-word;
+  white-space: pre-wrap;
+  word-break: normal;
+}
+.CodeMirror-linebackground {
+  position: absolute;
+  left: 0; right: 0; top: 0; bottom: 0;
+  z-index: 0;
+}
+.CodeMirror-linewidget {
+  position: relative;
+  z-index: 2;
+  padding: 0.1px; 
+}
+.CodeMirror-widget {}
+.CodeMirror-rtl pre { direction: rtl; }
+.CodeMirror-code {
+  outline: none;
+}
+.CodeMirror-scroll,
+.CodeMirror-sizer,
+.CodeMirror-gutter,
+.CodeMirror-gutters,
+.CodeMirror-linenumber {
+  -moz-box-sizing: content-box;
+  box-sizing: content-box;
+}
+.CodeMirror-measure {
+  position: absolute;
+  width: 100%;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.CodeMirror-cursor {
+  position: absolute;
+  pointer-events: none;
+}
+.CodeMirror-measure pre { position: static; }
+div.CodeMirror-cursors {
+  visibility: hidden;
+  position: relative;
+  z-index: 3;
+}
+div.CodeMirror-dragcursors {
+  visibility: visible;
+}
+.CodeMirror-focused div.CodeMirror-cursors {
+  visibility: visible;
+}
+.CodeMirror-selected { background: #d9d9d9; }
+.CodeMirror-focused .CodeMirror-selected { background: #d7d4f0; }
+.CodeMirror-crosshair { cursor: crosshair; }
+.CodeMirror-line::selection, .CodeMirror-line > span::selection, .CodeMirror-line > span > span::selection { background: #d7d4f0; }
+.CodeMirror-line::-moz-selection, .CodeMirror-line > span::-moz-selection, .CodeMirror-line > span > span::-moz-selection { background: #d7d4f0; }
+.cm-searching {
+  background-color: #ffa;
+  background-color: rgba(255, 255, 0, .4);
+}
+.cm-force-border { padding-right: .1px; }
+@media print {
+  
+  .CodeMirror div.CodeMirror-cursors {
+    visibility: hidden;
+  }
+}
+.cm-tab-wrap-hack:after { content: ''; }
+span.CodeMirror-selectedtext { background: none; }
+.CodeMirror-dialog {
+  position: absolute;
+  left: 0; right: 0;
+  background: inherit;
+  z-index: 15;
+  padding: .1em .8em;
+  overflow: hidden;
+  color: inherit;
+}
+.CodeMirror-dialog-top {
+  border-bottom: 1px solid #eee;
+  top: 0;
+}
+.CodeMirror-dialog-bottom {
+  border-top: 1px solid #eee;
+  bottom: 0;
+}
+.CodeMirror-dialog input {
+  border: none;
+  outline: none;
+  background: transparent;
+  width: 20em;
+  color: inherit;
+  font-family: monospace;
+}
+.CodeMirror-dialog button {
+  font-size: 70%;
+}
+.CodeMirror-foldmarker {
+  color: blue;
+  text-shadow: #b9f 1px 1px 2px, #b9f -1px -1px 2px, #b9f 1px -1px 2px, #b9f -1px 1px 2px;
+  font-family: arial;
+  line-height: .3;
+  cursor: pointer;
+}
+.CodeMirror-foldgutter {
+  width: .7em;
+}
+.CodeMirror-foldgutter-open,
+.CodeMirror-foldgutter-folded {
+  cursor: pointer;
+}
+.CodeMirror-foldgutter-open:after {
+  content: "\25BE";
+}
+.CodeMirror-foldgutter-folded:after {
+  content: "\25B8";
+}
+
+/* Layout: three-pane integration workbench — explorer | YAML editor | inspector */
+:root {
+  --bg: #EEF0F3; --panel: #FFFFFF; --sunk: #F6F7F9; --line: #D8DCE2; --line-strong: #BCC3CD;
+  --ink: #17202B; --muted: #5B6575; --faint: #8A93A1;
+  --accent: #0D6A80; --accent-ink: #FFFFFF; --accent-soft: #DCEEF2;
+  --err: #B42318; --err-soft: #FDECEA; --warn: #A15C00; --warn-soft: #FFF3DC; --ok: #1E7A45; --info-soft: #EAF0F7;
+  --t-read: #2F64C8; --t-query: #7349C4; --t-ctrl: #5A6575; --t-diff: #0B7F70; --t-write: #C23F0E; --t-mail: #84661C; --t-rfc: #A31D4C;
+  --cm-key: #0D5F73; --cm-str: #4A3A88; --cm-num: #8A4B00; --cm-comment: #6F7B5C; --cm-meta: #8A93A1; --cm-param: #B04A07; --cm-sel: #CFE4EA; --cm-active: #F3F6F9;
+  --f-ui: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --f-head: "IBM Plex Sans Condensed", "Arial Narrow", "IBM Plex Sans", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 6px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F1318; --panel: #171C23; --sunk: #12171D; --line: #28303A; --line-strong: #3A4450;
+  --ink: #E3E8EE; --muted: #9AA4B2; --faint: #6E7886;
+  --accent: #4DB4CA; --accent-ink: #0B1A1F; --accent-soft: #163A43;
+  --err: #F2827A; --err-soft: #3A1D1C; --warn: #F0B45A; --warn-soft: #36290F; --ok: #5CC98A; --info-soft: #1B2633;
+  --t-read: #7FA8F0; --t-query: #B49BF2; --t-ctrl: #A3ADBA; --t-diff: #4FCAB6; --t-write: #F38D62; --t-mail: #D8B65E; --t-rfc: #EC7EA3;
+  --cm-key: #6CC6D9; --cm-str: #C5B6F5; --cm-num: #F2B26B; --cm-comment: #8E9C78; --cm-meta: #6E7886; --cm-param: #FF9C5C; --cm-sel: #23434C; --cm-active: #1B2129;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0F1318; --panel: #171C23; --sunk: #12171D; --line: #28303A; --line-strong: #3A4450;
+  --ink: #E3E8EE; --muted: #9AA4B2; --faint: #6E7886;
+  --accent: #4DB4CA; --accent-ink: #0B1A1F; --accent-soft: #163A43;
+  --err: #F2827A; --err-soft: #3A1D1C; --warn: #F0B45A; --warn-soft: #36290F; --ok: #5CC98A; --info-soft: #1B2633;
+  --t-read: #7FA8F0; --t-query: #B49BF2; --t-ctrl: #A3ADBA; --t-diff: #4FCAB6; --t-write: #F38D62; --t-mail: #D8B65E; --t-rfc: #EC7EA3;
+  --cm-key: #6CC6D9; --cm-str: #C5B6F5; --cm-num: #F2B26B; --cm-comment: #8E9C78; --cm-meta: #6E7886; --cm-param: #FF9C5C; --cm-sel: #23434C; --cm-active: #1B2129;
+  color-scheme: dark }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 13.5px/1.45 var(--f-ui); overflow: hidden; }
+button, select, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding-block: 8px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); background: var(--panel); border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand b { font: 600 15px/1 var(--f-head); letter-spacing: .02em; }
+.brand .mark { font: 500 11px/1 var(--f-mono); color: var(--accent-ink); background: var(--accent); padding: 3px 5px; border-radius: 3px; letter-spacing: .04em; }
+.crumb { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42ch; }
+.spacer { flex: 1; }
+.status { font: 500 11.5px var(--f-mono); color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
+.dot.ok { background: var(--ok); } .dot.busy { background: var(--warn); } .dot.err { background: var(--err); }
+
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border-radius: var(--r); border: 1px solid var(--line-strong); background: var(--panel); cursor: pointer; white-space: nowrap; font-weight: 500; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.ghost { border-color: transparent; background: transparent; }
+.btn.ghost:hover { background: var(--sunk); border-color: var(--line); }
+.btn.sm { height: 26px; padding: 0 8px; font-size: 12.5px; }
+.btn[disabled] { opacity: .45; cursor: not-allowed; }
+.btn.danger { color: var(--err); }
+.kbd { font: 500 11px var(--f-mono); color: var(--faint); }
+
+.menu { position: relative; }
+.menu-pop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; min-width: 230px; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: 0 8px 28px rgba(10, 20, 30, .18); padding: 4px; display: grid; }
+.menu-pop.left { left: 0; right: auto; }
+.menu-pop button { text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 4px; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.menu-pop button:hover { background: var(--sunk); }
+.menu-pop hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+.menu-pop small { color: var(--muted); }
+
+.main { min-height: 0; display: grid; grid-template-columns: 270px minmax(0, 1fr) minmax(340px, 34%); }
+.pane { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); }
+.pane + .pane { border-left: 1px solid var(--line); }
+.pane-head { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); min-height: 42px; flex-wrap: wrap; }
+.label { font: 600 11px/1 var(--f-head); text-transform: uppercase; letter-spacing: .09em; color: var(--muted); }
+.scroll { overflow: auto; min-height: 0; flex: 1; }
+
+/* Explorer */
+.explorer { background: var(--sunk); }
+.sec { padding: 10px 8px 4px; }
+.sec-head { display: flex; align-items: center; justify-content: space-between; padding: 0 6px 6px; }
+.jobrow { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 5px; cursor: pointer; border: 1px solid transparent; min-width: 0; }
+.jobrow:hover { background: var(--panel); border-color: var(--line); }
+.jobrow.active { background: var(--panel); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.jobrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jobrow .role { font: 500 10px/1 var(--f-mono); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 3px; padding: 2px 4px; }
+.kids { margin-left: 14px; border-left: 1px dashed var(--line-strong); padding-left: 4px; }
+.jobmeta { margin: 8px 6px 2px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); display: grid; gap: 8px; }
+.jobmeta label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.jobmeta select { height: 28px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); padding: 0 6px; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+
+.tree { font: 12.5px/1.35 var(--f-mono); padding: 2px 4px 16px; }
+.tnode > .tline { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: 4px; cursor: pointer; white-space: nowrap; }
+.tnode > .tline:hover { background: var(--panel); }
+.tnode .tkids { margin-left: 11px; padding-left: 7px; border-left: 1px solid var(--line-strong); }
+.tline .tw { width: 12px; color: var(--faint); flex: none; text-align: center; }
+.tline .bn { font-weight: 500; }
+.tline .via { color: var(--faint); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.tline.act { color: var(--muted); }
+.tline.miss .bn { color: var(--err); text-decoration: line-through; }
+.chip { display: inline-block; font: 500 9.5px/1 var(--f-mono); letter-spacing: .02em; padding: 3px 4px; border-radius: 3px; color: var(--c, var(--t-ctrl)); border: 1px solid currentColor; flex: none; }
+.c-QueryOData { --c: var(--t-read); } .c-Query { --c: var(--t-query); } .c-SetParameter { --c: var(--t-query); }
+.c-ExecuteBlock, .c-If, .c-For { --c: var(--t-ctrl); } .c-AnalyzeDifferences { --c: var(--t-diff); }
+.c-MaintainOData { --c: var(--t-write); } .c-SendMail { --c: var(--t-mail); } .c-ExecuteSapRfc { --c: var(--t-rfc); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 6px 12px 12px; color: var(--muted); font-size: 11.5px; }
+.legend span { display: inline-flex; gap: 4px; align-items: center; }
+
+/* Editor */
+.editor-pane { background: var(--panel); }
+.edhost { flex: 1; min-height: 0; position: relative; }
+.edhost .CodeMirror { position: absolute; inset: 0; height: auto; }
+.CodeMirror { font: 13px/1.55 var(--f-mono); background: var(--panel); color: var(--ink); }
+.cm-s-pslink .CodeMirror-gutters { background: var(--sunk); border-right: 1px solid var(--line); }
+.cm-s-pslink .CodeMirror-linenumber { color: var(--faint); }
+.cm-s-pslink .CodeMirror-cursor { border-left-color: var(--ink); }
+.cm-s-pslink .CodeMirror-selected, .cm-s-pslink.CodeMirror-focused .CodeMirror-selected { background: var(--cm-sel); }
+.cm-s-pslink .CodeMirror-line::selection, .cm-s-pslink .CodeMirror-line > span::selection, .cm-s-pslink .CodeMirror-line > span > span::selection { background: var(--cm-sel); }
+.cm-s-pslink .CodeMirror-activeline-background { background: var(--cm-active); }
+.cm-s-pslink .cm-atom { color: var(--cm-key); }
+.cm-s-pslink .cm-string { color: var(--cm-str); }
+.cm-s-pslink .cm-number, .cm-s-pslink .cm-keyword { color: var(--cm-num); }
+.cm-s-pslink .cm-comment { color: var(--cm-comment); font-style: italic; }
+.cm-s-pslink .cm-meta, .cm-s-pslink .cm-def { color: var(--cm-meta); }
+.cm-s-pslink .cm-param { color: var(--cm-param); font-weight: 500; }
+.cm-s-pslink .cm-pstype { font-weight: 600; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.cm-s-pslink .cm-psblock { font-weight: 600; color: var(--ink); }
+.CodeMirror-dialog { background: var(--sunk); border-color: var(--line) !important; }
+.CodeMirror-foldgutter-open:after, .CodeMirror-foldgutter-folded:after { color: var(--faint); }
+.CodeMirror-foldmarker { color: var(--accent); text-shadow: none; font-family: var(--f-mono); }
+.ln-err { background: var(--err-soft); } .ln-warn { background: var(--warn-soft); }
+.ln-flash { background: var(--accent-soft); transition: background .6s; }
+.gut-issues { width: 14px; }
+.gmark { width: 8px; height: 8px; border-radius: 50%; margin: 6px 0 0 3px; }
+.gmark.error { background: var(--err); } .gmark.warn { background: var(--warn); } .gmark.info { background: var(--faint); }
+.edfoot { display: flex; gap: 14px; align-items: center; padding: 5px 12px; border-top: 1px solid var(--line); font: 500 11.5px var(--f-mono); color: var(--muted); flex-wrap: wrap; }
+.edfoot .e { color: var(--err); } .edfoot .w { color: var(--warn); } .edfoot .o { color: var(--ok); }
+.empty { padding: 48px 24px; text-align: center; color: var(--muted); display: grid; gap: 12px; justify-items: center; max-width: 520px; margin: auto; }
+.empty h2 { font: 600 20px/1.2 var(--f-head); color: var(--ink); margin: 0; }
+.empty p { margin: 0; text-wrap: pretty; }
+
+/* Inspector */
+.tabs { display: flex; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--line); overflow-x: auto; flex: none; }
+.tab { border: 0; background: none; padding: 11px 10px 9px; cursor: pointer; color: var(--muted); border-bottom: 2px solid transparent; font-weight: 500; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+.tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+.badge { font: 500 10.5px/1 var(--f-mono); padding: 3px 5px; border-radius: 9px; background: var(--sunk); color: var(--muted); }
+.badge.e { background: var(--err-soft); color: var(--err); } .badge.w { background: var(--warn-soft); color: var(--warn); }
+.panel { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.toolbar { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-space: pre; tab-size: 2; }
+.j-k { color: var(--cm-key); } .j-s { color: var(--cm-str); } .j-n { color: var(--cm-num); } .j-p { color: var(--cm-param); font-weight: 500; }
+.blocked { margin: 12px; padding: 12px; border-radius: var(--r); background: var(--err-soft); color: var(--err); font-weight: 500; }
+.issues { list-style: none; margin: 0; padding: 6px; display: grid; gap: 4px; }
+.issue { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 8px 10px; border-radius: 5px; cursor: pointer; border: 1px solid var(--line); }
+.issue:hover { border-color: var(--accent); }
+.issue .lv { font: 600 10px/1.9 var(--f-mono); text-transform: uppercase; letter-spacing: .06em; }
+.issue.error .lv { color: var(--err); } .issue.warn .lv { color: var(--warn); } .issue.info .lv { color: var(--muted); }
+.issue .lnno { color: var(--faint); font: 11px var(--f-mono); }
+.okbox { margin: 14px; padding: 14px; border-radius: var(--r); background: var(--info-soft); display: grid; gap: 4px; }
+.okbox b { color: var(--ok); }
+
+.flow { padding: 12px 14px 24px; display: grid; gap: 18px; }
+.stats { display: flex; flex-wrap: wrap; gap: 6px; }
+.stat { border: 1px solid var(--line); border-radius: 5px; padding: 6px 9px; display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.stat b { font: 600 14px var(--f-mono); font-variant-numeric: tabular-nums; }
+.flow h3 { font: 600 12px/1 var(--f-head); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 8px; }
+.tscroll { overflow-x: auto; }
+table.t { border-collapse: collapse; width: 100%; font-size: 12px; }
+table.t th { text-align: left; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line-strong); padding: 5px 8px 5px 0; white-space: nowrap; }
+table.t td { border-bottom: 1px solid var(--line); padding: 5px 8px 5px 0; vertical-align: top; font-family: var(--f-mono); font-size: 11.5px; overflow-wrap: anywhere; }
+table.t td.link { cursor: pointer; color: var(--accent); }
+.note { color: var(--muted); font-size: 12px; margin: 0; }
+
+/* AI */
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r); overflow: hidden; }
+.seg button { border: 0; background: none; padding: 5px 12px; cursor: pointer; font-weight: 500; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.chat { padding: 12px 14px; display: grid; gap: 12px; align-content: start; }
+.msg { display: grid; gap: 4px; }
+.msg .who { font: 600 10.5px/1 var(--f-head); text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+.msg.user .body { background: var(--sunk); border: 1px solid var(--line); padding: 8px 10px; border-radius: var(--r); white-space: pre-wrap; }
+.md { overflow-wrap: anywhere; }
+.md h1, .md h2, .md h3 { font-family: var(--f-head); font-weight: 600; line-height: 1.25; margin: 1.1em 0 .4em; text-wrap: balance; }
+.md h1 { font-size: 20px; } .md h2 { font-size: 16px; } .md h3 { font-size: 14px; }
+.md p, .md ul, .md ol { margin: .45em 0; max-width: 72ch; }
+.md code { font: 12px var(--f-mono); background: var(--sunk); padding: 1px 4px; border-radius: 3px; }
+.md pre { background: var(--sunk); padding: 10px; border-radius: 5px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; }
+.md table { border-collapse: collapse; font-size: 12px; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
+.md > :first-child { margin-top: 0; }
+.suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+.suggest button { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 14px; padding: 4px 10px; cursor: pointer; font-size: 12.5px; }
+.suggest button:hover { border-color: var(--accent); }
+.ask { border-top: 1px solid var(--line); padding: 10px 12px; display: grid; gap: 8px; }
+.ask textarea { width: 100%; min-height: 64px; resize: vertical; border: 1px solid var(--line-strong); border-radius: var(--r); padding: 8px 10px; background: var(--panel); box-sizing: border-box; }
+.check { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.aihint { margin: 12px 14px; padding: 10px 12px; border-radius: var(--r); background: var(--info-soft); color: var(--muted); font-size: 12.5px; }
+.docwrap { padding: 14px 16px 28px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: var(--r); z-index: 90; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100vw - 40px); }
+.modal-back { position: fixed; inset: 0; background: rgba(8, 14, 20, .45); z-index: 80; display: grid; place-items: center; padding: 16px; }
+.modal { background: var(--panel); border-radius: 8px; border: 1px solid var(--line-strong); width: min(760px, 100%); max-height: calc(100% - 32px); display: flex; flex-direction: column; }
+.modal header { padding: 14px 16px 8px; display: grid; gap: 4px; }
+.modal header h2 { margin: 0; font: 600 17px var(--f-head); }
+.modal header p { margin: 0; color: var(--muted); }
+.modal textarea { margin: 8px 16px; min-height: 260px; font: 12px/1.45 var(--f-mono); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 10px; background: var(--sunk); resize: vertical; }
+.modal footer { padding: 10px 16px 16px; display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+
+.ref { padding: 12px 14px 24px; display: grid; gap: 10px; }
+.ref table td:first-child { white-space: nowrap; }
+
+@media (max-width: 980px) {
+  body { overflow: auto; }
+  .app { height: auto; }
+  .main { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .pane { border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+  .pane + .pane { border-left: 1px solid var(--line); }
+  .explorer { order: 2; max-height: 50vh; }
+  .editor-pane { order: 1; height: 64vh; }
+  .inspector { order: 3; height: 80vh; }
+  .crumb { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b></div>
+    <span class="crumb" id="crumb"></span>
+    <span class="spacer"></span>
+    <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
+    <button class="btn" id="btnNew" type="button">Neuer Job</button>
+    <div class="menu">
+      <button class="btn" id="btnImport" type="button" aria-haspopup="true">Importieren ▾</button>
+      <div class="menu-pop" id="menuImport" hidden>
+        <button type="button" data-act="file">Dateien wählen <small>.json, .yaml</small></button>
+        <button type="button" data-act="paste">JSON oder YAML einfügen</button>
+      </div>
+    </div>
+    <div class="menu">
+      <button class="btn primary" id="btnExport" type="button" aria-haspopup="true">Exportieren ▾</button>
+      <div class="menu-pop" id="menuExport" hidden>
+        <button type="button" data-act="json-save">JSON speichern <small>ohne Kommentare</small></button>
+        <button type="button" data-act="json-copy">JSON kopieren</button>
+        <hr>
+        <button type="button" data-act="zip-one">Job als ZIP <small>JSON + YAML + Doku</small></button>
+        <button type="button" data-act="zip-all">Alle Jobs als ZIP</button>
+        <hr>
+        <button type="button" data-act="yaml-copy">YAML kopieren <small>mit Kommentaren</small></button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept=".json,.yaml,.yml,.txt" multiple hidden>
+  </header>
+
+  <div class="main">
+    <aside class="pane explorer">
+      <div class="scroll">
+        <div class="sec">
+          <div class="sec-head"><span class="label">Jobs</span></div>
+          <div id="jobList"></div>
+          <div class="jobmeta" id="jobMeta" hidden>
+            <label for="selMaster">Masterjob
+              <select id="selMaster"></select>
+            </label>
+            <div class="row">
+              <button class="btn sm ghost" type="button" id="btnDup">Duplizieren</button>
+              <button class="btn sm ghost danger" type="button" id="btnDel">Löschen</button>
+            </div>
+          </div>
+        </div>
+        <div class="sec">
+          <div class="sec-head">
+            <span class="label">Ablauf</span>
+            <label class="check"><input type="checkbox" id="chkActs"> Aktionen</label>
+          </div>
+          <div class="tree" id="tree"></div>
+        </div>
+        <div class="legend" id="legend"></div>
+      </div>
+    </aside>
+
+    <section class="pane editor-pane">
+      <div class="pane-head">
+        <div class="menu">
+          <button class="btn sm" type="button" id="btnInsert" aria-haspopup="true">+ Aktion ▾</button>
+          <div class="menu-pop left" id="menuInsert" hidden></div>
+        </div>
+        <button class="btn sm" type="button" id="btnBlock">+ Block</button>
+        <button class="btn sm" type="button" id="btnComment" title="Strg+/ bzw. Cmd+/"># Ein-/Auskommentieren</button>
+        <button class="btn sm ghost" type="button" id="btnFold">Alles einklappen</button>
+        <button class="btn sm ghost" type="button" id="btnUnfold">Ausklappen</button>
+        <span class="spacer"></span>
+        <button class="btn sm ghost" type="button" id="btnRef">Notation</button>
+      </div>
+      <div class="edhost" id="edhost">
+        <div class="empty" id="emptyState">
+          <h2>Noch keine Jobs</h2>
+          <p>Importiere eine PSLink-JSON-Datei (sie wird in lesbares YAML übersetzt) oder lege einen neuen Job an.</p>
+          <div class="row"><button class="btn primary" type="button" id="emptyImport">JSON importieren</button><button class="btn" type="button" id="emptyNew">Neuer Job</button></div>
+        </div>
+      </div>
+      <div class="edfoot" id="edfoot"></div>
+    </section>
+
+    <section class="pane inspector">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="json" aria-selected="true">JSON</button>
+        <button class="tab" role="tab" data-tab="check" aria-selected="false">Prüfung <span class="badge" id="badgeCheck">0</span></button>
+        <button class="tab" role="tab" data-tab="flow" aria-selected="false">Datenfluss</button>
+        <button class="tab" role="tab" data-tab="ai" aria-selected="false">KI-Assistent</button>
+      </div>
+
+      <div class="panel" data-panel="json">
+        <div class="toolbar">
+          <button class="btn sm" type="button" id="jsonCopy">Kopieren</button>
+          <button class="btn sm" type="button" id="jsonSave">Speichern</button>
+          <span class="spacer"></span><span class="kbd" id="jsonSize"></span>
+        </div>
+        <div class="scroll"><div id="jsonBlocked" class="blocked" hidden></div><pre class="json" id="jsonOut"></pre></div>
+      </div>
+
+      <div class="panel" data-panel="check" hidden>
+        <div class="scroll" id="checkOut"></div>
+      </div>
+
+      <div class="panel" data-panel="flow" hidden>
+        <div class="scroll" id="flowOut"></div>
+      </div>
+
+      <div class="panel" data-panel="ai" hidden>
+        <div class="toolbar">
+          <div class="seg" role="group" aria-label="KI-Modus">
+            <button type="button" data-mode="ask" aria-pressed="true">Fragen</button>
+            <button type="button" data-mode="doc" aria-pressed="false">Dokumentation</button>
+          </div>
+          <span class="spacer"></span>
+          <label class="check"><input type="checkbox" id="chkSubs" checked> Subjobs einbeziehen</label>
+        </div>
+        <div class="aihint" id="aiUnavailable" hidden>Claude ist in dieser Ansicht nicht verfügbar. Mit „Prompt für Copilot kopieren“ kannst du denselben Kontext in Microsoft 365 Copilot oder claude.ai einfügen.</div>
+
+        <div class="panel" data-aimode="ask">
+          <div class="scroll"><div class="chat" id="chat"></div></div>
+          <div class="ask">
+            <label for="askInput" class="label">Frage zum Job</label>
+            <textarea id="askInput" placeholder="z. B. Welche Entitäten werden geschrieben und unter welchen Bedingungen?"></textarea>
+            <div class="row">
+              <button class="btn primary" type="button" id="btnAsk">Claude fragen</button>
+              <button class="btn" type="button" id="btnStop" hidden>Stopp</button>
+              <button class="btn ghost" type="button" id="btnCopilotAsk">Prompt für Copilot kopieren</button>
+              <span class="spacer"></span>
+              <button class="btn sm ghost" type="button" id="btnClearChat">Verlauf leeren</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" data-aimode="doc" hidden>
+          <div class="toolbar">
+            <label class="check" for="docLang">Sprache
+              <select id="docLang"><option value="de">Deutsch</option><option value="en">English</option></select>
+            </label>
+            <button class="btn primary sm" type="button" id="btnDoc">Dokumentation erstellen</button>
+            <button class="btn sm" type="button" id="btnDocCopy">Markdown kopieren</button>
+            <button class="btn sm" type="button" id="btnDocSave">.md speichern</button>
+            <button class="btn sm ghost" type="button" id="btnCopilotDoc">Prompt für Copilot kopieren</button>
+          </div>
+          <div class="scroll"><div class="docwrap"><div class="md" id="docOut"></div></div></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="modal-back" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <header><h2 id="modalTitle"></h2><p id="modalText"></p></header>
+    <div id="modalBody"></div>
+    <footer id="modalFoot"></footer>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/yaml/yaml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/mode/overlay.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/comment/comment.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/fold/foldcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/fold/foldgutter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/fold/indent-fold.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/search/searchcursor.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/dialog/dialog.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/search/search.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script>
+/* PSLink Studio core: YAML model <-> PSLink job JSON, validation, analysis.
+   Works in the browser (window.PSCore, needs window.jsyaml) and in node. */
+(function (root) {
+  'use strict';
+  var yaml = root.jsyaml || (typeof require !== 'undefined' ? require('js-yaml') : null);
+
+  var TYPES = ['Query', 'QueryOData', 'SetParameter', 'ExecuteBlock', 'If', 'For',
+    'ExecuteSapRfc', 'AnalyzeDifferences', 'MaintainOData', 'SendMail'];
+  var DIFF_OUT = ['duplicates', 'operations', 'mappings', 'mappedOperations'];
+
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function isExpr(v) { return v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'; }
+  function keysOnly(o, allowed) { return isObj(o) && Object.keys(o).every(function (k) { return allowed.indexOf(k) >= 0; }); }
+  function hasDup(arr) { var s = {}; for (var i = 0; i < arr.length; i++) { if (s[arr[i]]) return true; s[arr[i]] = 1; } return false; }
+  function isTP(o) { return keysOnly(o, ['targetParameter']) && typeof o.targetParameter === 'string'; }
+
+  /* ------------------------------------------------------------------ */
+  /* YAML model -> JSON                                                  */
+  /* ------------------------------------------------------------------ */
+  function modelToJob(model) {
+    var issues = [];
+    function add(level, msg, loc) { issues.push(Object.assign({ level: level, msg: msg }, loc || {})); }
+
+    if (!isObj(model)) {
+      add('error', 'Die Datei braucht oben die Abschnitte „job:“ und „blocks:“.');
+      return { job: null, issues: issues };
+    }
+    Object.keys(model).forEach(function (k) {
+      if (k !== 'job' && k !== 'blocks') add('error', 'Unbekannter Abschnitt „' + k + '“ (erlaubt: job, blocks).');
+    });
+
+    var meta = { id: '', name: '', description: '' };
+    var j = model.job;
+    if (!isObj(j)) add('error', 'Abschnitt „job:“ fehlt (id, name, description).');
+    else {
+      ['id', 'name', 'description'].forEach(function (k) {
+        var v = j[k];
+        if (v === undefined || v === null) {
+          if (k === 'description') { add('error', 'job.description fehlt.'); }
+          else add('error', 'job.' + k + ' fehlt.');
+        } else if (typeof v !== 'string' && typeof v !== 'number') add('error', 'job.' + k + ' muss Text sein.');
+        else meta[k] = String(v);
+        if (k !== 'description' && meta[k] === '' && v !== undefined && v !== null) add('error', 'job.' + k + ' darf nicht leer sein.');
+      });
+      Object.keys(j).forEach(function (k) {
+        if (['id', 'name', 'description'].indexOf(k) < 0) add('error', 'Unbekanntes Feld job.' + k + '.');
+      });
+    }
+
+    var blocks = [];
+    if (!Array.isArray(model.blocks) || !model.blocks.length) {
+      add('error', '„blocks:“ braucht mindestens einen Block.');
+    } else {
+      model.blocks.forEach(function (b, bi) {
+        if (!isObj(b)) { add('error', 'Block Nr. ' + (bi + 1) + ' ist kein Objekt.', { bi: bi }); return; }
+        var bid = b.block;
+        if (bid === undefined || bid === null || bid === '') { add('error', 'Block Nr. ' + (bi + 1) + ': „block:“ (ID) fehlt.', { bi: bi }); bid = '?' + bi; }
+        bid = String(bid);
+        Object.keys(b).forEach(function (k) {
+          if (k !== 'block' && k !== 'actions') add('error', 'Unbekanntes Feld „' + k + '“ in Block ' + bid + '.', { block: bid });
+        });
+        var acts = [];
+        if (!Array.isArray(b.actions) || !b.actions.filter(function (x) { return x != null; }).length) {
+          add('error', 'Block ' + bid + ' hat keine Aktionen.', { block: bid });
+        } else {
+          b.actions.forEach(function (a, ai) {
+            if (a == null) return;
+            var r = convertAction(a, bid, ai, add);
+            if (r) { acts.push(r[0], r[1]); }
+          });
+        }
+        blocks.push({ id: bid, actions: acts });
+      });
+    }
+
+    var job = { metadata: meta, blocks: blocks };
+    semanticChecks(job, add);
+    return { job: job, issues: issues };
+  }
+
+  function convertAction(a, bid, ai, add) {
+    if (!isObj(a)) { add('error', 'Aktion Nr. ' + (ai + 1) + ' in Block ' + bid + ' ist kein Objekt.', { block: bid }); return null; }
+    var tkeys = Object.keys(a).filter(function (k) { return TYPES.indexOf(k) >= 0; });
+    if (!tkeys.length) {
+      add('error', 'Aktion Nr. ' + (ai + 1) + ' in Block ' + bid + ': Aktionstyp fehlt (z. B. „- Query: MeineId“). Gefunden: ' + Object.keys(a).slice(0, 3).join(', '), { block: bid });
+      return null;
+    }
+    if (tkeys.length > 1) { add('error', 'Aktion in Block ' + bid + ' hat mehrere Typen: ' + tkeys.join(', '), { block: bid }); return null; }
+    var type = tkeys[0];
+    var aid = a[type];
+    var loc = { block: bid, action: aid == null ? '' : String(aid) };
+    if (aid === null || aid === undefined || aid === '' || (typeof aid !== 'string' && typeof aid !== 'number')) {
+      add('error', type + ' in Block ' + bid + ': ID fehlt (z. B. „- ' + type + ': MeineId“).', loc); aid = '';
+    }
+    aid = String(aid);
+    var used = { }; used[type] = 1;
+    var where = type + ' „' + aid + '“';
+    function E(msg) { add('error', where + ': ' + msg, loc); }
+    function get(k) { used[k] = 1; return a[k]; }
+    function req(k, kind) {
+      var v = get(k);
+      if (v === undefined) { E('Pflichtfeld „' + k + '“ fehlt.'); return undefined; }
+      return check(k, v, kind);
+    }
+    function opt(k, kind) { var v = get(k); if (v === undefined) return undefined; return check(k, v, kind); }
+    function check(k, v, kind) {
+      if (kind === 'expr') { if (!isExpr(v)) E('„' + k + '“ muss ein einzelner Wert sein (Text, Zahl, true/false).'); return v; }
+      if (kind === 'ref') { if (typeof v !== 'string' && typeof v !== 'number') { E('„' + k + '“ muss eine Block-ID sein.'); return undefined; } return String(v); }
+      if (kind === 'list') {
+        if (Array.isArray(v)) { if (!v.every(function (x) { return typeof x === 'string' || typeof x === 'number'; })) E('„' + k + '“: Liste darf nur Texte enthalten.'); return v.map(String).join(','); }
+        if (typeof v !== 'string') { E('„' + k + '“ muss Text oder Liste sein.'); return undefined; }
+        return v;
+      }
+      if (kind === 'param') {
+        if (typeof v !== 'string') { E('„' + k + '“ muss ein Parameter wie "@Name" sein.'); return undefined; }
+        if (!/^@.+/.test(v)) E('„' + k + '“ muss mit @ beginnen (gefunden: ' + v + ').');
+        return v;
+      }
+      if (kind === 'str') {
+        if (typeof v === 'number') return String(v);
+        if (typeof v !== 'string') { E('„' + k + '“ muss Text sein.'); return undefined; }
+        return v;
+      }
+      return v;
+    }
+    function result(p) { return p === undefined ? undefined : { result: { targetParameter: p } }; }
+    function finish(def) {
+      Object.keys(a).forEach(function (k) { if (!used[k]) E('unbekanntes Feld „' + k + '“.'); });
+      var out = { id: aid, input: def.input };
+      if (def.output !== undefined) out.output = def.output;
+      return [type, out];
+    }
+    function clean(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
+
+    // Escape hatch: raw input/output exactly as in the JSON
+    if (a.input !== undefined) {
+      var rin = get('input'), rout = get('output');
+      if (!isObj(rin)) E('„input“ muss ein Objekt sein.');
+      return finish({ input: rin, output: rout });
+    }
+
+    switch (type) {
+      case 'Query':
+        return finish({ input: { query: req('query', 'str') }, output: result(req('into', 'param')) });
+      case 'QueryOData':
+        return finish({
+          input: clean({ systemLink: req('system', 'str'), entity: req('entity', 'str'), select: opt('select', 'list'), filter: opt('filter', 'str'), expand: opt('expand', 'list') }),
+          output: result(req('into', 'param'))
+        });
+      case 'SetParameter':
+        return finish({ input: { value: req('value', 'expr') }, output: result(req('into', 'param')) });
+      case 'ExecuteBlock':
+        return finish({ input: { blockId: req('run', 'ref') } });
+      case 'If':
+        return finish({ input: clean({ condition: req('condition', 'str'), thenBlockId: req('then', 'ref'), elseBlockId: opt('else', 'ref') }) });
+      case 'For':
+        return finish({ input: { fromValue: req('from', 'expr'), toValue: req('to', 'expr'), step: req('step', 'expr'), valueParameterName: req('var', 'str'), doBlockId: req('do', 'ref') } });
+      case 'ExecuteSapRfc': {
+        var calls = req('calls');
+        var rfc = [];
+        if (calls !== undefined) {
+          if (!Array.isArray(calls) || !calls.length) E('„calls“ muss eine Liste mit mindestens einem RFC sein.');
+          else calls.forEach(function (c, ci) {
+            if (typeof c === 'string') { rfc.push({ name: c }); return; }
+            if (!isObj(c) || typeof c.name !== 'string') { E('RFC Nr. ' + (ci + 1) + ' braucht „name“.'); return; }
+            Object.keys(c).forEach(function (k) { if (k !== 'name' && k !== 'params') E('RFC „' + c.name + '“: unbekanntes Feld „' + k + '“.'); });
+            var call = { name: c.name };
+            if (c.params !== undefined) {
+              var ps = [];
+              if (isObj(c.params)) Object.keys(c.params).forEach(function (pn) {
+                if (!isExpr(c.params[pn])) E('RFC-Parameter „' + pn + '“ muss ein einzelner Wert sein.');
+                ps.push({ name: pn, expressionOrQuery: c.params[pn] });
+              });
+              else if (Array.isArray(c.params)) c.params.forEach(function (p) {
+                if (!isObj(p) || typeof p.name !== 'string') { E('RFC-Parameter braucht „name“.'); return; }
+                ps.push({ name: p.name, expressionOrQuery: p.value === undefined ? null : p.value });
+              });
+              else E('„params“ muss eine Zuordnung NAME: Ausdruck sein.');
+              call.inputParameters = ps;
+            }
+            rfc.push(call);
+          });
+        }
+        var into = opt('into');
+        var output;
+        if (into !== undefined) {
+          if (!isObj(into) || !Object.keys(into).length) E('„into“ muss eine Zuordnung Ergebnis: "@Parameter" sein.');
+          else {
+            output = {};
+            Object.keys(into).forEach(function (k) {
+              if (typeof into[k] !== 'string' || !/^@.+/.test(into[k])) E('Ausgabe „' + k + '“ muss mit @ beginnen.');
+              output[k] = { targetParameter: String(into[k]) };
+            });
+          }
+        }
+        return finish({ input: { systemLink: req('system', 'str'), rfcCalls: rfc }, output: output });
+      }
+      case 'AnalyzeDifferences': {
+        var input = { left: req('left', 'str'), right: req('right', 'str'), match: req('match', 'str'), mapCases: [] };
+        var cases = req('cases');
+        function mappingsOf(m, cond) {
+          var res = [];
+          if (m == null) return res;
+          if (isObj(m)) Object.keys(m).forEach(function (col) {
+            if (!isExpr(m[col])) E('Mapping „' + col + '“ (' + cond + ') muss ein einzelner Ausdruck sein.');
+            res.push({ rightColumnName: col, valueExpression: m[col] });
+          });
+          else if (Array.isArray(m)) m.forEach(function (x) {
+            if (!isObj(x) || typeof x.column !== 'string') { E('Mapping-Eintrag braucht „column“ und „value“.'); return; }
+            res.push({ rightColumnName: x.column, valueExpression: x.value === undefined ? null : x.value });
+          });
+          else E('Mappings für „' + cond + '“ müssen eine Zuordnung Spalte: Ausdruck sein.');
+          return res;
+        }
+        if (cases !== undefined) {
+          if (isObj(cases)) Object.keys(cases).forEach(function (c) { input.mapCases.push({ condition: c, mappings: mappingsOf(cases[c], c) }); });
+          else if (Array.isArray(cases)) cases.forEach(function (c) {
+            if (!isObj(c) || typeof c.condition !== 'string') { E('Jeder Fall braucht „condition“.'); return; }
+            input.mapCases.push({ condition: c.condition, mappings: mappingsOf(c.mappings, c.condition) });
+          });
+          else E('„cases“ muss eine Zuordnung Bedingung: {Spalte: Ausdruck} sein.');
+          if (!input.mapCases.length) E('„cases“ braucht mindestens einen Fall (z. B. _isCreate).');
+        }
+        var dinto = opt('into'), dout = {};
+        if (dinto !== undefined && !isObj(dinto)) E('„into“ muss eine Zuordnung sein (duplicates, operations, mappings, mappedOperations).');
+        DIFF_OUT.forEach(function (k) {
+          var v = isObj(dinto) && dinto[k] !== undefined ? dinto[k] : '@' + k;
+          if (typeof v !== 'string' || !/^@.+/.test(v)) E('Ausgabe „' + k + '“ muss mit @ beginnen.');
+          dout[k] = { targetParameter: String(v) };
+        });
+        if (isObj(dinto)) Object.keys(dinto).forEach(function (k) { if (DIFF_OUT.indexOf(k) < 0) E('„into.' + k + '“ ist keine Ausgabe von AnalyzeDifferences.'); });
+        return finish({ input: input, output: dout });
+      }
+      case 'MaintainOData': {
+        var ents = req('entities'), list = [];
+        if (ents !== undefined) {
+          if (!Array.isArray(ents) || !ents.length) E('„entities“ muss eine Liste mit mindestens einer Entität sein.');
+          else ents.forEach(function (en, ei) {
+            if (!isObj(en)) { E('Entität Nr. ' + (ei + 1) + ' ist kein Objekt.'); return; }
+            var nm = en.entity;
+            var w = 'Entität ' + (nm || ('Nr. ' + (ei + 1)));
+            Object.keys(en).forEach(function (k) { if (['entity', 'keys', 'operations', 'mappings', 'relations'].indexOf(k) < 0) E(w + ': unbekanntes Feld „' + k + '“.'); });
+            if (typeof nm !== 'string' || !nm) E(w + ': „entity“ fehlt.');
+            var keys = en.keys;
+            if (typeof keys === 'string') keys = [keys];
+            if (!Array.isArray(keys) || !keys.length) { E(w + ': „keys“ (Schlüsselspalten) fehlt.'); keys = []; }
+            var e = { entityName: String(nm || ''), keyColumnNames: keys.map(String) };
+            if (en.operations === undefined) E(w + ': „operations“ fehlt.'); else if (!isExpr(en.operations)) E(w + ': „operations“ muss ein Ausdruck sein.');
+            if (en.mappings === undefined) E(w + ': „mappings“ fehlt.'); else if (!isExpr(en.mappings)) E(w + ': „mappings“ muss ein Ausdruck sein.');
+            e.operations = en.operations; e.mappings = en.mappings;
+            if (en.relations !== undefined) {
+              var rel = [];
+              if (isObj(en.relations)) Object.keys(en.relations).forEach(function (np) {
+                if (!isExpr(en.relations[np])) E(w + ': Relation „' + np + '“ muss ein Ausdruck sein.');
+                rel.push({ navigationProperty: np, manualReference: en.relations[np] });
+              });
+              else if (Array.isArray(en.relations)) en.relations.forEach(function (r) {
+                if (!isObj(r) || typeof r.nav !== 'string') { E(w + ': Relation braucht „nav“ und „ref“.'); return; }
+                rel.push({ navigationProperty: r.nav, manualReference: r.ref === undefined ? null : r.ref });
+              });
+              else E(w + ': „relations“ muss eine Zuordnung Navigation: Referenz sein.');
+              e.relations = rel;
+            }
+            list.push(e);
+          });
+        }
+        return finish({ input: { systemLink: req('system', 'str'), entities: list }, output: result(req('into', 'param')) });
+      }
+      case 'SendMail':
+        return finish({ input: { to: req('to', 'expr'), subject: req('subject', 'expr'), body: req('body', 'expr') } });
+    }
+    return null;
+  }
+
+  function semanticChecks(job, add) {
+    var ids = {};
+    job.blocks.forEach(function (b) {
+      if (ids[b.id]) add('error', 'Block-ID „' + b.id + '“ ist doppelt vergeben.', { block: b.id });
+      ids[b.id] = 1;
+    });
+    job.blocks.forEach(function (b) {
+      var seen = {};
+      for (var i = 0; i < b.actions.length; i += 2) {
+        var t = b.actions[i], d = b.actions[i + 1], loc = { block: b.id, action: d.id };
+        if (seen[d.id]) add('warn', 'Aktions-ID „' + d.id + '“ kommt in Block ' + b.id + ' mehrfach vor.', loc);
+        seen[d.id] = 1;
+        var inp = d.input || {};
+        [['ExecuteBlock', 'blockId'], ['If', 'thenBlockId'], ['If', 'elseBlockId'], ['For', 'doBlockId']].forEach(function (p) {
+          if (t === p[0] && inp[p[1]] !== undefined && !ids[inp[p[1]]]) add('error', t + ' „' + d.id + '“ ruft Block „' + inp[p[1]] + '“ auf, den es nicht gibt.', loc);
+        });
+      }
+    });
+  }
+
+  function parseYaml(text) {
+    try {
+      var model = yaml.load(text, { schema: yaml.CORE_SCHEMA });
+      return { model: model };
+    } catch (e) {
+      var line = e.mark ? e.mark.line + 1 : null;
+      return { error: { level: 'error', msg: 'YAML-Syntax: ' + (e.reason || e.message), line: line } };
+    }
+  }
+
+  function yamlToJob(text) {
+    var p = parseYaml(text);
+    if (p.error) return { job: null, issues: [p.error] };
+    var r = modelToJob(p.model);
+    return r;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* JSON -> YAML model                                                  */
+  /* ------------------------------------------------------------------ */
+  function actionToModel(type, d) {
+    var raw = function () {
+      var m = {}; m[type] = d.id; m.input = d.input; if (d.output !== undefined) m.output = d.output; return m;
+    };
+    if (!isObj(d) || TYPES.indexOf(type) < 0 || !keysOnly(d, ['id', 'input', 'output']) || !isObj(d.input) || (typeof d.id !== 'string')) {
+      if (TYPES.indexOf(type) < 0) return null;
+      return raw();
+    }
+    var i = d.input, o = d.output, m = {}; m[type] = d.id;
+    var res = function () { return keysOnly(o, ['result']) && isTP(o.result) ? o.result.targetParameter : undefined; };
+    var str = function (v) { return typeof v === 'string'; };
+    switch (type) {
+      case 'Query':
+        if (!keysOnly(i, ['query']) || !str(i.query) || !res()) return raw();
+        m.query = i.query; m.into = res(); return m;
+      case 'QueryOData':
+        if (!keysOnly(i, ['systemLink', 'entity', 'select', 'filter', 'expand']) || !str(i.systemLink) || !str(i.entity) || !res()) return raw();
+        if ([i.select, i.filter, i.expand].some(function (v) { return v !== undefined && !str(v); })) return raw();
+        m.system = i.systemLink; m.entity = i.entity;
+        if (i.select !== undefined) m.select = i.select;
+        if (i.filter !== undefined) m.filter = i.filter;
+        if (i.expand !== undefined) m.expand = i.expand;
+        m.into = res(); return m;
+      case 'SetParameter':
+        if (!keysOnly(i, ['value']) || !('value' in i) || !isExpr(i.value) || !res()) return raw();
+        m.value = i.value; m.into = res(); return m;
+      case 'ExecuteBlock':
+        if (!keysOnly(i, ['blockId']) || !str(i.blockId) || o !== undefined) return raw();
+        m.run = i.blockId; return m;
+      case 'If':
+        if (!keysOnly(i, ['condition', 'thenBlockId', 'elseBlockId']) || !str(i.condition) || !str(i.thenBlockId) || (i.elseBlockId !== undefined && !str(i.elseBlockId)) || o !== undefined) return raw();
+        m.condition = i.condition; m.then = i.thenBlockId; if (i.elseBlockId !== undefined) m.else = i.elseBlockId; return m;
+      case 'For':
+        if (!keysOnly(i, ['fromValue', 'toValue', 'step', 'valueParameterName', 'doBlockId']) || o !== undefined) return raw();
+        if (!['fromValue', 'toValue', 'step'].every(function (k) { return k in i && isExpr(i[k]); }) || !str(i.valueParameterName) || !str(i.doBlockId)) return raw();
+        m.from = i.fromValue; m.to = i.toValue; m.step = i.step; m.var = i.valueParameterName; m.do = i.doBlockId; return m;
+      case 'ExecuteSapRfc': {
+        if (!keysOnly(i, ['systemLink', 'rfcCalls']) || !str(i.systemLink) || !Array.isArray(i.rfcCalls)) return raw();
+        var ok = true;
+        var calls = i.rfcCalls.map(function (c) {
+          if (!keysOnly(c, ['name', 'inputParameters']) || !str(c.name)) { ok = false; return null; }
+          if (c.inputParameters === undefined) return { name: c.name };
+          if (!Array.isArray(c.inputParameters)) { ok = false; return null; }
+          var names = c.inputParameters.map(function (p) { return p && p.name; });
+          if (c.inputParameters.some(function (p) { return !keysOnly(p, ['name', 'expressionOrQuery']) || !str(p.name) || !isExpr(p.expressionOrQuery); }) || hasDup(names) || names.some(function (n) { return /^\d+$/.test(n); })) { ok = false; return null; }
+          var params = {}; c.inputParameters.forEach(function (p) { params[p.name] = p.expressionOrQuery; });
+          return { name: c.name, params: params };
+        });
+        if (!ok) return raw();
+        m.system = i.systemLink; m.calls = calls;
+        if (o !== undefined) {
+          if (!isObj(o) || !Object.keys(o).every(function (k) { return isTP(o[k]) && !/^\d+$/.test(k); })) return raw();
+          m.into = {}; Object.keys(o).forEach(function (k) { m.into[k] = o[k].targetParameter; });
+        }
+        return m;
+      }
+      case 'AnalyzeDifferences': {
+        if (!keysOnly(i, ['left', 'right', 'match', 'mapCases']) || !str(i.left) || !str(i.right) || !str(i.match) || !Array.isArray(i.mapCases)) return raw();
+        if (!keysOnly(o, DIFF_OUT) || !DIFF_OUT.every(function (k) { return isTP(o[k]); })) return raw();
+        var conds = i.mapCases.map(function (c) { return c && c.condition; });
+        var good = i.mapCases.every(function (c) {
+          return keysOnly(c, ['condition', 'mappings']) && str(c.condition) && Array.isArray(c.mappings) &&
+            c.mappings.every(function (mp) { return keysOnly(mp, ['rightColumnName', 'valueExpression']) && str(mp.rightColumnName) && 'valueExpression' in mp && isExpr(mp.valueExpression); });
+        });
+        if (!good) return raw();
+        var mapOf = function (c) {
+          var cols = c.mappings.map(function (x) { return x.rightColumnName; });
+          if (hasDup(cols) || cols.some(function (n) { return /^\d+$/.test(n); })) return c.mappings.map(function (x) { return { column: x.rightColumnName, value: x.valueExpression }; });
+          var mm = {}; c.mappings.forEach(function (x) { mm[x.rightColumnName] = x.valueExpression; }); return mm;
+        };
+        m.left = i.left; m.right = i.right; m.match = i.match;
+        if (hasDup(conds) || conds.some(function (n) { return /^\d+$/.test(n); })) m.cases = i.mapCases.map(function (c) { return { condition: c.condition, mappings: mapOf(c) }; });
+        else { m.cases = {}; i.mapCases.forEach(function (c) { m.cases[c.condition] = mapOf(c); }); }
+        var allDefault = DIFF_OUT.every(function (k) { return o[k].targetParameter === '@' + k; });
+        if (!allDefault) { m.into = {}; DIFF_OUT.forEach(function (k) { m.into[k] = o[k].targetParameter; }); }
+        return m;
+      }
+      case 'MaintainOData': {
+        if (!keysOnly(i, ['systemLink', 'entities']) || !str(i.systemLink) || !Array.isArray(i.entities) || !res()) return raw();
+        var ok2 = true;
+        var ents = i.entities.map(function (e) {
+          if (!keysOnly(e, ['entityName', 'keyColumnNames', 'operations', 'mappings', 'relations']) || !str(e.entityName) || !Array.isArray(e.keyColumnNames) || !e.keyColumnNames.every(str) || !isExpr(e.operations) || !isExpr(e.mappings)) { ok2 = false; return null; }
+          var r = { entity: e.entityName, keys: e.keyColumnNames, operations: e.operations, mappings: e.mappings };
+          if (e.relations !== undefined) {
+            if (!Array.isArray(e.relations) || !e.relations.every(function (x) { return keysOnly(x, ['navigationProperty', 'manualReference']) && str(x.navigationProperty) && isExpr(x.manualReference); })) { ok2 = false; return null; }
+            var navs = e.relations.map(function (x) { return x.navigationProperty; });
+            if (hasDup(navs) || navs.some(function (n) { return /^\d+$/.test(n); })) r.relations = e.relations.map(function (x) { return { nav: x.navigationProperty, ref: x.manualReference }; });
+            else { r.relations = {}; e.relations.forEach(function (x) { r.relations[x.navigationProperty] = x.manualReference; }); }
+          }
+          return r;
+        });
+        if (!ok2) return raw();
+        m.system = i.systemLink; m.entities = ents; m.into = res(); return m;
+      }
+      case 'SendMail':
+        if (!keysOnly(i, ['to', 'subject', 'body']) || !['to', 'subject', 'body'].every(function (k) { return k in i && isExpr(i[k]); }) || o !== undefined) return raw();
+        m.to = i.to; m.subject = i.subject; m.body = i.body; return m;
+    }
+    return raw();
+  }
+
+  function jobToModel(job) {
+    var problems = [];
+    if (!isObj(job) || !Array.isArray(job.blocks)) throw new Error('Kein PSLink-Job: „blocks“ fehlt.');
+    var md = job.metadata || {};
+    var model = { job: { id: md.id || '', name: md.name || '', description: md.description || '' }, blocks: [] };
+    job.blocks.forEach(function (b) {
+      var acts = [];
+      var arr = Array.isArray(b.actions) ? b.actions : [];
+      for (var i = 0; i < arr.length; i += 2) {
+        var t = arr[i], d = arr[i + 1];
+        if (typeof t !== 'string' || TYPES.indexOf(t) < 0) { problems.push('Block ' + b.id + ': unbekannter Aktionstyp „' + t + '“ wurde übersprungen.'); continue; }
+        acts.push(actionToModel(t, d));
+      }
+      model.blocks.push({ block: String(b.id), actions: acts });
+    });
+    return { model: model, problems: problems };
+  }
+
+  function dumpModel(model, callers) {
+    var text = yaml.dump(model, { lineWidth: 110, noRefs: true, quotingType: '"', schema: yaml.CORE_SCHEMA });
+    var lines = text.split('\n'), out = [];
+    var typeRe = new RegExp('^      - (' + TYPES.join('|') + '):');
+    var bi = 0;
+    for (var k = 0; k < lines.length; k++) {
+      var l = lines[k];
+      if (l === 'blocks:') { out.push(''); out.push(l); continue; }
+      var bm = /^  - block: (.*)$/.exec(l);
+      if (bm) {
+        var b = model.blocks[bi++];
+        var id = b ? b.block : bm[1];
+        var who = callers && callers[id] && callers[id].length ? 'aufgerufen von ' + callers[id].join(', ') : (bi === 1 ? 'Einstieg' : 'wird nicht aufgerufen');
+        out.push('');
+        out.push('  # ── Block ' + id + ' · ' + who + ' ' + '─'.repeat(Math.max(4, 70 - id.length - who.length)));
+        out.push(l);
+        continue;
+      }
+      if (typeRe.test(l) && out.length && !/^    actions:$/.test(out[out.length - 1])) out.push('');
+      out.push(l);
+    }
+    return out.join('\n');
+  }
+
+  function jsonToYaml(job, opts) {
+    var r = jobToModel(job);
+    var an = analyzeJob(job);
+    var head = [
+      '# PSLink Job · bearbeitet im PSLink Job Studio',
+      '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.',
+      '# Strg+/ (Mac: Cmd+/) kommentiert markierte Zeilen aus oder wieder ein.'
+    ];
+    if (opts && opts.source) head.push('# Importiert aus: ' + opts.source);
+    return { yaml: head.join('\n') + '\n\n' + dumpModel(r.model, an.callers), problems: r.problems };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Analysis                                                            */
+  /* ------------------------------------------------------------------ */
+  function stringsOf(v, acc) {
+    if (typeof v === 'string') acc.push(v);
+    else if (Array.isArray(v)) v.forEach(function (x) { stringsOf(x, acc); });
+    else if (isObj(v)) Object.keys(v).forEach(function (k) { stringsOf(v[k], acc); });
+    return acc;
+  }
+  function outputsOf(t, d) {
+    var outs = [];
+    if (isObj(d.output)) Object.keys(d.output).forEach(function (k) {
+      var tp = d.output[k] && d.output[k].targetParameter;
+      if (typeof tp === 'string') outs.push(tp.replace(/^@/, ''));
+    });
+    if (t === 'For' && d.input && typeof d.input.valueParameterName === 'string') outs.push(d.input.valueParameterName.replace(/^@/, ''));
+    return outs;
+  }
+  function targetsOf(t, d) {
+    var i = d.input || {}, r = [];
+    if (t === 'ExecuteBlock' && i.blockId) r.push({ block: i.blockId, how: 'ruft auf' });
+    if (t === 'If') { if (i.thenBlockId) r.push({ block: i.thenBlockId, how: 'wenn ja' }); if (i.elseBlockId) r.push({ block: i.elseBlockId, how: 'sonst' }); }
+    if (t === 'For' && i.doBlockId) r.push({ block: i.doBlockId, how: 'Schleife' });
+    return r;
+  }
+
+  function analyzeJob(job) {
+    var res = { blocks: [], byId: {}, entry: null, callers: {}, issues: [], params: {}, reads: [], writes: [], mails: [], rfc: [], counts: {}, actionCount: 0 };
+    if (!job || !Array.isArray(job.blocks)) return res;
+    var known = {};
+    job.blocks.forEach(function (b) {
+      var acts = [];
+      for (var i = 0; i + 1 < (b.actions || []).length; i += 2) {
+        var t = b.actions[i], d = b.actions[i + 1] || {};
+        var a = { type: t, id: d.id, def: d, block: b.id, outs: outputsOf(t, d), targets: targetsOf(t, d), strs: stringsOf(d.input, []) };
+        acts.push(a);
+        a.outs.forEach(function (p) { known[p] = 1; });
+        res.counts[t] = (res.counts[t] || 0) + 1; res.actionCount++;
+      }
+      var blk = { id: b.id, actions: acts };
+      res.blocks.push(blk);
+      if (!res.byId[b.id]) res.byId[b.id] = blk;
+    });
+    res.entry = res.blocks.length ? res.blocks[0].id : null;
+
+    function usesOf(a) {
+      var u = {}, re = /@?[A-Za-z_][A-Za-z0-9_]*/g, m;
+      a.strs.forEach(function (s) { re.lastIndex = 0; while ((m = re.exec(s))) { var n = m[0].replace(/^@/, ''); if (known[n]) u[n] = 1; } });
+      return Object.keys(u);
+    }
+    res.blocks.forEach(function (b) {
+      b.actions.forEach(function (a) {
+        a.uses = usesOf(a);
+        a.targets.forEach(function (tg) {
+          (res.callers[tg.block] = res.callers[tg.block] || []);
+          if (res.callers[tg.block].indexOf(b.id) < 0) res.callers[tg.block].push(b.id);
+        });
+        a.outs.forEach(function (p) { (res.params[p] = res.params[p] || { defs: [], uses: [] }).defs.push(b.id + ' › ' + a.id); });
+        a.uses.forEach(function (p) { (res.params[p] = res.params[p] || { defs: [], uses: [] }).uses.push(b.id + ' › ' + a.id); });
+        var i = a.def.input || {};
+        if (a.type === 'QueryOData') res.reads.push({ system: i.systemLink, entity: i.entity, action: a.id, block: b.id, into: a.outs[0] });
+        if (a.type === 'MaintainOData') (i.entities || []).forEach(function (e) { res.writes.push({ system: i.systemLink, entity: e.entityName, keys: (e.keyColumnNames || []).join(', '), action: a.id, block: b.id, relations: (e.relations || []).length }); });
+        if (a.type === 'SendMail') res.mails.push({ to: i.to, subject: i.subject, action: a.id, block: b.id });
+        if (a.type === 'ExecuteSapRfc') (i.rfcCalls || []).forEach(function (c) { res.rfc.push({ system: i.systemLink, name: c.name, action: a.id, block: b.id }); });
+      });
+    });
+
+    // Reachability + execution walk
+    var reach = {}, warned = {}, defined = {}, steps = 0, recursion = {};
+    function walk(bid, stack) {
+      var b = res.byId[bid];
+      if (!b) return;
+      reach[bid] = 1;
+      if (stack.indexOf(bid) >= 0) { recursion[stack.concat(bid).join(' → ')] = 1; return; }
+      if (stack.length > 40 || steps > 20000) return;
+      var st = stack.concat(bid);
+      b.actions.forEach(function (a) {
+        steps++;
+        a.uses.forEach(function (p) {
+          if (!defined[p] && !warned[p]) {
+            warned[p] = 1;
+            res.issues.push({ level: 'warn', msg: 'Parameter „' + p + '“ wird in ' + a.type + ' „' + a.id + '“ gelesen, bevor eine vorherige Aktion ihn setzt.', block: b.id, action: a.id });
+          }
+        });
+        a.targets.forEach(function (tg) { walk(tg.block, st); });
+        a.outs.forEach(function (p) { defined[p] = 1; });
+      });
+    }
+    if (res.entry !== null) walk(res.entry, []);
+    Object.keys(recursion).forEach(function (r) { res.issues.push({ level: 'warn', msg: 'Rekursiver Aufruf: ' + r }); });
+    res.blocks.forEach(function (b, idx) {
+      if (!reach[b.id] && idx > 0) res.issues.push({ level: 'info', msg: 'Block „' + b.id + '“ wird nie aufgerufen.', block: b.id });
+    });
+    res.reach = reach;
+    return res;
+  }
+
+  /* Call tree from entry, used by the explorer */
+  function callTree(an) {
+    function node(bid, via, path) {
+      var b = an.byId[bid];
+      var n = { block: bid, via: via, missing: !b, recursive: path.indexOf(bid) >= 0, children: [] };
+      if (!b || n.recursive || path.length > 30) return n;
+      var p = path.concat(bid);
+      b.actions.forEach(function (a) { a.targets.forEach(function (tg) { n.children.push(node(tg.block, { type: a.type, id: a.id, how: tg.how }, p)); }); });
+      return n;
+    }
+    if (an.entry === null) return null;
+    return node(an.entry, null, []);
+  }
+
+  /* Locate blocks/actions in the YAML text (comment lines skipped) */
+  function indexLines(text) {
+    var lines = text.split('\n'), blocks = [], cur = null;
+    var bre = /^\s*-\s+block:\s*["']?([^"'#]*?)["']?\s*(#.*)?$/;
+    var are = new RegExp('^\\s*-\\s+(' + TYPES.join('|') + '):\\s*["\']?([^"\'#\\s]*)');
+    var jobLine = null;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if (/^\s*#/.test(l)) continue;
+      if (jobLine === null && /^job:/.test(l)) jobLine = i;
+      var m = bre.exec(l);
+      if (m) { cur = { id: m[1].trim(), line: i, actions: [] }; blocks.push(cur); continue; }
+      var a = are.exec(l);
+      if (a && cur) cur.actions.push({ type: a[1], id: a[2], line: i });
+    }
+    return { blocks: blocks, jobLine: jobLine };
+  }
+  function lineOf(index, loc) {
+    if (!loc) return null;
+    if (loc.line) return loc.line - 1;
+    var b = null;
+    if (loc.block !== undefined) b = index.blocks.filter(function (x) { return x.id === String(loc.block); })[0];
+    if (!b && loc.bi !== undefined) b = index.blocks[loc.bi];
+    if (!b) return null;
+    if (loc.action !== undefined) {
+      var a = b.actions.filter(function (x) { return x.id === String(loc.action); })[0];
+      if (a) return a.line;
+    }
+    return b.line;
+  }
+
+  var SNIPPETS = {
+    Query: ['- Query: Q_NeueAbfrage', '  query: SELECT * FROM QuellParameter', '  into: "@ZielParameter"'],
+    QueryOData: ['- QueryOData: ODATA_NeueAbfrage', '  system: PPP', '  entity: tpg_projects', '  select: tpg_projectid,tpg_name', '  filter: "\'statecode eq 0\'"', '  into: "@ZielParameter"'],
+    SetParameter: ['- SetParameter: SP_Wert', '  value: "\'Text\'"', '  into: "@MeinParameter"'],
+    ExecuteBlock: ['- ExecuteBlock: C_Subjob', '  run: blockId'],
+    If: ['- If: IF_Pruefung', '  condition: (SELECT COUNT(*) FROM operations) > 0', '  then: blockWennJa', '  else: blockSonst'],
+    For: ['- For: FOR_Schleife', '  from: 1', '  to: 10', '  step: 1', '  var: "@i"', '  do: blockSchleife'],
+    ExecuteSapRfc: ['- ExecuteSapRfc: RFC_Aufruf', '  system: SAP', '  calls:', '    - name: BAPI_NAME', '      params:', '        IV_PARAM: "\'Wert\'"', '  into:', '    ET_RESULT: "@SapErgebnis"'],
+    AnalyzeDifferences: ['- AnalyzeDifferences: DIFF_Abgleich', '  left: "@Quelle"', '  right: "@Ziel"', '  match: _right.schluessel = _left.schluessel', '  cases:', '    _isCreate:', '      spalte: _left.spalte', '    _isUpdate:', '      spalte: _left.spalte', '  # into: duplicates/operations/mappings/mappedOperations (Standard: @gleicherName)'],
+    MaintainOData: ['- MaintainOData: MAINTAIN_Ziel', '  system: PPP', '  entities:', '    - entity: tpg_projects', '      keys: [tpg_projectid]', '      operations: "@operations"', '      mappings: "@mappings"', '      relations:', '        ownerid: "\'systemusers(\' + TO_STRING(_entity.ownerid) + \')\'"', '  into: "@MaintainResult"'],
+    SendMail: ['- SendMail: MAIL_Info', '  to: "\'name@firma.ch\'"', '  subject: "\'Betreff\'"', '  body: "Text @(SELECT COUNT(*) FROM MaintainResult)@"'],
+    Block: ['- block: neuerBlock', '  actions:', '    - Query: Q_Start', '      query: SELECT 1 AS x', '      into: "@Start"']
+  };
+
+  function newJobYaml(name) {
+    var uuid = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+    return [
+      '# PSLink Job · bearbeitet im PSLink Job Studio',
+      '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.',
+      '',
+      'job:',
+      '  id: ' + uuid,
+      '  name: "' + (name || 'Neuer Job').replace(/"/g, '\\"') + '"',
+      '  description: ""',
+      '',
+      'blocks:',
+      '  # ── Block 1 · Einstieg ──',
+      '  - block: "1"',
+      '    actions:',
+      '      - ExecuteBlock: C1_Start',
+      '        run: start',
+      '',
+      '  - block: start',
+      '    actions:',
+      '      - QueryOData: ODATA_Projekte',
+      '        system: PPP',
+      '        entity: tpg_projects',
+      '        select: tpg_projectid,tpg_name',
+      '        into: "@Projekte"',
+      ''
+    ].join('\n');
+  }
+
+  var api = {
+    TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
+    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
+    SNIPPETS: SNIPPETS, newJobYaml: newJobYaml
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PSCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+'use strict';
+var C = window.PSCore;
+var $ = function (s, r) { return (r || document).querySelector(s); };
+var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+function el(tag, attrs, kids) {
+  var e = document.createElement(tag);
+  if (attrs) Object.keys(attrs).forEach(function (k) {
+    if (k === 'text') e.textContent = attrs[k];
+    else if (k === 'cls') e.className = attrs[k];
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else e.setAttribute(k, attrs[k]);
+  });
+  (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+  return e;
+}
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function toast(msg) {
+  var t = el('div', { cls: 'toast', role: 'status', text: msg });
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, 2600);
+}
+function safeName(s) { return (s || 'job').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120) || 'job'; }
+function rid() { return 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+var TYPE_LABEL = { QueryOData: 'ODATA', Query: 'SQL', SetParameter: 'SET', ExecuteBlock: 'CALL', If: 'IF', For: 'FOR', AnalyzeDifferences: 'DIFF', MaintainOData: 'WRITE', SendMail: 'MAIL', ExecuteSapRfc: 'RFC' };
+function chip(t) { return el('span', { cls: 'chip c-' + t, text: TYPE_LABEL[t] || t, title: t }); }
+
+/* ------------------------------------------------------------------ */
+/* State + storage                                                      */
+/* ------------------------------------------------------------------ */
+var S = {
+  mode: 'loading', db: null, col: null,
+  jobs: {},            // id -> {yaml, master, doc, updatedAt}
+  current: null,
+  synced: {},          // id -> yaml last known in store
+  writing: {}, pending: {},
+  parsed: null,        // {job, issues, analysis, index}
+  chat: [], aiBusy: null,
+  sample: undefined, downloads: undefined
+};
+var LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current';
+
+function setStatus(kind, text) {
+  var s = $('#status'); s.textContent = '';
+  s.appendChild(el('span', { cls: 'dot ' + kind })); s.appendChild(el('span', { text: text }));
+}
+
+function initStore() {
+  var timer = setTimeout(function () {
+    if (S.mode === 'loading') { setStatus('busy', 'Server antwortet nicht – arbeite lokal'); startLocal(); }
+  }, 10000);
+  var use = window.claude && window.claude.use ? window.claude.use('db') : Promise.resolve(null);
+  use.then(function (db) {
+    if (!db) { clearTimeout(timer); startLocal(); return; }
+    S.db = db; S.col = db.collection('jobs');
+    S.col.onSnapshot(function (qs) {
+      clearTimeout(timer);
+      var first = S.mode !== 'db';
+      S.mode = 'db';
+      var seen = {};
+      qs.docs.forEach(function (d) {
+        var data = d.data() || {};
+        seen[d.id] = 1;
+        var prev = S.jobs[d.id];
+        var y = typeof data.yaml === 'string' ? data.yaml : '';
+        var prevSynced = S.synced[d.id];
+        var local = (d.id === S.current && editor && prev) ? editor.getValue() : null;
+        S.jobs[d.id] = { yaml: y, master: data.master || '', doc: data.doc || '', updatedAt: data.updatedAt || '' };
+        if (local !== null) {
+          if (y !== local) {
+            if (local === prevSynced) loadIntoEditor(y, true);
+            else S.jobs[d.id].yaml = local;
+          }
+          if ((data.doc || '') !== (prev.doc || '')) renderDoc();
+        } else if (prev && S.writing[d.id] && prev.yaml !== y) S.jobs[d.id].yaml = prev.yaml;
+        S.synced[d.id] = y;
+      });
+      Object.keys(S.jobs).forEach(function (id) { if (!seen[id] && !S.writing[id]) delete S.jobs[id]; });
+      setStatus('ok', 'Gespeichert · geteilt');
+      if (first) pickInitial(); else { if (S.current && !S.jobs[S.current]) pickInitial(); renderJobs(); }
+    }, function (err) {
+      clearTimeout(timer);
+      setStatus('err', 'Speicher nicht erreichbar – lokal');
+      if (S.mode !== 'db') startLocal();
+    });
+  }).catch(function () { clearTimeout(timer); startLocal(); });
+}
+function startLocal() {
+  if (S.mode === 'local') return;
+  S.mode = 'local';
+  try { var raw = lsGet(LS_KEY); if (raw) S.jobs = JSON.parse(raw) || {}; } catch (e) { S.jobs = {}; }
+  Object.keys(S.jobs).forEach(function (id) { S.synced[id] = S.jobs[id].yaml; });
+  setStatus('busy', 'Nur in diesem Browser gespeichert');
+  pickInitial();
+}
+function persistLocal() { lsSet(LS_KEY, JSON.stringify(S.jobs)); }
+
+function saveJob(id) {
+  var j = S.jobs[id]; if (!j) return;
+  j.updatedAt = new Date().toISOString();
+  if (S.mode === 'local') { persistLocal(); S.synced[id] = j.yaml; setStatus('busy', 'Nur in diesem Browser gespeichert'); return; }
+  if (S.mode !== 'db') return;
+  if (S.writing[id]) { S.pending[id] = true; return; }
+  S.writing[id] = true;
+  setStatus('busy', 'Speichert…');
+  var body = { yaml: j.yaml, master: j.master || '', doc: j.doc || '', updatedAt: j.updatedAt };
+  S.col.doc(id).set(body).then(function () {
+    S.writing[id] = false;
+    if (S.pending[id]) { S.pending[id] = false; saveJob(id); } else setStatus('ok', 'Gespeichert · geteilt');
+  }, function (e) {
+    S.writing[id] = false;
+    setStatus('err', 'Nicht gespeichert: ' + (e && e.code === 'permission_denied' ? 'keine Schreibrechte' : (e && e.message || 'Fehler')));
+  });
+}
+function deleteJob(id) {
+  Object.keys(S.jobs).forEach(function (k) { if (S.jobs[k].master === id) { S.jobs[k].master = ''; saveJob(k); } });
+  delete S.jobs[id];
+  if (S.mode === 'db') S.col.doc(id).delete().catch(function () { toast('Löschen fehlgeschlagen'); });
+  else persistLocal();
+  S.current = null; pickInitial();
+}
+function createJob(yamlText, master) {
+  var id = rid();
+  S.jobs[id] = { yaml: yamlText, master: master || '', doc: '', updatedAt: '' };
+  saveJob(id);
+  return id;
+}
+function pickInitial() {
+  var ids = Object.keys(S.jobs);
+  var want = S.current && S.jobs[S.current] ? S.current : lsGet(LS_CUR);
+  if (!want || !S.jobs[want]) want = sortedIds()[0] || null;
+  selectJob(want);
+}
+function jobName(id) {
+  var j = S.jobs[id]; if (!j) return '';
+  var m = /^\s{2}name:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|(.+?))\s*$/m.exec(j.yaml);
+  var n = m ? (m[1] !== undefined ? m[1].replace(/\\"/g, '"') : m[2] !== undefined ? m[2].replace(/''/g, "'") : m[3]) : '';
+  return n || 'Unbenannter Job';
+}
+function sortedIds() { return Object.keys(S.jobs).sort(function (a, b) { return jobName(a).localeCompare(jobName(b), 'de', { numeric: true }); }); }
+
+/* ------------------------------------------------------------------ */
+/* Editor                                                               */
+/* ------------------------------------------------------------------ */
+var editor = null, suppress = false, saveTimer = null, parseTimer = null, marks = [];
+var typeRe = new RegExp('^(' + C.TYPES.join('|') + ')(?=:)');
+CodeMirror.defineMode('pslink', function (cfg) {
+  return CodeMirror.overlayMode(CodeMirror.getMode(cfg, 'yaml'), {
+    startState: function () { return {}; },
+    token: function (stream) {
+      if (stream.sol()) {
+        if (stream.match(/^\s*-\s+/, false)) {
+          var m = stream.match(/^\s*-\s+/);
+          if (stream.match(typeRe)) return 'pstype';
+          if (stream.match(/^block(?=:)/)) return 'psblock';
+          return null;
+        }
+      }
+      if (stream.match(/^@[A-Za-z_][A-Za-z0-9_]*/)) return 'param';
+      if (stream.match(/^#.*/)) return null;
+      stream.next();
+      return null;
+    }
+  });
+});
+
+function initEditor() {
+  var host = $('#edhost');
+  editor = CodeMirror(host, {
+    value: '', mode: 'pslink', theme: 'pslink', lineNumbers: true, indentUnit: 2, tabSize: 2, indentWithTabs: false,
+    styleActiveLine: true, foldGutter: true, gutters: ['gut-issues', 'CodeMirror-linenumbers', 'CodeMirror-foldgutter'],
+    foldOptions: { rangeFinder: CodeMirror.fold.indent, widget: ' … ' },
+    extraKeys: {
+      'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
+      'Tab': function (cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('  ', 'end'); },
+      'Shift-Tab': function (cm) { cm.indentSelection('subtract'); },
+      'Ctrl-S': function () { flushSave(); toast('Gespeichert'); }, 'Cmd-S': function () { flushSave(); toast('Gespeichert'); }
+    }
+  });
+  editor.getWrapperElement().hidden = true;
+  editor.on('change', function () {
+    if (suppress || !S.current) return;
+    S.jobs[S.current].yaml = editor.getValue();
+    clearTimeout(saveTimer); saveTimer = setTimeout(function () { saveJob(S.current); }, 900);
+    clearTimeout(parseTimer); parseTimer = setTimeout(reparse, 280);
+    setStatus('busy', 'Ungespeichert');
+  });
+}
+function flushSave() { if (S.current) { clearTimeout(saveTimer); saveJob(S.current); } }
+function loadIntoEditor(text, keepView) {
+  var info = editor.getScrollInfo(), cur = editor.getCursor();
+  suppress = true; editor.setValue(text); suppress = false;
+  if (keepView) { editor.setCursor(cur); editor.scrollTo(info.left, info.top); }
+  else { editor.clearHistory(); editor.scrollTo(0, 0); }
+  reparse();
+}
+
+function selectJob(id) {
+  if (S.current && S.current !== id) flushSave();
+  S.current = id;
+  if (id) lsSet(LS_CUR, id);
+  S.chat = [];
+  var has = !!id;
+  $('#emptyState').hidden = has;
+  editor.getWrapperElement().hidden = !has;
+  $('#jobMeta').hidden = !has;
+  if (has) { loadIntoEditor(S.jobs[id].yaml, false); setTimeout(function () { editor.refresh(); }, 0); }
+  else { S.parsed = null; renderAll(); }
+  renderJobs(); renderChat(); renderDoc();
+}
+
+/* ------------------------------------------------------------------ */
+/* Parse + render                                                       */
+/* ------------------------------------------------------------------ */
+function reparse() {
+  if (!S.current) return;
+  var text = editor.getValue();
+  var r = C.yamlToJob(text);
+  var an = r.job ? C.analyzeJob(r.job) : null;
+  var issues = r.issues.slice();
+  if (an && !r.issues.some(function (i) { return i.level === 'error'; })) issues = issues.concat(an.issues);
+  var index = C.indexLines(text);
+  issues.forEach(function (i) { i.ln = C.lineOf(index, i); });
+  S.parsed = { job: r.job, issues: issues, an: an, index: index, ok: !issues.some(function (i) { return i.level === 'error'; }) };
+  renderAll();
+}
+function renderAll() { renderMarks(); renderFoot(); renderTree(); renderJson(); renderCheck(); renderFlow(); renderCrumb(); updateJobRowState(); }
+
+function renderCrumb() {
+  $('#crumb').textContent = S.current ? jobName(S.current) : '';
+}
+function renderMarks() {
+  marks.forEach(function (m) { editor.removeLineClass(m, 'background'); });
+  marks = [];
+  editor.clearGutter('gut-issues');
+  if (!S.parsed) return;
+  var byLine = {};
+  S.parsed.issues.forEach(function (i) {
+    if (i.ln == null || i.ln < 0) return;
+    var cur = byLine[i.ln];
+    var rank = { error: 3, warn: 2, info: 1 };
+    if (!cur || rank[i.level] > rank[cur.level]) byLine[i.ln] = { level: i.level, msgs: (cur ? cur.msgs : []).concat(i.msg) };
+    else cur.msgs.push(i.msg);
+  });
+  Object.keys(byLine).forEach(function (ln) {
+    var b = byLine[ln], n = +ln;
+    if (n >= editor.lineCount()) return;
+    if (b.level !== 'info') { var h = editor.addLineClass(n, 'background', b.level === 'error' ? 'ln-err' : 'ln-warn'); marks.push(h); }
+    editor.setGutterMarker(n, 'gut-issues', el('div', { cls: 'gmark ' + b.level, title: b.msgs.join('\n') }));
+  });
+}
+function counts() {
+  var c = { error: 0, warn: 0, info: 0 };
+  if (S.parsed) S.parsed.issues.forEach(function (i) { c[i.level]++; });
+  return c;
+}
+function renderFoot() {
+  var f = $('#edfoot'); f.textContent = '';
+  if (!S.parsed) return;
+  var c = counts(), an = S.parsed.an;
+  if (c.error) f.appendChild(el('span', { cls: 'e', text: c.error + ' Fehler – Export gesperrt' }));
+  else f.appendChild(el('span', { cls: 'o', text: '✓ gültig – exportierbar' }));
+  if (c.warn) f.appendChild(el('span', { cls: 'w', text: c.warn + ' Warnungen' }));
+  if (an) f.appendChild(el('span', { text: an.blocks.length + ' Blöcke · ' + an.actionCount + ' Aktionen' }));
+  var cm = editor.getValue().split('\n').filter(function (l) { return /^\s*#/.test(l); }).length;
+  f.appendChild(el('span', { text: cm + ' Kommentarzeilen' }));
+  var b = $('#badgeCheck');
+  b.textContent = c.error || c.warn || c.info || '0';
+  b.className = 'badge' + (c.error ? ' e' : c.warn ? ' w' : '');
+}
+function jumpTo(line) {
+  if (line == null || line < 0) return;
+  if (window.matchMedia('(max-width: 980px)').matches) $('.editor-pane').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  editor.focus();
+  editor.setCursor({ line: line, ch: 0 });
+  var top = editor.charCoords({ line: line, ch: 0 }, 'local').top;
+  editor.scrollTo(null, Math.max(0, top - 60));
+  var h = editor.addLineClass(line, 'background', 'ln-flash');
+  setTimeout(function () { editor.removeLineClass(h, 'background', 'ln-flash'); }, 1100);
+}
+function lineFor(block, action) { return S.parsed ? C.lineOf(S.parsed.index, { block: block, action: action }) : null; }
+
+/* Jobs list (Master -> Subjobs) */
+function renderJobs() {
+  var host = $('#jobList'); host.textContent = '';
+  var ids = sortedIds();
+  if (!ids.length) { host.appendChild(el('p', { cls: 'note', text: S.mode === 'loading' ? 'Lade…' : 'Noch keine Jobs.', style: 'padding:0 8px' })); }
+  var kids = {};
+  ids.forEach(function (id) { var m = S.jobs[id].master; if (m && S.jobs[m] && m !== id) (kids[m] = kids[m] || []).push(id); });
+  function row(id, depth, path) {
+    var isMaster = kids[id] && kids[id].length;
+    var r = el('div', { cls: 'jobrow' + (id === S.current ? ' active' : ''), role: 'button', tabindex: '0', 'data-id': id, title: jobName(id) }, [
+      el('span', { cls: 'dot' }),
+      el('span', { cls: 'nm', text: jobName(id) }),
+      isMaster ? el('span', { cls: 'role', text: 'MASTER' }) : (S.jobs[id].master && S.jobs[S.jobs[id].master] ? el('span', { cls: 'role', text: 'SUB' }) : null)
+    ]);
+    r.addEventListener('click', function () { selectJob(id); });
+    r.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectJob(id); } });
+    var wrap = el('div', null, [r]);
+    if (isMaster && path.indexOf(id) < 0) {
+      var k = el('div', { cls: 'kids' });
+      kids[id].forEach(function (c) { k.appendChild(row(c, depth + 1, path.concat(id))); });
+      wrap.appendChild(k);
+    }
+    return wrap;
+  }
+  ids.forEach(function (id) {
+    var m = S.jobs[id].master;
+    if (!m || !S.jobs[m] || m === id) host.appendChild(row(id, 0, []));
+  });
+  // Master select
+  var sel = $('#selMaster'); sel.textContent = '';
+  sel.appendChild(el('option', { value: '', text: '– keiner (eigenständig / Master) –' }));
+  if (S.current) {
+    var desc = {};
+    (function mark(id) { (kids[id] || []).forEach(function (c) { if (!desc[c]) { desc[c] = 1; mark(c); } }); })(S.current);
+    ids.forEach(function (id) {
+      if (id === S.current || desc[id]) return;
+      var o = el('option', { value: id, text: jobName(id) });
+      sel.appendChild(o);
+    });
+    sel.value = S.jobs[S.current].master && S.jobs[S.jobs[S.current].master] ? S.jobs[S.current].master : '';
+  }
+  updateJobRowState();
+  renderCrumb();
+}
+function updateJobRowState() {
+  $$('.jobrow').forEach(function (r) {
+    var id = r.getAttribute('data-id');
+    var d = r.querySelector('.dot');
+    if (id === S.current && S.parsed) d.className = 'dot ' + (S.parsed.ok ? 'ok' : 'err');
+    else { var rr = quickCheck(id); d.className = 'dot ' + (rr ? 'ok' : 'err'); }
+    r.querySelector('.nm').textContent = jobName(id);
+  });
+}
+var qcCache = {};
+function quickCheck(id) {
+  var y = S.jobs[id] && S.jobs[id].yaml;
+  if (qcCache[id] && qcCache[id].y === y) return qcCache[id].ok;
+  var r = C.yamlToJob(y || '');
+  var ok = !r.issues.some(function (i) { return i.level === 'error'; });
+  qcCache[id] = { y: y, ok: ok };
+  return ok;
+}
+
+/* Call tree */
+function renderTree() {
+  var host = $('#tree'); host.textContent = '';
+  if (!S.parsed || !S.parsed.an || S.parsed.an.entry === null) { if (S.current) host.appendChild(el('p', { cls: 'note', text: 'Ablauf erscheint, sobald das YAML lesbar ist.' })); return; }
+  var an = S.parsed.an, showActs = $('#chkActs').checked;
+  var root = C.callTree(an);
+  function render(n, depth) {
+    var b = an.byId[n.block];
+    var wrap = el('div', { cls: 'tnode' });
+    var hasKids = n.children.length || (showActs && b && b.actions.length);
+    var tw = el('span', { cls: 'tw', text: hasKids ? '▾' : '·' });
+    var line = el('div', { cls: 'tline' + (n.missing ? ' miss' : ''), title: n.via ? n.via.type + ' ' + n.via.id : 'Einstieg' }, [
+      tw,
+      n.via ? chip(n.via.type) : el('span', { cls: 'chip', text: 'START' }),
+      el('span', { cls: 'bn', text: n.block }),
+      n.recursive ? el('span', { cls: 'via', text: '↺ rekursiv' }) : n.missing ? el('span', { cls: 'via', text: 'fehlt' }) : (n.via && n.via.how !== 'ruft auf' ? el('span', { cls: 'via', text: n.via.how }) : null)
+    ]);
+    var kidsEl = el('div', { cls: 'tkids' });
+    line.addEventListener('click', function (e) {
+      if (e.target === tw && hasKids) { kidsEl.hidden = !kidsEl.hidden; tw.textContent = kidsEl.hidden ? '▸' : '▾'; return; }
+      jumpTo(n.via ? lineFor(n.block) : lineFor(n.block));
+    });
+    wrap.appendChild(line);
+    if (hasKids && !n.recursive) {
+      if (showActs && b) {
+        var ci = 0;
+        b.actions.forEach(function (a) {
+          if (a.targets.length) {
+            a.targets.forEach(function () { var c = n.children[ci++]; if (c) kidsEl.appendChild(render(c, depth + 1)); });
+          } else {
+            var al = el('div', { cls: 'tline act', title: a.type }, [el('span', { cls: 'tw', text: '' }), chip(a.type), el('span', { text: a.id })]);
+            al.addEventListener('click', function () { jumpTo(lineFor(b.id, a.id)); });
+            kidsEl.appendChild(el('div', { cls: 'tnode' }, [al]));
+          }
+        });
+      } else n.children.forEach(function (c) { kidsEl.appendChild(render(c, depth + 1)); });
+      wrap.appendChild(kidsEl);
+    }
+    return wrap;
+  }
+  host.appendChild(render(root, 0));
+  var orphans = an.blocks.filter(function (b, i) { return i > 0 && !an.reach[b.id]; });
+  if (orphans.length) {
+    host.appendChild(el('div', { cls: 'label', text: 'Nicht aufgerufen', style: 'margin:12px 6px 6px' }));
+    orphans.forEach(function (b) {
+      var l = el('div', { cls: 'tline' }, [el('span', { cls: 'tw', text: '·' }), el('span', { cls: 'bn', text: b.id })]);
+      l.addEventListener('click', function () { jumpTo(lineFor(b.id)); });
+      host.appendChild(el('div', { cls: 'tnode' }, [l]));
+    });
+  }
+}
+function renderLegend() {
+  var l = $('#legend');
+  [['QueryOData', 'lesen'], ['Query', 'SQL'], ['AnalyzeDifferences', 'abgleichen'], ['MaintainOData', 'schreiben'], ['ExecuteBlock', 'Ablauf'], ['SendMail', 'Mail'], ['ExecuteSapRfc', 'SAP']].forEach(function (p) {
+    l.appendChild(el('span', null, [chip(p[0]), p[1]]));
+  });
+}
+
+/* JSON */
+function jobJson() { return S.parsed && S.parsed.ok && S.parsed.job ? JSON.stringify(S.parsed.job, null, 2) : null; }
+function renderJson() {
+  var pre = $('#jsonOut'), blk = $('#jsonBlocked');
+  pre.textContent = '';
+  if (!S.parsed) { blk.hidden = true; $('#jsonSize').textContent = ''; return; }
+  var txt = jobJson();
+  if (!txt) {
+    blk.hidden = false; blk.textContent = 'Das YAML enthält ' + counts().error + ' Fehler. Das JSON erscheint, sobald sie behoben sind (Tab „Prüfung“).';
+    $('#jsonSize').textContent = ''; return;
+  }
+  blk.hidden = true;
+  $('#jsonSize').textContent = (txt.length / 1024).toFixed(1) + ' KB · ' + txt.split('\n').length + ' Zeilen';
+  var frag = document.createDocumentFragment();
+  var re = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/g, last = 0, m;
+  while ((m = re.exec(txt))) {
+    if (m.index > last) frag.appendChild(document.createTextNode(txt.slice(last, m.index)));
+    if (m[1]) {
+      var cls = m[2] ? 'j-k' : (/^"@/.test(m[1]) ? 'j-p' : 'j-s');
+      frag.appendChild(el('span', { cls: cls, text: m[1] }));
+      if (m[2]) frag.appendChild(document.createTextNode(m[2]));
+    } else frag.appendChild(el('span', { cls: 'j-n', text: m[3] }));
+    last = re.lastIndex;
+  }
+  frag.appendChild(document.createTextNode(txt.slice(last)));
+  pre.appendChild(frag);
+}
+
+/* Checks */
+function renderCheck() {
+  var host = $('#checkOut'); host.textContent = '';
+  if (!S.parsed) return;
+  var iss = S.parsed.issues.slice().sort(function (a, b) { var r = { error: 0, warn: 1, info: 2 }; return r[a.level] - r[b.level] || (a.ln || 0) - (b.ln || 0); });
+  if (!iss.some(function (i) { return i.level !== 'info'; })) {
+    host.appendChild(el('div', { cls: 'okbox' }, [el('b', { text: 'Keine Fehler.' }), el('span', { text: 'Das Schema (Pflichtfelder, Typen, @-Parameter) und die Blockverweise sind erfüllt. Der Job kann exportiert werden.' })]));
+  }
+  var ul = el('ul', { cls: 'issues' });
+  var lbl = { error: 'Fehler', warn: 'Warnung', info: 'Hinweis' };
+  iss.forEach(function (i) {
+    var li = el('li', { cls: 'issue ' + i.level, tabindex: '0' }, [
+      el('span', { cls: 'lv', text: lbl[i.level] }),
+      el('div', null, [el('div', { text: i.msg }), i.ln != null ? el('span', { cls: 'lnno', text: 'Zeile ' + (i.ln + 1) }) : null])
+    ]);
+    li.addEventListener('click', function () { jumpTo(i.ln); });
+    li.addEventListener('keydown', function (e) { if (e.key === 'Enter') jumpTo(i.ln); });
+    ul.appendChild(li);
+  });
+  host.appendChild(ul);
+}
+
+/* Data flow */
+function table(heads, rows) {
+  var t = el('table', { cls: 't' });
+  t.appendChild(el('thead', null, [el('tr', null, heads.map(function (h) { return el('th', { text: h }); }))]));
+  var tb = el('tbody');
+  rows.forEach(function (r) { tb.appendChild(el('tr', null, r.map(function (c) { return c instanceof Node ? el('td', null, [c]) : el('td', { text: c == null ? '' : String(c) }); }))); });
+  t.appendChild(tb);
+  return el('div', { cls: 'tscroll' }, [t]);
+}
+function actLink(block, action) {
+  var s = el('span', { text: block + ' › ' + action, style: 'cursor:pointer;color:var(--accent)' });
+  s.addEventListener('click', function () { jumpTo(lineFor(block, action)); });
+  return s;
+}
+function renderFlow() {
+  var host = $('#flowOut'); host.textContent = '';
+  if (!S.parsed || !S.parsed.an) return;
+  var an = S.parsed.an, f = el('div', { cls: 'flow' });
+  var st = el('div', { cls: 'stats' });
+  Object.keys(an.counts).sort(function (a, b) { return an.counts[b] - an.counts[a]; }).forEach(function (t) { st.appendChild(el('span', { cls: 'stat' }, [chip(t), el('b', { text: String(an.counts[t]) }), t])); });
+  f.appendChild(st);
+  if (an.writes.length) f.appendChild(el('section', null, [el('h3', { text: 'Schreibt' }), table(['System', 'Entität', 'Schlüssel', 'Relationen', 'Aktion'], an.writes.map(function (w) { return [w.system, w.entity, w.keys, w.relations, actLink(w.block, w.action)]; }))]));
+  if (an.reads.length) f.appendChild(el('section', null, [el('h3', { text: 'Liest (OData)' }), table(['System', 'Entität', 'Ziel', 'Aktion'], an.reads.map(function (r) { return [r.system, r.entity, '@' + r.into, actLink(r.block, r.action)]; }))]));
+  if (an.rfc.length) f.appendChild(el('section', null, [el('h3', { text: 'SAP RFC' }), table(['System', 'Funktion', 'Aktion'], an.rfc.map(function (r) { return [r.system, r.name, actLink(r.block, r.action)]; }))]));
+  if (an.mails.length) f.appendChild(el('section', null, [el('h3', { text: 'Mails (' + an.mails.length + ')' }), table(['Betreff', 'An', 'Aktion'], an.mails.map(function (m) { return [m.subject, m.to, actLink(m.block, m.action)]; }))]));
+  var ps = Object.keys(an.params).sort(function (a, b) { return a.localeCompare(b); });
+  f.appendChild(el('section', null, [el('h3', { text: 'Parameter (' + ps.length + ')' }),
+    el('p', { cls: 'note', text: 'Gesetzt = Ausgabe einer Aktion; gelesen = Name kommt in SQL, Ausdrücken oder Mails vor. Nie gelesene Parameter sind Kandidaten zum Aufräumen.' }),
+    table(['Parameter', 'Gesetzt in', 'Gelesen in'], ps.map(function (p) {
+      var x = an.params[p];
+      return ['@' + p, x.defs.join(', ') || '–', x.uses.length ? x.uses.length + '× · ' + x.uses.slice(0, 4).join(', ') + (x.uses.length > 4 ? ' …' : '') : 'nie'];
+    }))]));
+  host.appendChild(f);
+}
+
+/* ------------------------------------------------------------------ */
+/* Insert helpers                                                       */
+/* ------------------------------------------------------------------ */
+function insertAction(type) {
+  if (!S.current) return;
+  var lines = C.SNIPPETS[type];
+  var cur = editor.getCursor().line, n = editor.lineCount();
+  var itemRe = new RegExp('^(\\s*)-\\s+(' + C.TYPES.join('|') + '):');
+  var indent = 6, at = cur, found = false;
+  for (var i = cur; i >= 0; i--) {
+    var l = editor.getLine(i);
+    if (/^\s*(#.*)?$/.test(l)) continue;
+    var m = itemRe.exec(l);
+    if (m) {
+      indent = m[1].length; found = true;
+      at = n;
+      for (var j = Math.max(i, cur) + 1; j < n; j++) {
+        var lj = editor.getLine(j);
+        if (/^\s*$/.test(lj)) continue;
+        var ind = /^(\s*)/.exec(lj)[1].length;
+        if (ind <= indent) { at = j; break; }
+      }
+      break;
+    }
+    var a = /^(\s*)actions:\s*$/.exec(l);
+    if (a) { indent = a[1].length + 2; at = i + 1; found = true; break; }
+    var b = /^(\s*)-\s+block:/.exec(l);
+    if (b) { indent = b[1].length + 4; at = i + 1; found = true; break; }
+  }
+  if (!found) { toast('Setze den Cursor in einen Block (unter „actions:“).'); return; }
+  var pad = ' '.repeat(indent);
+  var text = lines.map(function (l) { return pad + l; }).join('\n') + '\n\n';
+  while (at > 0 && /^\s*$/.test(editor.getLine(at - 1)) && at - 1 > 0) at--;
+  if (at >= n) { editor.replaceRange('\n' + text, { line: n, ch: 0 }); at = n + 1; }
+  else editor.replaceRange('\n' + text.replace(/\n\n$/, '\n'), { line: at, ch: 0 });
+  var target = at + 1;
+  editor.setSelection({ line: target, ch: indent + 2 + type.length + 2 }, { line: target, ch: editor.getLine(target).length });
+  editor.focus();
+  jumpTo(target);
+  editor.setSelection({ line: target, ch: indent + 2 + type.length + 2 }, { line: target, ch: editor.getLine(target).length });
+}
+function insertBlock() {
+  if (!S.current) return;
+  var n = editor.lineCount();
+  var txt = '\n  # ── Block neuerBlock · Kommentar ──\n' + C.SNIPPETS.Block.map(function (l) { return '  ' + l; }).join('\n') + '\n';
+  var lastLine = editor.getLine(n - 1);
+  editor.replaceRange((lastLine ? '\n' : '') + txt, { line: n - 1, ch: lastLine.length });
+  var ln = editor.lineCount() - 5;
+  jumpTo(ln);
+  editor.setSelection({ line: ln, ch: 11 }, { line: ln, ch: editor.getLine(ln).length });
+}
+
+/* ------------------------------------------------------------------ */
+/* Import / export                                                      */
+/* ------------------------------------------------------------------ */
+function importText(text, fname) {
+  text = text.replace(/^﻿/, '');
+  var t = text.trim();
+  if (t[0] === '{') {
+    var obj;
+    try { obj = JSON.parse(t); } catch (e) { throw new Error((fname || 'Text') + ': kein gültiges JSON (' + e.message + ')'); }
+    if (!obj || !Array.isArray(obj.blocks)) throw new Error((fname || 'Text') + ': kein PSLink-Job (blocks fehlt).');
+    var r = C.jsonToYaml(obj, { source: fname || 'eingefügtes JSON' });
+    var check = C.yamlToJob(r.yaml);
+    var same = check.job && JSON.stringify(check.job) === JSON.stringify(obj);
+    if (r.problems.length) toast(r.problems[0]);
+    return { yaml: r.yaml, exact: same };
+  }
+  return { yaml: text, exact: true };
+}
+function importFiles(files) {
+  var arr = Array.prototype.slice.call(files), done = 0, last = null, errs = [];
+  if (!arr.length) return;
+  arr.forEach(function (f) {
+    var rd = new FileReader();
+    rd.onload = function () {
+      try { var r = importText(String(rd.result), f.name); last = createJob(r.yaml, ''); if (!r.exact) errs.push(f.name + ': nicht 1:1 umkehrbar, bitte JSON vergleichen'); }
+      catch (e) { errs.push(e.message); }
+      if (++done === arr.length) finishImport(last, arr.length - (errs.filter(function (e) { return !/umkehrbar/.test(e); }).length), errs);
+    };
+    rd.onerror = function () { errs.push(f.name + ': konnte nicht gelesen werden'); if (++done === arr.length) finishImport(last, 0, errs); };
+    rd.readAsText(f);
+  });
+}
+function finishImport(id, n, errs) {
+  if (id) selectJob(id);
+  renderJobs();
+  if (errs.length) showModal('Import', errs.join('\n'), null, [['Schließen', closeModal]]);
+  else toast(n + (n === 1 ? ' Job importiert' : ' Jobs importiert'));
+}
+
+function getDownloads() {
+  if (S.downloads !== undefined) return Promise.resolve(S.downloads);
+  var p = window.claude && window.claude.use ? window.claude.use('downloads') : Promise.resolve(null);
+  return p.then(function (d) { S.downloads = d; return d; }, function () { S.downloads = null; return null; });
+}
+function save(filename, data) {
+  return getDownloads().then(function (d) {
+    if (!d) {
+      if (window.claude) { toast('Speichern ist hier nicht verfügbar – nutze „Kopieren“.'); return; }
+      var blob = data instanceof Blob ? data : new Blob([data], { type: 'text/plain;charset=utf-8' });
+      var a = el('a', { href: URL.createObjectURL(blob), download: filename });
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+      toast('Gespeichert: ' + filename); return;
+    }
+    return d.save({ filename: filename, data: data }).then(function () { toast('Gespeichert: ' + filename); }, function (e) {
+      if (e && e.code === 'declined') return;
+      toast(e && e.code === 'rate_limited' ? 'Bitte kurz warten und erneut versuchen.' : 'Speichern nicht möglich (' + (e && e.code || 'Fehler') + ')');
+    });
+  });
+}
+function copyText(text, label) {
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast((label || 'Text') + ' kopiert'); }, function () { showCopyFallback(text, label); });
+  } else showCopyFallback(text, label);
+}
+function showCopyFallback(text, label) {
+  var ta = el('textarea', { id: 'copyArea', readonly: 'readonly' }); ta.value = text;
+  showModal((label || 'Text') + ' kopieren', 'Markiert – mit Strg+C (Cmd+C) kopieren.', ta, [['Schließen', closeModal]]);
+  setTimeout(function () { ta.focus(); ta.select(); }, 30);
+}
+function requireValid() {
+  if (!S.parsed || !S.parsed.ok) { toast('Export gesperrt: zuerst die Fehler beheben.'); activateTab('check'); return false; }
+  return true;
+}
+function zipFor(ids) {
+  var zip = new JSZip(), skipped = [], used = {};
+  ids.forEach(function (id) {
+    var j = S.jobs[id], nm = safeName(jobName(id));
+    if (used[nm]) nm += '_' + id.slice(-4); used[nm] = 1;
+    var r = C.yamlToJob(j.yaml);
+    var ok = r.job && !r.issues.some(function (i) { return i.level === 'error'; });
+    var folder = j.master && S.jobs[j.master] ? safeName(jobName(j.master)) + '/' : '';
+    zip.file(folder + 'yaml/' + nm + '.yaml', j.yaml);
+    if (ok) zip.file(folder + nm + '.json', JSON.stringify(r.job, null, 2)); else skipped.push(jobName(id));
+    if (j.doc) zip.file(folder + 'doku/' + nm + '.md', j.doc);
+  });
+  if (skipped.length) zip.file('NICHT_EXPORTIERT.txt', 'Diese Jobs enthalten Fehler und wurden nur als YAML exportiert:\n- ' + skipped.join('\n- ') + '\n');
+  return zip.generateAsync({ type: 'blob' }).then(function (b) { return { blob: b, skipped: skipped }; });
+}
+
+/* ------------------------------------------------------------------ */
+/* AI                                                                   */
+/* ------------------------------------------------------------------ */
+var NOTATION = [
+  'Studio-Notation (YAML) → PSLink-JSON:',
+  '- job: id/name/description = metadata. blocks: Liste; der ERSTE Block ist der Einstieg.',
+  '- Jede Aktion beginnt mit "<Typ>: <Aktions-ID>". into: "@X" = output.result.targetParameter.',
+  '- Query: query (SQL über In-Memory-Parameter). QueryOData: system=systemLink, entity, select, filter, expand.',
+  '- ExecuteBlock: run=blockId (Subjob-Aufruf). If: condition, then, else. For: from, to, step, var, do.',
+  '- AnalyzeDifferences: left, right, match, cases (Bedingung wie _isCreate/_isUpdate/_isDelete → {Zielspalte: Ausdruck}); Ausgaben @duplicates, @operations, @mappings, @mappedOperations.',
+  '- MaintainOData: system, entities[{entity, keys, operations, mappings, relations {Navigation: Referenz}}], into.',
+  '- SendMail: to, subject, body; @( SQL )@ bettet ein Abfrageergebnis in den Text ein.',
+  '- ExecuteSapRfc: system, calls[{name, params}], into {Ausgabe: @Param}.',
+  '- Werte in einfachen Anführungszeichen (z. B. "\'PPP\'") sind PSLink-Textliterale. _left/_right/_entity referenzieren Zeilen im Abgleich bzw. beim Schreiben.',
+  '- Zeilen mit # sind Kommentare der Entwickler: Sie erklären Absicht oder sind auskommentierter Code, der NICHT ausgeführt wird.'
+].join('\n');
+
+function analysisSummary(an) {
+  if (!an) return '(keine Analyse – YAML hat Fehler)';
+  var out = [];
+  out.push('Blöcke: ' + an.blocks.map(function (b) { return b.id + ' (' + b.actions.length + ' Aktionen' + (an.callers[b.id] ? ', aufgerufen von ' + an.callers[b.id].join('/') : (b.id === an.entry ? ', Einstieg' : ', nie aufgerufen')) + ')'; }).join('; '));
+  out.push('Aktionen nach Typ: ' + Object.keys(an.counts).map(function (k) { return k + ' ' + an.counts[k]; }).join(', '));
+  if (an.writes.length) out.push('Schreibt: ' + an.writes.map(function (w) { return w.system + '.' + w.entity + ' (Schlüssel ' + w.keys + ') in ' + w.block + '›' + w.action; }).join('; '));
+  if (an.reads.length) out.push('Liest: ' + an.reads.map(function (r) { return r.system + '.' + r.entity + '→@' + r.into; }).join('; '));
+  if (an.rfc.length) out.push('SAP-RFC: ' + an.rfc.map(function (r) { return r.name; }).join(', '));
+  if (an.mails.length) out.push('Mails: ' + an.mails.length);
+  var never = Object.keys(an.params).filter(function (p) { return !an.params[p].uses.length; });
+  if (never.length) out.push('Nie gelesene Parameter: ' + never.join(', '));
+  return out.join('\n');
+}
+function contextFor(id, withSubs) {
+  var j = S.jobs[id];
+  var parts = [];
+  var r = C.yamlToJob(j.yaml);
+  var an = r.job ? C.analyzeJob(r.job) : null;
+  var master = j.master && S.jobs[j.master] ? jobName(j.master) : null;
+  parts.push('=== Job: ' + jobName(id) + (master ? ' (Subjob von Masterjob "' + master + '")' : '') + ' ===');
+  parts.push('Statische Analyse:\n' + analysisSummary(an));
+  var errs = r.issues.filter(function (i) { return i.level === 'error'; });
+  if (errs.length) parts.push('Validierungsfehler im YAML:\n- ' + errs.map(function (e) { return e.msg; }).join('\n- '));
+  parts.push('YAML:\n```yaml\n' + j.yaml + '\n```');
+  var budget = 160000 - parts.join('\n').length;
+  if (withSubs) {
+    Object.keys(S.jobs).filter(function (k) { return S.jobs[k].master === id; }).forEach(function (k) {
+      var y = S.jobs[k].yaml;
+      if (y.length < budget) { parts.push('=== Subjob: ' + jobName(k) + ' ===\n```yaml\n' + y + '\n```'); budget -= y.length; }
+      else parts.push('=== Subjob: ' + jobName(k) + ' (zu groß, nur Name) ===');
+    });
+  }
+  return parts.join('\n\n');
+}
+function preamble() {
+  return 'Du bist Experte für TPG PSLink, ein Integrationswerkzeug, das Daten zwischen SAP und Microsoft Dataverse (Projekt-Portfolio „PPP“) synchronisiert. Ein PSLink-Job besteht aus Blöcken mit Aktionen, die der Reihe nach laufen; Parameter (@Name) sind In-Memory-Tabellen oder Werte.\n\n' + NOTATION;
+}
+function askPrompt(question, withSubs) {
+  return preamble() + '\n\n' + contextFor(S.current, withSubs) +
+    '\n\nBeantworte die Frage des Entwicklers auf Deutsch, präzise und fachlich. Nenne Block- und Aktions-IDs (Format Block › Aktion), wenn du auf Stellen verweist. Wenn etwas aus dem Job nicht hervorgeht, sag das statt zu raten. Verwende Markdown sparsam.\n\nFrage: ' + question;
+}
+function docPrompt(lang, withSubs) {
+  var de = lang !== 'en';
+  return preamble() + '\n\n' + contextFor(S.current, withSubs) + '\n\n' + (de ?
+    'Erstelle eine technische Dokumentation dieses Jobs auf Deutsch in Markdown für Entwickler und Betrieb. Gliederung mit ##-Überschriften:\n1. Zweck (2–4 Sätze)\n2. Einordnung (Master/Subjobs, Einstieg)\n3. Ablauf: Tabelle mit Spalten Schritt | Block › Aktion | Was passiert\n4. Datenquellen (gelesene Entitäten, Filter)\n5. Transformationen und Abgleichslogik (Match-Bedingung, Create/Update/Delete-Regeln)\n6. Schreiboperationen (Entität, Schlüssel, Relationen)\n7. Benachrichtigungen (Mails, Empfänger, Zweck; Debug-Mails kennzeichnen)\n8. Parameter (wichtigste Zwischentabellen)\n9. Auffälligkeiten und Risiken (z. B. Debug-Code, harte Werte, doppelte Abfragen, mögliche Fehlerquellen)\nNutze die Kommentare im YAML als Hinweise auf Absicht. Erfinde nichts, was nicht im Job steht. Beginne direkt mit einer #-Überschrift mit dem Jobnamen.'
+    : 'Write technical documentation for this job in English Markdown for developers and operations. Use ## headings:\n1. Purpose (2–4 sentences)\n2. Context (master/sub jobs, entry block)\n3. Flow: table with columns Step | Block › Action | What happens\n4. Data sources (entities read, filters)\n5. Transformations and matching logic (match condition, create/update/delete rules)\n6. Write operations (entity, keys, relations)\n7. Notifications (mails, recipients, purpose; flag debug mails)\n8. Parameters (key intermediate tables)\n9. Observations and risks (debug code, hard-coded values, duplicate queries, likely failure points)\nUse the YAML comments as hints about intent. Do not invent anything not in the job. Start directly with a # heading containing the job name.');
+}
+function getSample() {
+  if (S.sample !== undefined) return Promise.resolve(S.sample);
+  var p = window.claude && window.claude.use ? window.claude.use('sample') : Promise.resolve(null);
+  return p.then(function (s) { S.sample = s; $('#aiUnavailable').hidden = !!s; return s; }, function () { S.sample = null; $('#aiUnavailable').hidden = false; return null; });
+}
+function mdRender(target, text) {
+  var html = window.marked ? marked.parse(text || '') : '';
+  target.innerHTML = window.DOMPurify ? DOMPurify.sanitize(html) : '';
+  if (!window.marked || !window.DOMPurify) target.textContent = text;
+  $$('a', target).forEach(function (a) { if (!/^https:\/\//.test(a.getAttribute('href') || '')) a.removeAttribute('href'); else a.setAttribute('target', '_blank'); });
+}
+var SUGGEST = ['Was macht dieser Job in 5 Sätzen?', 'Welche Entitäten werden geschrieben und unter welchen Bedingungen?', 'Welche SendMail-Aktionen sind Debug-Mails und könnten raus?', 'Wo könnte der Job fehlschlagen oder Daten doppelt anlegen?', 'Welche Abfragen werden mehrfach ausgeführt?'];
+function renderChat() {
+  var host = $('#chat'); host.textContent = '';
+  if (!S.chat.length) {
+    host.appendChild(el('p', { cls: 'note', text: S.current ? 'Claude bekommt das YAML inklusive Kommentaren, die statische Analyse und auf Wunsch die Subjobs. Vorschläge:' : 'Wähle zuerst einen Job.' }));
+    if (S.current) {
+      var sg = el('div', { cls: 'suggest' });
+      SUGGEST.forEach(function (q) { sg.appendChild(el('button', { type: 'button', text: q, onclick: function () { $('#askInput').value = q; ask(); } })); });
+      host.appendChild(sg);
+    }
+    return;
+  }
+  S.chat.forEach(function (m) {
+    var body = el('div', { cls: 'body' + (m.role === 'assistant' ? ' md' : '') });
+    if (m.role === 'assistant') mdRender(body, m.content || '…'); else body.textContent = m.content;
+    host.appendChild(el('div', { cls: 'msg ' + m.role }, [el('span', { cls: 'who', text: m.role === 'user' ? 'Du' : 'Claude' }), body]));
+    m.el = body;
+  });
+  host.parentElement.scrollTop = host.parentElement.scrollHeight;
+}
+function aiBusy(on) {
+  $('#btnAsk').disabled = on; $('#btnDoc').disabled = on; $('#btnStop').hidden = !on;
+}
+function ask() {
+  var q = $('#askInput').value.trim();
+  if (!q || !S.current || S.aiBusy) return;
+  var withSubs = $('#chkSubs').checked;
+  getSample().then(function (sample) {
+    if (!sample) { toast('Claude ist hier nicht verfügbar – Prompt für Copilot kopieren.'); return; }
+    var history = S.chat.filter(function (m) { return m.content; }).map(function (m) { return { role: m.role, content: m.content }; });
+    var input;
+    if (!history.length) input = askPrompt(q, withSubs);
+    else {
+      history[0] = { role: 'user', content: askPrompt(history[0].content, withSubs) };
+      input = history.concat([{ role: 'user', content: q }]);
+    }
+    S.chat.push({ role: 'user', content: q });
+    var am = { role: 'assistant', content: '' }; S.chat.push(am);
+    $('#askInput').value = '';
+    renderChat();
+    var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
+    sample(input, { signal: ctl.signal, cache: false, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } })
+      .then(function (r) { am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : ''); renderChat(); },
+        function (e) {
+          am.content = (e && e.text ? e.text + '\n\n' : '') + '_' + (e && e.code === 'not_granted' ? 'Zugriff auf Claude wurde nicht erlaubt.' : e && e.code === 'rate_limited' ? 'Zu viele Anfragen – bitte kurz warten.' : e && e.code === 'aborted' ? 'Abgebrochen.' : 'Anfrage fehlgeschlagen (' + (e && e.code || 'Fehler') + ').') + '_';
+          if (e && e.code === 'not_granted') $('#aiUnavailable').hidden = false;
+          renderChat();
+        })
+      .then(function () { S.aiBusy = null; aiBusy(false); });
+  });
+}
+function renderDoc() {
+  var host = $('#docOut');
+  var d = S.current && S.jobs[S.current] ? S.jobs[S.current].doc : '';
+  if (d) mdRender(host, d);
+  else { host.textContent = ''; host.appendChild(el('p', { cls: 'note', text: S.current ? 'Noch keine Dokumentation. „Dokumentation erstellen“ lässt Claude eine Beschreibung aus YAML, Kommentaren und Analyse schreiben. Sie wird mit dem Job gespeichert und im ZIP-Export mitgeliefert.' : '' })); }
+}
+function makeDoc() {
+  if (!S.current || S.aiBusy) return;
+  var id = S.current, lang = $('#docLang').value, withSubs = $('#chkSubs').checked;
+  getSample().then(function (sample) {
+    if (!sample) { toast('Claude ist hier nicht verfügbar – Prompt für Copilot kopieren.'); return; }
+    var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
+    var host = $('#docOut'); host.textContent = 'Claude schreibt die Dokumentation…';
+    sample(docPrompt(lang, withSubs), { signal: ctl.signal, modelTier: 'complex', cache: false, onText: function (u) { if (S.current === id) mdRender(host, u.text || 'Denkt nach…'); } })
+      .then(function (r) { if (S.jobs[id]) { S.jobs[id].doc = r.text; saveJob(id); } if (S.current === id) renderDoc(); toast('Dokumentation gespeichert'); },
+        function (e) { if (S.current === id) { renderDoc(); toast(e && e.code === 'aborted' ? 'Abgebrochen' : 'Dokumentation fehlgeschlagen (' + (e && e.code || 'Fehler') + ')'); } })
+      .then(function () { S.aiBusy = null; aiBusy(false); });
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Modal, menus, tabs                                                   */
+/* ------------------------------------------------------------------ */
+function showModal(title, text, bodyEl, buttons) {
+  $('#modalTitle').textContent = title; $('#modalText').textContent = text || '';
+  var b = $('#modalBody'); b.textContent = ''; if (bodyEl) b.appendChild(bodyEl);
+  var f = $('#modalFoot'); f.textContent = '';
+  buttons.forEach(function (bt, i) { f.appendChild(el('button', { type: 'button', cls: 'btn' + (i === buttons.length - 1 && buttons.length > 1 ? ' primary' : ''), text: bt[0], onclick: bt[1] })); });
+  $('#modal').hidden = false;
+}
+function closeModal() { $('#modal').hidden = true; }
+$('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); closeMenus(); } });
+
+function closeMenus() { $$('.menu-pop').forEach(function (m) { m.hidden = true; }); }
+function bindMenu(btn, pop) {
+  $(btn).addEventListener('click', function (e) { e.stopPropagation(); var was = $(pop).hidden; closeMenus(); $(pop).hidden = !was; });
+}
+document.addEventListener('click', closeMenus);
+bindMenu('#btnImport', '#menuImport'); bindMenu('#btnExport', '#menuExport'); bindMenu('#btnInsert', '#menuInsert');
+
+function activateTab(name) {
+  $$('.tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-tab') === name)); });
+  $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
+  if (name === 'ai') getSample();
+}
+$$('.tab').forEach(function (t) { t.addEventListener('click', function () { activateTab(t.getAttribute('data-tab')); }); });
+$$('.seg button').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var m = b.getAttribute('data-mode');
+    $$('.seg button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+    $$('[data-aimode]').forEach(function (p) { p.hidden = p.getAttribute('data-aimode') !== m; });
+  });
+});
+
+/* Notation reference */
+function showRef() {
+  var rows = [
+    ['Query', 'query, into', 'SQL über Parameter'], ['QueryOData', 'system, entity, select, filter, expand, into', 'Dataverse lesen'],
+    ['SetParameter', 'value, into', 'Wert setzen'], ['ExecuteBlock', 'run', 'Subjob/Block aufrufen'], ['If', 'condition, then, else', 'Verzweigung'],
+    ['For', 'from, to, step, var, do', 'Schleife'], ['ExecuteSapRfc', 'system, calls[name, params], into{…}', 'SAP-Funktionsbaustein'],
+    ['AnalyzeDifferences', 'left, right, match, cases{Bedingung: {Spalte: Ausdruck}}, into{…}', 'Abgleich (Standardausgaben @duplicates …)'],
+    ['MaintainOData', 'system, entities[entity, keys, operations, mappings, relations{nav: ref}], into', 'Dataverse schreiben'], ['SendMail', 'to, subject, body', 'Mail']
+  ];
+  var wrap = el('div', { cls: 'ref' }, [
+    el('p', { cls: 'note', text: 'Jede Aktion beginnt mit „- Typ: Aktions-ID“. Der erste Block ist der Einstieg. „into: \"@X\"“ wird zu output.result.targetParameter. Kommentare (#) und Leerzeilen gelangen nicht ins JSON. Für Sonderfälle kann jede Aktion auch roh mit „input:“ und „output:“ wie im JSON geschrieben werden.' }),
+    table(['Typ', 'Felder', 'Zweck'], rows),
+    el('pre', { cls: 'json', text: '- QueryOData: ODATA_Projekte\n  system: PPP\n  entity: tpg_projects\n  select: tpg_projectid,tpgch_primeryiorder\n  filter: "\'tpgch_primeryiorder ne null\'"\n  into: "@Projekte"\n\n# - SendMail: DEBUG_Mail      ← auskommentiert, nicht im Export\n#   to: "\'name@firma.ch\'"' })
+  ]);
+  showModal('Studio-Notation', 'So wird das YAML in PSLink-JSON übersetzt.', wrap, [['Schließen', closeModal]]);
+}
+
+/* ------------------------------------------------------------------ */
+/* Wiring                                                               */
+/* ------------------------------------------------------------------ */
+function newJob() {
+  var id = createJob(C.newJobYaml('Neuer Job'), '');
+  selectJob(id);
+  var ln = 5; editor.focus(); editor.setSelection({ line: ln, ch: 9 }, { line: ln, ch: editor.getLine(ln).length - 1 });
+}
+$('#btnNew').addEventListener('click', newJob);
+$('#emptyNew').addEventListener('click', newJob);
+$('#emptyImport').addEventListener('click', function () { $('#fileInput').click(); });
+$('#fileInput').addEventListener('change', function (e) { importFiles(e.target.files); e.target.value = ''; });
+$('#menuImport').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var act = b.getAttribute('data-act');
+  if (act === 'file') $('#fileInput').click();
+  if (act === 'paste') {
+    var ta = el('textarea', { id: 'pasteArea', placeholder: 'PSLink-Job als JSON oder Studio-YAML hier einfügen…' });
+    showModal('Job einfügen', 'JSON wird automatisch in YAML übersetzt.', ta, [['Abbrechen', closeModal], ['Importieren', function () {
+      try { var r = importText(ta.value, 'eingefügt'); var id = createJob(r.yaml, ''); closeModal(); selectJob(id); toast(r.exact ? 'Job importiert' : 'Importiert – bitte JSON prüfen'); }
+      catch (err) { $('#modalText').textContent = err.message; }
+    }]]);
+    setTimeout(function () { ta.focus(); }, 30);
+  }
+});
+$('#menuExport').addEventListener('click', function (e) {
+  var b = e.target.closest('button'); if (!b) return;
+  var act = b.getAttribute('data-act');
+  if (!S.current && act !== 'zip-all') { toast('Kein Job ausgewählt'); return; }
+  if (act === 'json-save') { if (requireValid()) save(safeName(jobName(S.current)) + '.json', jobJson()); }
+  if (act === 'json-copy') { if (requireValid()) copyText(jobJson(), 'JSON'); }
+  if (act === 'yaml-copy') copyText(editor.getValue(), 'YAML');
+  if (act === 'zip-one' || act === 'zip-all') {
+    var ids = act === 'zip-all' ? sortedIds() : [S.current];
+    if (!ids.length) { toast('Keine Jobs vorhanden'); return; }
+    zipFor(ids).then(function (r) {
+      if (r.skipped.length) toast(r.skipped.length + ' Job(s) mit Fehlern nur als YAML enthalten');
+      save(act === 'zip-all' ? 'PSLink-Jobs.zip' : safeName(jobName(S.current)) + '.zip', r.blob);
+    });
+  }
+});
+$('#jsonCopy').addEventListener('click', function () { if (requireValid()) copyText(jobJson(), 'JSON'); });
+$('#jsonSave').addEventListener('click', function () { if (requireValid()) save(safeName(jobName(S.current)) + '.json', jobJson()); });
+
+var insMenu = $('#menuInsert');
+C.TYPES.forEach(function (t) {
+  insMenu.appendChild(el('button', { type: 'button', 'data-type': t }, [chip(t), t]));
+});
+insMenu.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) insertAction(b.getAttribute('data-type')); });
+$('#btnBlock').addEventListener('click', insertBlock);
+$('#btnComment').addEventListener('click', function () { if (S.current) { editor.focus(); editor.execCommand('toggleComment'); } });
+$('#btnFold').addEventListener('click', function () {
+  editor.operation(function () { for (var i = 0; i < editor.lineCount(); i++) { if (/^\s{6}-\s/.test(editor.getLine(i))) editor.foldCode({ line: i, ch: 0 }, null, 'fold'); } });
+});
+$('#btnUnfold').addEventListener('click', function () { editor.execCommand('unfoldAll'); });
+$('#btnRef').addEventListener('click', showRef);
+$('#chkActs').addEventListener('change', renderTree);
+
+$('#selMaster').addEventListener('change', function (e) {
+  if (!S.current) return;
+  S.jobs[S.current].master = e.target.value; saveJob(S.current); renderJobs();
+});
+$('#btnDup').addEventListener('click', function () {
+  if (!S.current) return;
+  var src = S.jobs[S.current];
+  var y = src.yaml.replace(/^(\s{2}name:\s*)(.*)$/m, function (m, a, b) { var v = b.replace(/^["']|["']$/g, ''); return a + '"' + (v + ' (Kopie)').replace(/"/g, '\\"') + '"'; });
+  var nid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : null;
+  if (nid) y = y.replace(/^(\s{2}id:\s*).*$/m, '$1' + nid);
+  selectJob(createJob(y, src.master));
+  toast('Kopie mit neuer Job-ID angelegt');
+});
+$('#btnDel').addEventListener('click', function () {
+  if (!S.current) return;
+  var id = S.current, nm = jobName(id);
+  showModal('Job löschen?', '„' + nm + '“ wird für alle, die das Studio nutzen, entfernt. Subjobs bleiben erhalten.', null, [['Abbrechen', closeModal], ['Endgültig löschen', function () { closeModal(); deleteJob(id); toast('Gelöscht'); }]]);
+});
+
+$('#btnAsk').addEventListener('click', ask);
+$('#askInput').addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); ask(); } });
+$('#btnStop').addEventListener('click', function () { if (S.aiBusy) S.aiBusy.abort(); });
+$('#btnClearChat').addEventListener('click', function () { S.chat = []; renderChat(); });
+$('#btnCopilotAsk').addEventListener('click', function () {
+  if (!S.current) return;
+  var q = $('#askInput').value.trim() || 'Erkläre, was dieser Job macht.';
+  copyText(askPrompt(q, $('#chkSubs').checked), 'Prompt');
+});
+$('#btnDoc').addEventListener('click', makeDoc);
+$('#btnCopilotDoc').addEventListener('click', function () { if (S.current) copyText(docPrompt($('#docLang').value, $('#chkSubs').checked), 'Prompt'); });
+$('#btnDocCopy').addEventListener('click', function () { var d = S.current && S.jobs[S.current].doc; if (d) copyText(d, 'Markdown'); else toast('Noch keine Dokumentation'); });
+$('#btnDocSave').addEventListener('click', function () { var d = S.current && S.jobs[S.current].doc; if (d) save(safeName(jobName(S.current)) + '.md', d); else toast('Noch keine Dokumentation'); });
+
+window.addEventListener('beforeunload', flushSave);
+document.addEventListener('visibilitychange', function () { if (document.hidden) flushSave(); });
+
+initEditor();
+renderLegend();
+renderJobs();
+renderChat();
+initStore();
+})();
+</script>
+
+</body>
+</html>

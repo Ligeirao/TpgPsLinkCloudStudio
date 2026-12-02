@@ -1,0 +1,13 @@
+{
+  "name": "tpg-pslink-cloud-studio",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Studio zum Bearbeiten von TPG PSLink Jobs in YAML mit JSON-Export",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "js-yaml": "4.1.0"
+  }
+}

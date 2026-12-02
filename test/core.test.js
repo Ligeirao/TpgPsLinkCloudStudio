@@ -1,0 +1,54 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const path = require('path');
+const C = require('../src/core.js');
+
+const examples = path.join(__dirname, '..', 'examples');
+
+for (const f of fs.readdirSync(examples).filter((n) => n.endsWith('.json'))) {
+  test('JSON → YAML → JSON ist verlustfrei: ' + f, () => {
+    const src = JSON.parse(fs.readFileSync(path.join(examples, f), 'utf8'));
+    const { yaml, problems } = C.jsonToYaml(src);
+    assert.deepStrictEqual(problems, []);
+    const back = C.yamlToJob(yaml);
+    assert.deepStrictEqual(back.issues.filter((i) => i.level === 'error'), []);
+    assert.deepStrictEqual(back.job, src);
+  });
+}
+
+test('Kommentare und auskommentierte Aktionen landen nicht im JSON', () => {
+  const y = [
+    'job:', '  id: a', '  name: T', '  description: ""', 'blocks:',
+    '  # Einstieg', '  - block: "1"', '    actions:',
+    '      - Query: Q1  # Zeilenkommentar', '        query: SELECT 1 AS x', '        into: "@X"',
+    '      # - SendMail: DEBUG', '      #   to: "\'a@b.ch\'"'
+  ].join('\n');
+  const r = C.yamlToJob(y);
+  assert.deepStrictEqual(r.issues, []);
+  assert.deepStrictEqual(r.job.blocks[0].actions, ['Query', { id: 'Q1', input: { query: 'SELECT 1 AS x' }, output: { result: { targetParameter: '@X' } } }]);
+  assert.ok(!JSON.stringify(r.job).includes('#'));
+});
+
+test('Fehler: fehlende Pflichtfelder, Parameter ohne @, unbekannter Block', () => {
+  const y = [
+    'job:', '  id: a', '  name: T', '  description: d', 'blocks:', '  - block: "1"', '    actions:',
+    '      - ExecuteBlock: C1', '        run: gibtEsNicht',
+    '      - Query: Q1', '        query: SELECT 1', '        into: X',
+    '      - SendMail: M', '        to: "\'a@b.ch\'"'
+  ].join('\n');
+  const msgs = C.yamlToJob(y).issues.map((i) => i.msg).join('\n');
+  assert.match(msgs, /muss mit @ beginnen/);
+  assert.match(msgs, /Pflichtfeld „subject“ fehlt/);
+  assert.match(msgs, /gibtEsNicht/);
+});
+
+test('Analyse: Aufrufer, Schreibzugriffe, nie aufgerufene Blöcke', () => {
+  const src = JSON.parse(fs.readFileSync(path.join(examples, 'beispiel-master.json'), 'utf8'));
+  const an = C.analyzeJob(src);
+  assert.deepStrictEqual(an.callers.laden, ['1']);
+  assert.strictEqual(an.writes[0].entity, 'tpg_projects');
+  src.blocks.push({ id: 'verwaist', actions: ['Query', { id: 'Q', input: { query: 'SELECT 1' }, output: { result: { targetParameter: '@Z' } } }] });
+  assert.ok(C.analyzeJob(src).issues.some((i) => /verwaist/.test(i.msg)));
+});

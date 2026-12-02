@@ -1,0 +1,86 @@
+# TPG PSLink Cloud Studio
+
+Ein Studio im Browser, in dem man TPG-PSLink-Jobs in einer lesbaren YAML-Notation bearbeitet, statt das verschachtelte JSON von Hand zu pflegen. Beim Export wird daraus das JSON, das PSLink erwartet. Kommentare stehen nur im Studio und kommen nicht ins JSON.
+
+## Funktionen
+
+- **YAML-Editor** mit Syntaxhervorhebung, Einklappen, Suche und Vorlagen für alle Aktionstypen.
+- **Kommentare** mit `#`. Mit Strg+/ (Mac: Cmd+/) kommentierst du markierte Zeilen aus oder wieder ein. Eine auskommentierte Aktion wird nicht exportiert.
+- **Struktur Masterjob → Subjobs**: Jedem Job kannst du einen Masterjob zuordnen. Ein Ablaufbaum zeigt, welche Blöcke über `ExecuteBlock`, `If` und `For` aufgerufen werden.
+- **Prüfung** gegen das Schema in [`schema/pslink-job.schema.json`](schema/pslink-job.schema.json): Pflichtfelder, Datentypen, `@`-Parameter und Verweise auf Blöcke. Solange es Fehler gibt, ist der Export gesperrt. Jeder Fehler springt per Klick in die betroffene Zeile.
+- **Datenfluss**: welche Entitäten gelesen und geschrieben werden, welche SAP-RFCs und Mails es gibt, wo jeder Parameter gesetzt und gelesen wird.
+- **Import und Export**: JSON-Dateien werden beim Import automatisch in YAML übersetzt. Exportieren kannst du das JSON eines Jobs oder ein ZIP mit JSON, YAML und Dokumentation für einen oder alle Jobs.
+- **KI-Assistent**: Claude beantwortet Fragen zum Job und schreibt eine Dokumentation. Für Microsoft 365 Copilot wird derselbe Kontext als Prompt kopiert.
+
+## Notation
+
+```yaml
+job:
+  id: 3f0c2a8e-6b1d-4c7a-9e55-0a1b2c3d4e5f
+  name: 900 - MASTER - Beispiel
+  description: Liest Projekte und schreibt Änderungen zurück
+
+blocks:
+  - block: "1"                 # der erste Block ist der Einstieg
+    actions:
+      - ExecuteBlock: C1_Laden
+        run: laden
+
+  - block: laden
+    actions:
+      - QueryOData: ODATA_Projekte
+        system: PPP
+        entity: tpg_projects
+        select: tpg_projectid,tpg_name
+        filter: "'statecode eq 0'"
+        into: "@Projekte"
+
+      # - SendMail: DEBUG_Mail    ← auskommentiert, nicht im Export
+      #   to: "'name@firma.ch'"
+```
+
+| Typ | Felder im Studio | Wird im JSON zu |
+|---|---|---|
+| `Query` | `query`, `into` | `input.query`, `output.result` |
+| `QueryOData` | `system`, `entity`, `select`, `filter`, `expand`, `into` | `systemLink`, … |
+| `SetParameter` | `value`, `into` | `input.value` |
+| `ExecuteBlock` | `run` | `input.blockId` |
+| `If` | `condition`, `then`, `else` | `thenBlockId`, `elseBlockId` |
+| `For` | `from`, `to`, `step`, `var`, `do` | `fromValue`, `toValue`, `step`, `valueParameterName`, `doBlockId` |
+| `ExecuteSapRfc` | `system`, `calls: [{name, params: {NAME: Ausdruck}}]`, `into: {Ausgabe: "@P"}` | `rfcCalls[].inputParameters`, `output` |
+| `AnalyzeDifferences` | `left`, `right`, `match`, `cases: {_isCreate: {Spalte: Ausdruck}}`, `into` (optional) | `mapCases[].mappings`; Ausgaben standardmäßig `@duplicates`, `@operations`, `@mappings`, `@mappedOperations` |
+| `MaintainOData` | `system`, `entities: [{entity, keys, operations, mappings, relations: {nav: Referenz}}]`, `into` | `entityName`, `keyColumnNames`, `relations[]` |
+| `SendMail` | `to`, `subject`, `body` | `input.*` |
+
+Wenn eine Aktion nicht in die Kurzform passt, schreibst du `input:` und `output:` genau wie im JSON. Sie wird dann unverändert übernommen.
+
+## Nutzung
+
+`index.html` ist eine einzelne, eigenständige Datei: im Browser öffnen oder über GitHub Pages bereitstellen (Settings → Pages → Branch `main`, Ordner `/`).
+
+| | als Claude-Artifact | eigenständig (`index.html`) |
+|---|---|---|
+| Speicherort der Jobs | gemeinsamer Speicher des Artifacts | `localStorage` dieses Browsers |
+| Fragen und Doku mit Claude | direkt im Studio | Prompt kopieren und in Claude oder Copilot einfügen |
+| Datei speichern | Download-Dialog von Claude | normaler Browser-Download |
+
+Die Bibliotheken (CodeMirror 5, js-yaml, marked, DOMPurify, JSZip) werden mit festen Versionen von jsDelivr geladen.
+
+## Entwicklung
+
+```bash
+npm install
+npm test         # Roundtrip JSON → YAML → JSON und Validierung
+npm run build    # baut index.html aus src/
+```
+
+| Pfad | Inhalt |
+|---|---|
+| `src/core.js` | Übersetzung YAML ↔ JSON, Validierung, Analyse (Browser und Node) |
+| `src/page.html` | Oberfläche des Studios |
+| `src/codemirror.css` | Basis-CSS von CodeMirror, wird beim Build eingebettet |
+| `schema/` | JSON Schema der PSLink-Jobs |
+| `examples/` | Beispieljobs; jeder wird im Test hin und zurück übersetzt |
+| `index.html` | Build-Ergebnis, nicht von Hand bearbeiten |
+
+Einen neuen Beispieljob in `examples/` legen und `npm test` ausführen: Der Test prüft, dass das JSON nach dem Weg über YAML identisch bleibt.

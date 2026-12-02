@@ -1,0 +1,662 @@
+/* PSLink Studio core: YAML model <-> PSLink job JSON, validation, analysis.
+   Works in the browser (window.PSCore, needs window.jsyaml) and in node. */
+(function (root) {
+  'use strict';
+  var yaml = root.jsyaml || (typeof require !== 'undefined' ? require('js-yaml') : null);
+
+  var TYPES = ['Query', 'QueryOData', 'SetParameter', 'ExecuteBlock', 'If', 'For',
+    'ExecuteSapRfc', 'AnalyzeDifferences', 'MaintainOData', 'SendMail'];
+  var DIFF_OUT = ['duplicates', 'operations', 'mappings', 'mappedOperations'];
+
+  function isObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+  function isExpr(v) { return v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean'; }
+  function keysOnly(o, allowed) { return isObj(o) && Object.keys(o).every(function (k) { return allowed.indexOf(k) >= 0; }); }
+  function hasDup(arr) { var s = {}; for (var i = 0; i < arr.length; i++) { if (s[arr[i]]) return true; s[arr[i]] = 1; } return false; }
+  function isTP(o) { return keysOnly(o, ['targetParameter']) && typeof o.targetParameter === 'string'; }
+
+  /* ------------------------------------------------------------------ */
+  /* YAML model -> JSON                                                  */
+  /* ------------------------------------------------------------------ */
+  function modelToJob(model) {
+    var issues = [];
+    function add(level, msg, loc) { issues.push(Object.assign({ level: level, msg: msg }, loc || {})); }
+
+    if (!isObj(model)) {
+      add('error', 'Die Datei braucht oben die Abschnitte „job:“ und „blocks:“.');
+      return { job: null, issues: issues };
+    }
+    Object.keys(model).forEach(function (k) {
+      if (k !== 'job' && k !== 'blocks') add('error', 'Unbekannter Abschnitt „' + k + '“ (erlaubt: job, blocks).');
+    });
+
+    var meta = { id: '', name: '', description: '' };
+    var j = model.job;
+    if (!isObj(j)) add('error', 'Abschnitt „job:“ fehlt (id, name, description).');
+    else {
+      ['id', 'name', 'description'].forEach(function (k) {
+        var v = j[k];
+        if (v === undefined || v === null) {
+          if (k === 'description') { add('error', 'job.description fehlt.'); }
+          else add('error', 'job.' + k + ' fehlt.');
+        } else if (typeof v !== 'string' && typeof v !== 'number') add('error', 'job.' + k + ' muss Text sein.');
+        else meta[k] = String(v);
+        if (k !== 'description' && meta[k] === '' && v !== undefined && v !== null) add('error', 'job.' + k + ' darf nicht leer sein.');
+      });
+      Object.keys(j).forEach(function (k) {
+        if (['id', 'name', 'description'].indexOf(k) < 0) add('error', 'Unbekanntes Feld job.' + k + '.');
+      });
+    }
+
+    var blocks = [];
+    if (!Array.isArray(model.blocks) || !model.blocks.length) {
+      add('error', '„blocks:“ braucht mindestens einen Block.');
+    } else {
+      model.blocks.forEach(function (b, bi) {
+        if (!isObj(b)) { add('error', 'Block Nr. ' + (bi + 1) + ' ist kein Objekt.', { bi: bi }); return; }
+        var bid = b.block;
+        if (bid === undefined || bid === null || bid === '') { add('error', 'Block Nr. ' + (bi + 1) + ': „block:“ (ID) fehlt.', { bi: bi }); bid = '?' + bi; }
+        bid = String(bid);
+        Object.keys(b).forEach(function (k) {
+          if (k !== 'block' && k !== 'actions') add('error', 'Unbekanntes Feld „' + k + '“ in Block ' + bid + '.', { block: bid });
+        });
+        var acts = [];
+        if (!Array.isArray(b.actions) || !b.actions.filter(function (x) { return x != null; }).length) {
+          add('error', 'Block ' + bid + ' hat keine Aktionen.', { block: bid });
+        } else {
+          b.actions.forEach(function (a, ai) {
+            if (a == null) return;
+            var r = convertAction(a, bid, ai, add);
+            if (r) { acts.push(r[0], r[1]); }
+          });
+        }
+        blocks.push({ id: bid, actions: acts });
+      });
+    }
+
+    var job = { metadata: meta, blocks: blocks };
+    semanticChecks(job, add);
+    return { job: job, issues: issues };
+  }
+
+  function convertAction(a, bid, ai, add) {
+    if (!isObj(a)) { add('error', 'Aktion Nr. ' + (ai + 1) + ' in Block ' + bid + ' ist kein Objekt.', { block: bid }); return null; }
+    var tkeys = Object.keys(a).filter(function (k) { return TYPES.indexOf(k) >= 0; });
+    if (!tkeys.length) {
+      add('error', 'Aktion Nr. ' + (ai + 1) + ' in Block ' + bid + ': Aktionstyp fehlt (z. B. „- Query: MeineId“). Gefunden: ' + Object.keys(a).slice(0, 3).join(', '), { block: bid });
+      return null;
+    }
+    if (tkeys.length > 1) { add('error', 'Aktion in Block ' + bid + ' hat mehrere Typen: ' + tkeys.join(', '), { block: bid }); return null; }
+    var type = tkeys[0];
+    var aid = a[type];
+    var loc = { block: bid, action: aid == null ? '' : String(aid) };
+    if (aid === null || aid === undefined || aid === '' || (typeof aid !== 'string' && typeof aid !== 'number')) {
+      add('error', type + ' in Block ' + bid + ': ID fehlt (z. B. „- ' + type + ': MeineId“).', loc); aid = '';
+    }
+    aid = String(aid);
+    var used = { }; used[type] = 1;
+    var where = type + ' „' + aid + '“';
+    function E(msg) { add('error', where + ': ' + msg, loc); }
+    function get(k) { used[k] = 1; return a[k]; }
+    function req(k, kind) {
+      var v = get(k);
+      if (v === undefined) { E('Pflichtfeld „' + k + '“ fehlt.'); return undefined; }
+      return check(k, v, kind);
+    }
+    function opt(k, kind) { var v = get(k); if (v === undefined) return undefined; return check(k, v, kind); }
+    function check(k, v, kind) {
+      if (kind === 'expr') { if (!isExpr(v)) E('„' + k + '“ muss ein einzelner Wert sein (Text, Zahl, true/false).'); return v; }
+      if (kind === 'ref') { if (typeof v !== 'string' && typeof v !== 'number') { E('„' + k + '“ muss eine Block-ID sein.'); return undefined; } return String(v); }
+      if (kind === 'list') {
+        if (Array.isArray(v)) { if (!v.every(function (x) { return typeof x === 'string' || typeof x === 'number'; })) E('„' + k + '“: Liste darf nur Texte enthalten.'); return v.map(String).join(','); }
+        if (typeof v !== 'string') { E('„' + k + '“ muss Text oder Liste sein.'); return undefined; }
+        return v;
+      }
+      if (kind === 'param') {
+        if (typeof v !== 'string') { E('„' + k + '“ muss ein Parameter wie "@Name" sein.'); return undefined; }
+        if (!/^@.+/.test(v)) E('„' + k + '“ muss mit @ beginnen (gefunden: ' + v + ').');
+        return v;
+      }
+      if (kind === 'str') {
+        if (typeof v === 'number') return String(v);
+        if (typeof v !== 'string') { E('„' + k + '“ muss Text sein.'); return undefined; }
+        return v;
+      }
+      return v;
+    }
+    function result(p) { return p === undefined ? undefined : { result: { targetParameter: p } }; }
+    function finish(def) {
+      Object.keys(a).forEach(function (k) { if (!used[k]) E('unbekanntes Feld „' + k + '“.'); });
+      var out = { id: aid, input: def.input };
+      if (def.output !== undefined) out.output = def.output;
+      return [type, out];
+    }
+    function clean(o) { Object.keys(o).forEach(function (k) { if (o[k] === undefined) delete o[k]; }); return o; }
+
+    // Escape hatch: raw input/output exactly as in the JSON
+    if (a.input !== undefined) {
+      var rin = get('input'), rout = get('output');
+      if (!isObj(rin)) E('„input“ muss ein Objekt sein.');
+      return finish({ input: rin, output: rout });
+    }
+
+    switch (type) {
+      case 'Query':
+        return finish({ input: { query: req('query', 'str') }, output: result(req('into', 'param')) });
+      case 'QueryOData':
+        return finish({
+          input: clean({ systemLink: req('system', 'str'), entity: req('entity', 'str'), select: opt('select', 'list'), filter: opt('filter', 'str'), expand: opt('expand', 'list') }),
+          output: result(req('into', 'param'))
+        });
+      case 'SetParameter':
+        return finish({ input: { value: req('value', 'expr') }, output: result(req('into', 'param')) });
+      case 'ExecuteBlock':
+        return finish({ input: { blockId: req('run', 'ref') } });
+      case 'If':
+        return finish({ input: clean({ condition: req('condition', 'str'), thenBlockId: req('then', 'ref'), elseBlockId: opt('else', 'ref') }) });
+      case 'For':
+        return finish({ input: { fromValue: req('from', 'expr'), toValue: req('to', 'expr'), step: req('step', 'expr'), valueParameterName: req('var', 'str'), doBlockId: req('do', 'ref') } });
+      case 'ExecuteSapRfc': {
+        var calls = req('calls');
+        var rfc = [];
+        if (calls !== undefined) {
+          if (!Array.isArray(calls) || !calls.length) E('„calls“ muss eine Liste mit mindestens einem RFC sein.');
+          else calls.forEach(function (c, ci) {
+            if (typeof c === 'string') { rfc.push({ name: c }); return; }
+            if (!isObj(c) || typeof c.name !== 'string') { E('RFC Nr. ' + (ci + 1) + ' braucht „name“.'); return; }
+            Object.keys(c).forEach(function (k) { if (k !== 'name' && k !== 'params') E('RFC „' + c.name + '“: unbekanntes Feld „' + k + '“.'); });
+            var call = { name: c.name };
+            if (c.params !== undefined) {
+              var ps = [];
+              if (isObj(c.params)) Object.keys(c.params).forEach(function (pn) {
+                if (!isExpr(c.params[pn])) E('RFC-Parameter „' + pn + '“ muss ein einzelner Wert sein.');
+                ps.push({ name: pn, expressionOrQuery: c.params[pn] });
+              });
+              else if (Array.isArray(c.params)) c.params.forEach(function (p) {
+                if (!isObj(p) || typeof p.name !== 'string') { E('RFC-Parameter braucht „name“.'); return; }
+                ps.push({ name: p.name, expressionOrQuery: p.value === undefined ? null : p.value });
+              });
+              else E('„params“ muss eine Zuordnung NAME: Ausdruck sein.');
+              call.inputParameters = ps;
+            }
+            rfc.push(call);
+          });
+        }
+        var into = opt('into');
+        var output;
+        if (into !== undefined) {
+          if (!isObj(into) || !Object.keys(into).length) E('„into“ muss eine Zuordnung Ergebnis: "@Parameter" sein.');
+          else {
+            output = {};
+            Object.keys(into).forEach(function (k) {
+              if (typeof into[k] !== 'string' || !/^@.+/.test(into[k])) E('Ausgabe „' + k + '“ muss mit @ beginnen.');
+              output[k] = { targetParameter: String(into[k]) };
+            });
+          }
+        }
+        return finish({ input: { systemLink: req('system', 'str'), rfcCalls: rfc }, output: output });
+      }
+      case 'AnalyzeDifferences': {
+        var input = { left: req('left', 'str'), right: req('right', 'str'), match: req('match', 'str'), mapCases: [] };
+        var cases = req('cases');
+        function mappingsOf(m, cond) {
+          var res = [];
+          if (m == null) return res;
+          if (isObj(m)) Object.keys(m).forEach(function (col) {
+            if (!isExpr(m[col])) E('Mapping „' + col + '“ (' + cond + ') muss ein einzelner Ausdruck sein.');
+            res.push({ rightColumnName: col, valueExpression: m[col] });
+          });
+          else if (Array.isArray(m)) m.forEach(function (x) {
+            if (!isObj(x) || typeof x.column !== 'string') { E('Mapping-Eintrag braucht „column“ und „value“.'); return; }
+            res.push({ rightColumnName: x.column, valueExpression: x.value === undefined ? null : x.value });
+          });
+          else E('Mappings für „' + cond + '“ müssen eine Zuordnung Spalte: Ausdruck sein.');
+          return res;
+        }
+        if (cases !== undefined) {
+          if (isObj(cases)) Object.keys(cases).forEach(function (c) { input.mapCases.push({ condition: c, mappings: mappingsOf(cases[c], c) }); });
+          else if (Array.isArray(cases)) cases.forEach(function (c) {
+            if (!isObj(c) || typeof c.condition !== 'string') { E('Jeder Fall braucht „condition“.'); return; }
+            input.mapCases.push({ condition: c.condition, mappings: mappingsOf(c.mappings, c.condition) });
+          });
+          else E('„cases“ muss eine Zuordnung Bedingung: {Spalte: Ausdruck} sein.');
+          if (!input.mapCases.length) E('„cases“ braucht mindestens einen Fall (z. B. _isCreate).');
+        }
+        var dinto = opt('into'), dout = {};
+        if (dinto !== undefined && !isObj(dinto)) E('„into“ muss eine Zuordnung sein (duplicates, operations, mappings, mappedOperations).');
+        DIFF_OUT.forEach(function (k) {
+          var v = isObj(dinto) && dinto[k] !== undefined ? dinto[k] : '@' + k;
+          if (typeof v !== 'string' || !/^@.+/.test(v)) E('Ausgabe „' + k + '“ muss mit @ beginnen.');
+          dout[k] = { targetParameter: String(v) };
+        });
+        if (isObj(dinto)) Object.keys(dinto).forEach(function (k) { if (DIFF_OUT.indexOf(k) < 0) E('„into.' + k + '“ ist keine Ausgabe von AnalyzeDifferences.'); });
+        return finish({ input: input, output: dout });
+      }
+      case 'MaintainOData': {
+        var ents = req('entities'), list = [];
+        if (ents !== undefined) {
+          if (!Array.isArray(ents) || !ents.length) E('„entities“ muss eine Liste mit mindestens einer Entität sein.');
+          else ents.forEach(function (en, ei) {
+            if (!isObj(en)) { E('Entität Nr. ' + (ei + 1) + ' ist kein Objekt.'); return; }
+            var nm = en.entity;
+            var w = 'Entität ' + (nm || ('Nr. ' + (ei + 1)));
+            Object.keys(en).forEach(function (k) { if (['entity', 'keys', 'operations', 'mappings', 'relations'].indexOf(k) < 0) E(w + ': unbekanntes Feld „' + k + '“.'); });
+            if (typeof nm !== 'string' || !nm) E(w + ': „entity“ fehlt.');
+            var keys = en.keys;
+            if (typeof keys === 'string') keys = [keys];
+            if (!Array.isArray(keys) || !keys.length) { E(w + ': „keys“ (Schlüsselspalten) fehlt.'); keys = []; }
+            var e = { entityName: String(nm || ''), keyColumnNames: keys.map(String) };
+            if (en.operations === undefined) E(w + ': „operations“ fehlt.'); else if (!isExpr(en.operations)) E(w + ': „operations“ muss ein Ausdruck sein.');
+            if (en.mappings === undefined) E(w + ': „mappings“ fehlt.'); else if (!isExpr(en.mappings)) E(w + ': „mappings“ muss ein Ausdruck sein.');
+            e.operations = en.operations; e.mappings = en.mappings;
+            if (en.relations !== undefined) {
+              var rel = [];
+              if (isObj(en.relations)) Object.keys(en.relations).forEach(function (np) {
+                if (!isExpr(en.relations[np])) E(w + ': Relation „' + np + '“ muss ein Ausdruck sein.');
+                rel.push({ navigationProperty: np, manualReference: en.relations[np] });
+              });
+              else if (Array.isArray(en.relations)) en.relations.forEach(function (r) {
+                if (!isObj(r) || typeof r.nav !== 'string') { E(w + ': Relation braucht „nav“ und „ref“.'); return; }
+                rel.push({ navigationProperty: r.nav, manualReference: r.ref === undefined ? null : r.ref });
+              });
+              else E(w + ': „relations“ muss eine Zuordnung Navigation: Referenz sein.');
+              e.relations = rel;
+            }
+            list.push(e);
+          });
+        }
+        return finish({ input: { systemLink: req('system', 'str'), entities: list }, output: result(req('into', 'param')) });
+      }
+      case 'SendMail':
+        return finish({ input: { to: req('to', 'expr'), subject: req('subject', 'expr'), body: req('body', 'expr') } });
+    }
+    return null;
+  }
+
+  function semanticChecks(job, add) {
+    var ids = {};
+    job.blocks.forEach(function (b) {
+      if (ids[b.id]) add('error', 'Block-ID „' + b.id + '“ ist doppelt vergeben.', { block: b.id });
+      ids[b.id] = 1;
+    });
+    job.blocks.forEach(function (b) {
+      var seen = {};
+      for (var i = 0; i < b.actions.length; i += 2) {
+        var t = b.actions[i], d = b.actions[i + 1], loc = { block: b.id, action: d.id };
+        if (seen[d.id]) add('warn', 'Aktions-ID „' + d.id + '“ kommt in Block ' + b.id + ' mehrfach vor.', loc);
+        seen[d.id] = 1;
+        var inp = d.input || {};
+        [['ExecuteBlock', 'blockId'], ['If', 'thenBlockId'], ['If', 'elseBlockId'], ['For', 'doBlockId']].forEach(function (p) {
+          if (t === p[0] && inp[p[1]] !== undefined && !ids[inp[p[1]]]) add('error', t + ' „' + d.id + '“ ruft Block „' + inp[p[1]] + '“ auf, den es nicht gibt.', loc);
+        });
+      }
+    });
+  }
+
+  function parseYaml(text) {
+    try {
+      var model = yaml.load(text, { schema: yaml.CORE_SCHEMA });
+      return { model: model };
+    } catch (e) {
+      var line = e.mark ? e.mark.line + 1 : null;
+      return { error: { level: 'error', msg: 'YAML-Syntax: ' + (e.reason || e.message), line: line } };
+    }
+  }
+
+  function yamlToJob(text) {
+    var p = parseYaml(text);
+    if (p.error) return { job: null, issues: [p.error] };
+    var r = modelToJob(p.model);
+    return r;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* JSON -> YAML model                                                  */
+  /* ------------------------------------------------------------------ */
+  function actionToModel(type, d) {
+    var raw = function () {
+      var m = {}; m[type] = d.id; m.input = d.input; if (d.output !== undefined) m.output = d.output; return m;
+    };
+    if (!isObj(d) || TYPES.indexOf(type) < 0 || !keysOnly(d, ['id', 'input', 'output']) || !isObj(d.input) || (typeof d.id !== 'string')) {
+      if (TYPES.indexOf(type) < 0) return null;
+      return raw();
+    }
+    var i = d.input, o = d.output, m = {}; m[type] = d.id;
+    var res = function () { return keysOnly(o, ['result']) && isTP(o.result) ? o.result.targetParameter : undefined; };
+    var str = function (v) { return typeof v === 'string'; };
+    switch (type) {
+      case 'Query':
+        if (!keysOnly(i, ['query']) || !str(i.query) || !res()) return raw();
+        m.query = i.query; m.into = res(); return m;
+      case 'QueryOData':
+        if (!keysOnly(i, ['systemLink', 'entity', 'select', 'filter', 'expand']) || !str(i.systemLink) || !str(i.entity) || !res()) return raw();
+        if ([i.select, i.filter, i.expand].some(function (v) { return v !== undefined && !str(v); })) return raw();
+        m.system = i.systemLink; m.entity = i.entity;
+        if (i.select !== undefined) m.select = i.select;
+        if (i.filter !== undefined) m.filter = i.filter;
+        if (i.expand !== undefined) m.expand = i.expand;
+        m.into = res(); return m;
+      case 'SetParameter':
+        if (!keysOnly(i, ['value']) || !('value' in i) || !isExpr(i.value) || !res()) return raw();
+        m.value = i.value; m.into = res(); return m;
+      case 'ExecuteBlock':
+        if (!keysOnly(i, ['blockId']) || !str(i.blockId) || o !== undefined) return raw();
+        m.run = i.blockId; return m;
+      case 'If':
+        if (!keysOnly(i, ['condition', 'thenBlockId', 'elseBlockId']) || !str(i.condition) || !str(i.thenBlockId) || (i.elseBlockId !== undefined && !str(i.elseBlockId)) || o !== undefined) return raw();
+        m.condition = i.condition; m.then = i.thenBlockId; if (i.elseBlockId !== undefined) m.else = i.elseBlockId; return m;
+      case 'For':
+        if (!keysOnly(i, ['fromValue', 'toValue', 'step', 'valueParameterName', 'doBlockId']) || o !== undefined) return raw();
+        if (!['fromValue', 'toValue', 'step'].every(function (k) { return k in i && isExpr(i[k]); }) || !str(i.valueParameterName) || !str(i.doBlockId)) return raw();
+        m.from = i.fromValue; m.to = i.toValue; m.step = i.step; m.var = i.valueParameterName; m.do = i.doBlockId; return m;
+      case 'ExecuteSapRfc': {
+        if (!keysOnly(i, ['systemLink', 'rfcCalls']) || !str(i.systemLink) || !Array.isArray(i.rfcCalls)) return raw();
+        var ok = true;
+        var calls = i.rfcCalls.map(function (c) {
+          if (!keysOnly(c, ['name', 'inputParameters']) || !str(c.name)) { ok = false; return null; }
+          if (c.inputParameters === undefined) return { name: c.name };
+          if (!Array.isArray(c.inputParameters)) { ok = false; return null; }
+          var names = c.inputParameters.map(function (p) { return p && p.name; });
+          if (c.inputParameters.some(function (p) { return !keysOnly(p, ['name', 'expressionOrQuery']) || !str(p.name) || !isExpr(p.expressionOrQuery); }) || hasDup(names) || names.some(function (n) { return /^\d+$/.test(n); })) { ok = false; return null; }
+          var params = {}; c.inputParameters.forEach(function (p) { params[p.name] = p.expressionOrQuery; });
+          return { name: c.name, params: params };
+        });
+        if (!ok) return raw();
+        m.system = i.systemLink; m.calls = calls;
+        if (o !== undefined) {
+          if (!isObj(o) || !Object.keys(o).every(function (k) { return isTP(o[k]) && !/^\d+$/.test(k); })) return raw();
+          m.into = {}; Object.keys(o).forEach(function (k) { m.into[k] = o[k].targetParameter; });
+        }
+        return m;
+      }
+      case 'AnalyzeDifferences': {
+        if (!keysOnly(i, ['left', 'right', 'match', 'mapCases']) || !str(i.left) || !str(i.right) || !str(i.match) || !Array.isArray(i.mapCases)) return raw();
+        if (!keysOnly(o, DIFF_OUT) || !DIFF_OUT.every(function (k) { return isTP(o[k]); })) return raw();
+        var conds = i.mapCases.map(function (c) { return c && c.condition; });
+        var good = i.mapCases.every(function (c) {
+          return keysOnly(c, ['condition', 'mappings']) && str(c.condition) && Array.isArray(c.mappings) &&
+            c.mappings.every(function (mp) { return keysOnly(mp, ['rightColumnName', 'valueExpression']) && str(mp.rightColumnName) && 'valueExpression' in mp && isExpr(mp.valueExpression); });
+        });
+        if (!good) return raw();
+        var mapOf = function (c) {
+          var cols = c.mappings.map(function (x) { return x.rightColumnName; });
+          if (hasDup(cols) || cols.some(function (n) { return /^\d+$/.test(n); })) return c.mappings.map(function (x) { return { column: x.rightColumnName, value: x.valueExpression }; });
+          var mm = {}; c.mappings.forEach(function (x) { mm[x.rightColumnName] = x.valueExpression; }); return mm;
+        };
+        m.left = i.left; m.right = i.right; m.match = i.match;
+        if (hasDup(conds) || conds.some(function (n) { return /^\d+$/.test(n); })) m.cases = i.mapCases.map(function (c) { return { condition: c.condition, mappings: mapOf(c) }; });
+        else { m.cases = {}; i.mapCases.forEach(function (c) { m.cases[c.condition] = mapOf(c); }); }
+        var allDefault = DIFF_OUT.every(function (k) { return o[k].targetParameter === '@' + k; });
+        if (!allDefault) { m.into = {}; DIFF_OUT.forEach(function (k) { m.into[k] = o[k].targetParameter; }); }
+        return m;
+      }
+      case 'MaintainOData': {
+        if (!keysOnly(i, ['systemLink', 'entities']) || !str(i.systemLink) || !Array.isArray(i.entities) || !res()) return raw();
+        var ok2 = true;
+        var ents = i.entities.map(function (e) {
+          if (!keysOnly(e, ['entityName', 'keyColumnNames', 'operations', 'mappings', 'relations']) || !str(e.entityName) || !Array.isArray(e.keyColumnNames) || !e.keyColumnNames.every(str) || !isExpr(e.operations) || !isExpr(e.mappings)) { ok2 = false; return null; }
+          var r = { entity: e.entityName, keys: e.keyColumnNames, operations: e.operations, mappings: e.mappings };
+          if (e.relations !== undefined) {
+            if (!Array.isArray(e.relations) || !e.relations.every(function (x) { return keysOnly(x, ['navigationProperty', 'manualReference']) && str(x.navigationProperty) && isExpr(x.manualReference); })) { ok2 = false; return null; }
+            var navs = e.relations.map(function (x) { return x.navigationProperty; });
+            if (hasDup(navs) || navs.some(function (n) { return /^\d+$/.test(n); })) r.relations = e.relations.map(function (x) { return { nav: x.navigationProperty, ref: x.manualReference }; });
+            else { r.relations = {}; e.relations.forEach(function (x) { r.relations[x.navigationProperty] = x.manualReference; }); }
+          }
+          return r;
+        });
+        if (!ok2) return raw();
+        m.system = i.systemLink; m.entities = ents; m.into = res(); return m;
+      }
+      case 'SendMail':
+        if (!keysOnly(i, ['to', 'subject', 'body']) || !['to', 'subject', 'body'].every(function (k) { return k in i && isExpr(i[k]); }) || o !== undefined) return raw();
+        m.to = i.to; m.subject = i.subject; m.body = i.body; return m;
+    }
+    return raw();
+  }
+
+  function jobToModel(job) {
+    var problems = [];
+    if (!isObj(job) || !Array.isArray(job.blocks)) throw new Error('Kein PSLink-Job: „blocks“ fehlt.');
+    var md = job.metadata || {};
+    var model = { job: { id: md.id || '', name: md.name || '', description: md.description || '' }, blocks: [] };
+    job.blocks.forEach(function (b) {
+      var acts = [];
+      var arr = Array.isArray(b.actions) ? b.actions : [];
+      for (var i = 0; i < arr.length; i += 2) {
+        var t = arr[i], d = arr[i + 1];
+        if (typeof t !== 'string' || TYPES.indexOf(t) < 0) { problems.push('Block ' + b.id + ': unbekannter Aktionstyp „' + t + '“ wurde übersprungen.'); continue; }
+        acts.push(actionToModel(t, d));
+      }
+      model.blocks.push({ block: String(b.id), actions: acts });
+    });
+    return { model: model, problems: problems };
+  }
+
+  function dumpModel(model, callers) {
+    var text = yaml.dump(model, { lineWidth: 110, noRefs: true, quotingType: '"', schema: yaml.CORE_SCHEMA });
+    var lines = text.split('\n'), out = [];
+    var typeRe = new RegExp('^      - (' + TYPES.join('|') + '):');
+    var bi = 0;
+    for (var k = 0; k < lines.length; k++) {
+      var l = lines[k];
+      if (l === 'blocks:') { out.push(''); out.push(l); continue; }
+      var bm = /^  - block: (.*)$/.exec(l);
+      if (bm) {
+        var b = model.blocks[bi++];
+        var id = b ? b.block : bm[1];
+        var who = callers && callers[id] && callers[id].length ? 'aufgerufen von ' + callers[id].join(', ') : (bi === 1 ? 'Einstieg' : 'wird nicht aufgerufen');
+        out.push('');
+        out.push('  # ── Block ' + id + ' · ' + who + ' ' + '─'.repeat(Math.max(4, 70 - id.length - who.length)));
+        out.push(l);
+        continue;
+      }
+      if (typeRe.test(l) && out.length && !/^    actions:$/.test(out[out.length - 1])) out.push('');
+      out.push(l);
+    }
+    return out.join('\n');
+  }
+
+  function jsonToYaml(job, opts) {
+    var r = jobToModel(job);
+    var an = analyzeJob(job);
+    var head = [
+      '# PSLink Job · bearbeitet im PSLink Job Studio',
+      '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.',
+      '# Strg+/ (Mac: Cmd+/) kommentiert markierte Zeilen aus oder wieder ein.'
+    ];
+    if (opts && opts.source) head.push('# Importiert aus: ' + opts.source);
+    return { yaml: head.join('\n') + '\n\n' + dumpModel(r.model, an.callers), problems: r.problems };
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* Analysis                                                            */
+  /* ------------------------------------------------------------------ */
+  function stringsOf(v, acc) {
+    if (typeof v === 'string') acc.push(v);
+    else if (Array.isArray(v)) v.forEach(function (x) { stringsOf(x, acc); });
+    else if (isObj(v)) Object.keys(v).forEach(function (k) { stringsOf(v[k], acc); });
+    return acc;
+  }
+  function outputsOf(t, d) {
+    var outs = [];
+    if (isObj(d.output)) Object.keys(d.output).forEach(function (k) {
+      var tp = d.output[k] && d.output[k].targetParameter;
+      if (typeof tp === 'string') outs.push(tp.replace(/^@/, ''));
+    });
+    if (t === 'For' && d.input && typeof d.input.valueParameterName === 'string') outs.push(d.input.valueParameterName.replace(/^@/, ''));
+    return outs;
+  }
+  function targetsOf(t, d) {
+    var i = d.input || {}, r = [];
+    if (t === 'ExecuteBlock' && i.blockId) r.push({ block: i.blockId, how: 'ruft auf' });
+    if (t === 'If') { if (i.thenBlockId) r.push({ block: i.thenBlockId, how: 'wenn ja' }); if (i.elseBlockId) r.push({ block: i.elseBlockId, how: 'sonst' }); }
+    if (t === 'For' && i.doBlockId) r.push({ block: i.doBlockId, how: 'Schleife' });
+    return r;
+  }
+
+  function analyzeJob(job) {
+    var res = { blocks: [], byId: {}, entry: null, callers: {}, issues: [], params: {}, reads: [], writes: [], mails: [], rfc: [], counts: {}, actionCount: 0 };
+    if (!job || !Array.isArray(job.blocks)) return res;
+    var known = {};
+    job.blocks.forEach(function (b) {
+      var acts = [];
+      for (var i = 0; i + 1 < (b.actions || []).length; i += 2) {
+        var t = b.actions[i], d = b.actions[i + 1] || {};
+        var a = { type: t, id: d.id, def: d, block: b.id, outs: outputsOf(t, d), targets: targetsOf(t, d), strs: stringsOf(d.input, []) };
+        acts.push(a);
+        a.outs.forEach(function (p) { known[p] = 1; });
+        res.counts[t] = (res.counts[t] || 0) + 1; res.actionCount++;
+      }
+      var blk = { id: b.id, actions: acts };
+      res.blocks.push(blk);
+      if (!res.byId[b.id]) res.byId[b.id] = blk;
+    });
+    res.entry = res.blocks.length ? res.blocks[0].id : null;
+
+    function usesOf(a) {
+      var u = {}, re = /@?[A-Za-z_][A-Za-z0-9_]*/g, m;
+      a.strs.forEach(function (s) { re.lastIndex = 0; while ((m = re.exec(s))) { var n = m[0].replace(/^@/, ''); if (known[n]) u[n] = 1; } });
+      return Object.keys(u);
+    }
+    res.blocks.forEach(function (b) {
+      b.actions.forEach(function (a) {
+        a.uses = usesOf(a);
+        a.targets.forEach(function (tg) {
+          (res.callers[tg.block] = res.callers[tg.block] || []);
+          if (res.callers[tg.block].indexOf(b.id) < 0) res.callers[tg.block].push(b.id);
+        });
+        a.outs.forEach(function (p) { (res.params[p] = res.params[p] || { defs: [], uses: [] }).defs.push(b.id + ' › ' + a.id); });
+        a.uses.forEach(function (p) { (res.params[p] = res.params[p] || { defs: [], uses: [] }).uses.push(b.id + ' › ' + a.id); });
+        var i = a.def.input || {};
+        if (a.type === 'QueryOData') res.reads.push({ system: i.systemLink, entity: i.entity, action: a.id, block: b.id, into: a.outs[0] });
+        if (a.type === 'MaintainOData') (i.entities || []).forEach(function (e) { res.writes.push({ system: i.systemLink, entity: e.entityName, keys: (e.keyColumnNames || []).join(', '), action: a.id, block: b.id, relations: (e.relations || []).length }); });
+        if (a.type === 'SendMail') res.mails.push({ to: i.to, subject: i.subject, action: a.id, block: b.id });
+        if (a.type === 'ExecuteSapRfc') (i.rfcCalls || []).forEach(function (c) { res.rfc.push({ system: i.systemLink, name: c.name, action: a.id, block: b.id }); });
+      });
+    });
+
+    // Reachability + execution walk
+    var reach = {}, warned = {}, defined = {}, steps = 0, recursion = {};
+    function walk(bid, stack) {
+      var b = res.byId[bid];
+      if (!b) return;
+      reach[bid] = 1;
+      if (stack.indexOf(bid) >= 0) { recursion[stack.concat(bid).join(' → ')] = 1; return; }
+      if (stack.length > 40 || steps > 20000) return;
+      var st = stack.concat(bid);
+      b.actions.forEach(function (a) {
+        steps++;
+        a.uses.forEach(function (p) {
+          if (!defined[p] && !warned[p]) {
+            warned[p] = 1;
+            res.issues.push({ level: 'warn', msg: 'Parameter „' + p + '“ wird in ' + a.type + ' „' + a.id + '“ gelesen, bevor eine vorherige Aktion ihn setzt.', block: b.id, action: a.id });
+          }
+        });
+        a.targets.forEach(function (tg) { walk(tg.block, st); });
+        a.outs.forEach(function (p) { defined[p] = 1; });
+      });
+    }
+    if (res.entry !== null) walk(res.entry, []);
+    Object.keys(recursion).forEach(function (r) { res.issues.push({ level: 'warn', msg: 'Rekursiver Aufruf: ' + r }); });
+    res.blocks.forEach(function (b, idx) {
+      if (!reach[b.id] && idx > 0) res.issues.push({ level: 'info', msg: 'Block „' + b.id + '“ wird nie aufgerufen.', block: b.id });
+    });
+    res.reach = reach;
+    return res;
+  }
+
+  /* Call tree from entry, used by the explorer */
+  function callTree(an) {
+    function node(bid, via, path) {
+      var b = an.byId[bid];
+      var n = { block: bid, via: via, missing: !b, recursive: path.indexOf(bid) >= 0, children: [] };
+      if (!b || n.recursive || path.length > 30) return n;
+      var p = path.concat(bid);
+      b.actions.forEach(function (a) { a.targets.forEach(function (tg) { n.children.push(node(tg.block, { type: a.type, id: a.id, how: tg.how }, p)); }); });
+      return n;
+    }
+    if (an.entry === null) return null;
+    return node(an.entry, null, []);
+  }
+
+  /* Locate blocks/actions in the YAML text (comment lines skipped) */
+  function indexLines(text) {
+    var lines = text.split('\n'), blocks = [], cur = null;
+    var bre = /^\s*-\s+block:\s*["']?([^"'#]*?)["']?\s*(#.*)?$/;
+    var are = new RegExp('^\\s*-\\s+(' + TYPES.join('|') + '):\\s*["\']?([^"\'#\\s]*)');
+    var jobLine = null;
+    for (var i = 0; i < lines.length; i++) {
+      var l = lines[i];
+      if (/^\s*#/.test(l)) continue;
+      if (jobLine === null && /^job:/.test(l)) jobLine = i;
+      var m = bre.exec(l);
+      if (m) { cur = { id: m[1].trim(), line: i, actions: [] }; blocks.push(cur); continue; }
+      var a = are.exec(l);
+      if (a && cur) cur.actions.push({ type: a[1], id: a[2], line: i });
+    }
+    return { blocks: blocks, jobLine: jobLine };
+  }
+  function lineOf(index, loc) {
+    if (!loc) return null;
+    if (loc.line) return loc.line - 1;
+    var b = null;
+    if (loc.block !== undefined) b = index.blocks.filter(function (x) { return x.id === String(loc.block); })[0];
+    if (!b && loc.bi !== undefined) b = index.blocks[loc.bi];
+    if (!b) return null;
+    if (loc.action !== undefined) {
+      var a = b.actions.filter(function (x) { return x.id === String(loc.action); })[0];
+      if (a) return a.line;
+    }
+    return b.line;
+  }
+
+  var SNIPPETS = {
+    Query: ['- Query: Q_NeueAbfrage', '  query: SELECT * FROM QuellParameter', '  into: "@ZielParameter"'],
+    QueryOData: ['- QueryOData: ODATA_NeueAbfrage', '  system: PPP', '  entity: tpg_projects', '  select: tpg_projectid,tpg_name', '  filter: "\'statecode eq 0\'"', '  into: "@ZielParameter"'],
+    SetParameter: ['- SetParameter: SP_Wert', '  value: "\'Text\'"', '  into: "@MeinParameter"'],
+    ExecuteBlock: ['- ExecuteBlock: C_Subjob', '  run: blockId'],
+    If: ['- If: IF_Pruefung', '  condition: (SELECT COUNT(*) FROM operations) > 0', '  then: blockWennJa', '  else: blockSonst'],
+    For: ['- For: FOR_Schleife', '  from: 1', '  to: 10', '  step: 1', '  var: "@i"', '  do: blockSchleife'],
+    ExecuteSapRfc: ['- ExecuteSapRfc: RFC_Aufruf', '  system: SAP', '  calls:', '    - name: BAPI_NAME', '      params:', '        IV_PARAM: "\'Wert\'"', '  into:', '    ET_RESULT: "@SapErgebnis"'],
+    AnalyzeDifferences: ['- AnalyzeDifferences: DIFF_Abgleich', '  left: "@Quelle"', '  right: "@Ziel"', '  match: _right.schluessel = _left.schluessel', '  cases:', '    _isCreate:', '      spalte: _left.spalte', '    _isUpdate:', '      spalte: _left.spalte', '  # into: duplicates/operations/mappings/mappedOperations (Standard: @gleicherName)'],
+    MaintainOData: ['- MaintainOData: MAINTAIN_Ziel', '  system: PPP', '  entities:', '    - entity: tpg_projects', '      keys: [tpg_projectid]', '      operations: "@operations"', '      mappings: "@mappings"', '      relations:', '        ownerid: "\'systemusers(\' + TO_STRING(_entity.ownerid) + \')\'"', '  into: "@MaintainResult"'],
+    SendMail: ['- SendMail: MAIL_Info', '  to: "\'name@firma.ch\'"', '  subject: "\'Betreff\'"', '  body: "Text @(SELECT COUNT(*) FROM MaintainResult)@"'],
+    Block: ['- block: neuerBlock', '  actions:', '    - Query: Q_Start', '      query: SELECT 1 AS x', '      into: "@Start"']
+  };
+
+  function newJobYaml(name) {
+    var uuid = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+    return [
+      '# PSLink Job · bearbeitet im PSLink Job Studio',
+      '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.',
+      '',
+      'job:',
+      '  id: ' + uuid,
+      '  name: "' + (name || 'Neuer Job').replace(/"/g, '\\"') + '"',
+      '  description: ""',
+      '',
+      'blocks:',
+      '  # ── Block 1 · Einstieg ──',
+      '  - block: "1"',
+      '    actions:',
+      '      - ExecuteBlock: C1_Start',
+      '        run: start',
+      '',
+      '  - block: start',
+      '    actions:',
+      '      - QueryOData: ODATA_Projekte',
+      '        system: PPP',
+      '        entity: tpg_projects',
+      '        select: tpg_projectid,tpg_name',
+      '        into: "@Projekte"',
+      ''
+    ].join('\n');
+  }
+
+  var api = {
+    TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
+    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
+    SNIPPETS: SNIPPETS, newJobYaml: newJobYaml
+  };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PSCore = api;
+})(typeof window !== 'undefined' ? window : globalThis);

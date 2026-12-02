@@ -1,0 +1,720 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.tpg.example/pslink/job.schema.json",
+  "title": "TPG PSLink Job Definition",
+  "description": "Consolidated JSON Schema derived from available TPG PSLink job definitions.",
+  "type": "object",
+  "required": [
+    "metadata",
+    "blocks"
+  ],
+  "properties": {
+    "metadata": {
+      "$ref": "#/$defs/metadata"
+    },
+    "blocks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/block"
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "metadata": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique PSLink job identifier.",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the PSLink job.",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the PSLink job."
+        }
+      },
+      "additionalProperties": false
+    },
+    "block": {
+      "type": "object",
+      "required": [
+        "id",
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier of the block within the job.",
+          "minLength": 1
+        },
+        "actions": {
+          "type": "array",
+          "description": "Alternating sequence of action type and action configuration.",
+          "minItems": 2,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/actionType"
+              },
+              {
+                "$ref": "#/$defs/action"
+              }
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "actionType": {
+      "type": "string",
+      "enum": [
+        "Query",
+        "QueryOData",
+        "SetParameter",
+        "ExecuteBlock",
+        "If",
+        "For",
+        "ExecuteSapRfc",
+        "AnalyzeDifferences",
+        "MaintainOData",
+        "SendMail"
+      ]
+    },
+    "action": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/queryAction"
+        },
+        {
+          "$ref": "#/$defs/queryODataAction"
+        },
+        {
+          "$ref": "#/$defs/setParameterAction"
+        },
+        {
+          "$ref": "#/$defs/executeBlockAction"
+        },
+        {
+          "$ref": "#/$defs/ifAction"
+        },
+        {
+          "$ref": "#/$defs/forAction"
+        },
+        {
+          "$ref": "#/$defs/executeSapRfcAction"
+        },
+        {
+          "$ref": "#/$defs/analyzeDifferencesAction"
+        },
+        {
+          "$ref": "#/$defs/maintainODataAction"
+        },
+        {
+          "$ref": "#/$defs/sendMailAction"
+        }
+      ]
+    },
+    "expression": {
+      "description": "PSLink expression, query, literal or runtime expression.",
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "integer"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "targetParameter": {
+      "type": "object",
+      "required": [
+        "targetParameter"
+      ],
+      "properties": {
+        "targetParameter": {
+          "type": "string",
+          "description": "PSLink target parameter.",
+          "pattern": "^@.+"
+        }
+      },
+      "additionalProperties": false
+    },
+    "dynamicOutput": {
+      "type": "object",
+      "description": "Dynamic action output, especially SAP RFC results.",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/targetParameter"
+      }
+    },
+    "queryAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input",
+        "output"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "query"
+          ],
+          "properties": {
+            "query": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/targetParameter"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "queryODataAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input",
+        "output"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "systemLink",
+            "entity"
+          ],
+          "properties": {
+            "systemLink": {
+              "type": "string"
+            },
+            "entity": {
+              "type": "string"
+            },
+            "select": {
+              "type": "string"
+            },
+            "filter": {
+              "type": "string"
+            },
+            "expand": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/targetParameter"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "setParameterAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input",
+        "output"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "value"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/expression"
+            }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/targetParameter"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "executeBlockAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "blockId"
+          ],
+          "properties": {
+            "blockId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "ifAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "condition",
+            "thenBlockId"
+          ],
+          "properties": {
+            "condition": {
+              "type": "string"
+            },
+            "thenBlockId": {
+              "type": "string"
+            },
+            "elseBlockId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "forAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "fromValue",
+            "toValue",
+            "step",
+            "valueParameterName",
+            "doBlockId"
+          ],
+          "properties": {
+            "fromValue": {
+              "$ref": "#/$defs/expression"
+            },
+            "toValue": {
+              "$ref": "#/$defs/expression"
+            },
+            "step": {
+              "$ref": "#/$defs/expression"
+            },
+            "valueParameterName": {
+              "type": "string"
+            },
+            "doBlockId": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "rfcInputParameter": {
+      "type": "object",
+      "required": [
+        "name",
+        "expressionOrQuery"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "expressionOrQuery": {
+          "$ref": "#/$defs/expression"
+        }
+      },
+      "additionalProperties": false
+    },
+    "rfcCall": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "inputParameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rfcInputParameter"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "executeSapRfcAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "systemLink",
+            "rfcCalls"
+          ],
+          "properties": {
+            "systemLink": {
+              "type": "string"
+            },
+            "rfcCalls": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/rfcCall"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "$ref": "#/$defs/dynamicOutput"
+        }
+      },
+      "additionalProperties": false
+    },
+    "differenceMapping": {
+      "type": "object",
+      "required": [
+        "rightColumnName",
+        "valueExpression"
+      ],
+      "properties": {
+        "rightColumnName": {
+          "type": "string"
+        },
+        "valueExpression": {
+          "$ref": "#/$defs/expression"
+        }
+      },
+      "additionalProperties": false
+    },
+    "differenceMapCase": {
+      "type": "object",
+      "required": [
+        "condition",
+        "mappings"
+      ],
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/differenceMapping"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "analyzeDifferencesAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input",
+        "output"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "left",
+            "right",
+            "match",
+            "mapCases"
+          ],
+          "properties": {
+            "left": {
+              "type": "string"
+            },
+            "right": {
+              "type": "string"
+            },
+            "match": {
+              "type": "string"
+            },
+            "mapCases": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/differenceMapCase"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "required": [
+            "duplicates",
+            "operations",
+            "mappings",
+            "mappedOperations"
+          ],
+          "properties": {
+            "duplicates": {
+              "$ref": "#/$defs/targetParameter"
+            },
+            "operations": {
+              "$ref": "#/$defs/targetParameter"
+            },
+            "mappings": {
+              "$ref": "#/$defs/targetParameter"
+            },
+            "mappedOperations": {
+              "$ref": "#/$defs/targetParameter"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "odataRelation": {
+      "type": "object",
+      "required": [
+        "navigationProperty",
+        "manualReference"
+      ],
+      "properties": {
+        "navigationProperty": {
+          "type": "string"
+        },
+        "manualReference": {
+          "$ref": "#/$defs/expression"
+        }
+      },
+      "additionalProperties": false
+    },
+    "maintainEntity": {
+      "type": "object",
+      "required": [
+        "entityName",
+        "keyColumnNames",
+        "operations",
+        "mappings"
+      ],
+      "properties": {
+        "entityName": {
+          "type": "string"
+        },
+        "keyColumnNames": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "operations": {
+          "$ref": "#/$defs/expression"
+        },
+        "mappings": {
+          "$ref": "#/$defs/expression"
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/odataRelation"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "maintainODataAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input",
+        "output"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "systemLink",
+            "entities"
+          ],
+          "properties": {
+            "systemLink": {
+              "type": "string"
+            },
+            "entities": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/maintainEntity"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "output": {
+          "type": "object",
+          "required": [
+            "result"
+          ],
+          "properties": {
+            "result": {
+              "$ref": "#/$defs/targetParameter"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "sendMailAction": {
+      "type": "object",
+      "required": [
+        "id",
+        "input"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "input": {
+          "type": "object",
+          "required": [
+            "to",
+            "subject",
+            "body"
+          ],
+          "properties": {
+            "to": {
+              "$ref": "#/$defs/expression"
+            },
+            "subject": {
+              "$ref": "#/$defs/expression"
+            },
+            "body": {
+              "$ref": "#/$defs/expression"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "x-pslink-semantic-validation": {
+    "description": "Rules not fully expressible in portable JSON Schema.",
+    "rules": [
+      "blocks[].actions must contain an even number of items.",
+      "Each even-positioned item is an action type string.",
+      "Each odd-positioned item is the matching action definition.",
+      "All referenced block IDs must exist in blocks[].id.",
+      "Action IDs should be unique within a block.",
+      "Target parameters conventionally start with @."
+    ],
+    "actionTypeToDefinition": {
+      "Query": "queryAction",
+      "QueryOData": "queryODataAction",
+      "SetParameter": "setParameterAction",
+      "ExecuteBlock": "executeBlockAction",
+      "If": "ifAction",
+      "For": "forAction",
+      "ExecuteSapRfc": "executeSapRfcAction",
+      "AnalyzeDifferences": "analyzeDifferencesAction",
+      "MaintainOData": "maintainODataAction",
+      "SendMail": "sendMailAction"
+    }
+  }
+}
