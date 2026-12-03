@@ -378,7 +378,9 @@ span.CodeMirror-selectedtext { background: none; }
   --cm-key: #6CC6D9; --cm-str: #C5B6F5; --cm-num: #F2B26B; --cm-comment: #8E9C78; --cm-meta: #6E7886; --cm-param: #FF9C5C; --cm-sel: #23434C; --cm-active: #1B2129;
   color-scheme: dark }
 
+[hidden] { display: none !important; }
 html, body { height: 100%; }
+body { margin: 0; }
 body { background: var(--bg); color: var(--ink); font: 13.5px/1.45 var(--f-ui); overflow: hidden; }
 button, select, input, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -388,6 +390,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .brand b { font: 600 15px/1 var(--f-head); letter-spacing: .02em; }
 .brand .mark { font: 500 11px/1 var(--f-mono); color: var(--accent-ink); background: var(--accent); padding: 3px 5px; border-radius: 3px; letter-spacing: .04em; }
+.brand .ver { font: 500 11px/1 var(--f-mono); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 3px; padding: 2px 5px; align-self: center; }
 .crumb { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42ch; }
 .spacer { flex: 1; }
 .status { font: 500 11.5px var(--f-mono); color: var(--muted); display: flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -472,6 +475,15 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .CodeMirror-dialog { background: var(--sunk); border-color: var(--line) !important; }
 .CodeMirror-foldgutter-open:after, .CodeMirror-foldgutter-folded:after { color: var(--faint); }
 .CodeMirror-foldmarker { color: var(--accent); text-shadow: none; font-family: var(--f-mono); }
+.CodeMirror-hints { position: absolute; z-index: 60; list-style: none; margin: 0; padding: 4px; max-height: 18em; overflow-y: auto; background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r); box-shadow: 0 10px 28px rgba(10, 20, 30, .22); font: 12.5px/1.3 var(--f-ui); color: var(--ink); max-width: min(560px, calc(100vw - 24px)); }
+.CodeMirror-hint { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 4px; cursor: pointer; white-space: nowrap; color: var(--ink); }
+li.CodeMirror-hint-active { background: var(--accent-soft); color: var(--ink); }
+.CodeMirror-hint .hn { font: 500 12.5px var(--f-mono); }
+.CodeMirror-hint .hd { color: var(--muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.CodeMirror-hint .hreq, .CodeMirror-hint .hopt { font: 600 9.5px/1 var(--f-mono); padding: 3px 5px; border-radius: 3px; text-transform: uppercase; letter-spacing: .04em; flex: none; }
+.CodeMirror-hint .hreq { background: var(--err-soft); color: var(--err); }
+.CodeMirror-hint .hopt { background: var(--sunk); color: var(--muted); border: 1px solid var(--line); }
+.CodeMirror-hint .hk { font: 500 9.5px/1 var(--f-mono); padding: 3px 4px; border-radius: 3px; color: var(--muted); border: 1px solid var(--line-strong); flex: none; }
 .ln-err { background: var(--err-soft); } .ln-warn { background: var(--warn-soft); }
 .ln-flash { background: var(--accent-soft); transition: background .6s; }
 .gut-issues { width: 14px; }
@@ -570,7 +582,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-03 11:36 UTC">v1.2.0</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -735,6 +747,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/dialog/dialog.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/search/search.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/selection/active-line.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/addon/hint/show-hint.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -1393,7 +1406,172 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     ].join('\n');
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Autocomplete                                                         */
+  /* ------------------------------------------------------------------ */
+  // Field catalogue per context. t = template for the value part:
+  //   'str'   -> "key: "            'param' -> 'key: "@|"'
+  //   'list'  -> "key: []"          multi-line templates are arrays (relative indent, | = cursor)
+  function F(key, req, desc, t) { return { key: key, req: req, desc: desc, t: t || 'str' }; }
+  var FIELDS = {
+    Query: [F('query', 1, 'NQuery-Abfrage über Parameter'), F('into', 1, 'Zielparameter', 'param')],
+    QueryOData: [F('system', 1, 'systemLink, z. B. PPP'), F('entity', 1, 'Entitätsmenge (Plural)'), F('into', 1, 'Zielparameter', 'param'),
+      F('select', 0, 'Spaltenliste, kommagetrennt'), F('filter', 0, 'OData-Filter als Textliteral', ['filter: "\'|\'"']), F('expand', 0, 'Verknüpfte Datensätze')],
+    SetParameter: [F('value', 1, 'Ausdruck oder Literal'), F('into', 1, 'Zielparameter', 'param')],
+    ExecuteBlock: [F('run', 1, 'Block-ID, die aufgerufen wird')],
+    If: [F('condition', 1, 'Bedingung (NQuery-Ausdruck)'), F('then', 1, 'Block-ID, wenn wahr'), F('else', 0, 'Block-ID, wenn falsch')],
+    For: [F('from', 1, 'Startwert'), F('to', 1, 'Endwert'), F('step', 1, 'Schrittweite'), F('var', 1, 'Laufvariable', 'param'), F('do', 1, 'Block-ID je Durchlauf')],
+    ExecuteSapRfc: [F('system', 1, 'systemLink, z. B. SAP'), F('calls', 1, 'RFC-Aufrufe', ['calls:', '  - name: |', '    params:', '      PARAM: "\'Wert\'"']),
+      F('into', 0, 'Ausgaben: Name: "@Parameter"', ['into:', '  |: "@"'])],
+    AnalyzeDifferences: [F('left', 1, 'Soll (Quelle)', 'param'), F('right', 1, 'Ist (Ziel)', 'param'), F('match', 1, 'Zuordnung _left/_right'),
+      F('cases', 1, 'Mappings je Fall', ['cases:', '  _isCreate:', '    |: _left.', '  _isUpdate:', '    : _left.']),
+      F('into', 0, 'Ausgaben umbenennen (Standard: @duplicates, @operations, @mappings, @mappedOperations)', ['into:', '  duplicates: "@duplicates"', '  operations: "@operations"', '  mappings: "@mappings"', '  mappedOperations: "@mappedOperations"'])],
+    MaintainOData: [F('system', 1, 'systemLink, z. B. PPP'), F('entities', 1, 'Zu schreibende Entitäten',
+      ['entities:', '  - entity: |', '    keys: []', '    operations: "@operations"', '    mappings: "@mappings"']), F('into', 1, 'Ergebnisparameter', 'param')],
+    SendMail: [F('to', 1, 'Empfänger (Textliteral)', ['to: "\'|\'"']), F('subject', 1, 'Betreff (Textliteral)', ['subject: "\'|\'"']), F('body', 1, 'Text; @( NQuery )@ bettet Ergebnisse ein')],
+    $entity: [F('entity', 1, 'Entitätsmenge (Plural)'), F('keys', 1, 'Schlüsselspalten', ['keys: [|]']), F('operations', 1, 'Operationen', 'param'),
+      F('mappings', 1, 'Mappings', 'param'), F('relations', 0, 'Lookups: Navigation: Referenz', ['relations:', '  |: "\'entitaetsmenge(\' + TO_STRING(_entity.id) + \')\'"'])],
+    $rfc: [F('name', 1, 'Name des Funktionsbausteins'), F('params', 0, 'Eingabeparameter', ['params:', '  |: "\'Wert\'"'])],
+    $block: [F('block', 1, 'Block-ID'), F('actions', 1, 'Aktionen des Blocks', ['actions:', '  - |'])],
+    $job: [F('id', 1, 'UUID'), F('name', 1, 'NNN - MASTER|SUB - Beschreibung'), F('description', 1, 'Ein Satz')],
+    $root: [F('job', 1, 'Metadaten', ['job:', '  id: |', '  name: ""', '  description: ""']), F('blocks', 1, 'Blöcke', ['blocks:', '  - block: "|"', '    actions:'])],
+    $cases: [F('_isCreate', 0, 'Neuer Datensatz', ['_isCreate:', '  |: _left.']), F('_isUpdate', 0, 'Bestehender Datensatz', ['_isUpdate:', '  |: _left.']), F('_isDelete', 0, 'Nicht mehr in der Quelle', ['_isDelete:', '  statecode: "1"', '  statuscode: "2"|'])]
+  };
+  var ACTION_DESC = {
+    Query: 'NQuery über In-Memory-Parameter', QueryOData: 'Daten per OData lesen', SetParameter: 'Wert setzen', ExecuteBlock: 'Block (Subjob) aufrufen',
+    If: 'Verzweigung', For: 'Schleife', ExecuteSapRfc: 'SAP-Funktionsbaustein aufrufen', AnalyzeDifferences: 'Soll/Ist abgleichen',
+    MaintainOData: 'Per OData schreiben', SendMail: 'Mail senden'
+  };
+  var ID_PREFIX = { Query: 'Q_', QueryOData: 'ODATA_', SetParameter: 'SP_', ExecuteBlock: 'C1_', If: 'IF_', For: 'FOR_', ExecuteSapRfc: 'RFC_', AnalyzeDifferences: 'diff1', MaintainOData: 'Maintain', SendMail: 'email' };
+
+  function indentOf(l) { return /^(\s*)/.exec(l)[1].length; }
+  function isSkip(l) { return /^\s*(#.*)?$/.test(l); }
+  function parentLine(lines, ln, ind) {
+    for (var i = ln - 1; i >= 0; i--) { var l = lines[i]; if (isSkip(l)) continue; if (indentOf(l) < ind) return i; }
+    return -1;
+  }
+  function keysInScope(lines, ownerLn, ind, ownerInd) {
+    var out = {}, re = /^\s*(?:-\s+)?([A-Za-z_$][\w$]*)\s*:/;
+    for (var i = ownerLn; i < lines.length; i++) {
+      var l = lines[i]; if (isSkip(l)) continue;
+      var li = indentOf(l);
+      if (i > ownerLn && li <= ownerInd) break;
+      if (i === ownerLn) { var dm = /^(\s*)-\s+([A-Za-z_]\w*)\s*:/.exec(l); if (dm && dm[1].length + 2 === ind) out[dm[2]] = 1; continue; }
+      if (li === ind) { var m = re.exec(l); if (m) out[m[1]] = 1; }
+    }
+    return out;
+  }
+  function fieldItems(list, have, prefix) {
+    return list.filter(function (f) { return !have[f.key]; })
+      .filter(function (f) { return !prefix || f.key.toLowerCase().indexOf(prefix.toLowerCase()) === 0; })
+      .sort(function (a, b) { return b.req - a.req; })
+      .map(function (f) {
+        var tpl = Array.isArray(f.t) ? f.t : f.t === 'param' ? [f.key + ': "@|"'] : f.t === 'list' ? [f.key + ': [|]'] : [f.key + ': |'];
+        return { label: f.key, kind: 'field', req: !!f.req, detail: f.desc, lines: tpl };
+      });
+  }
+  // What is the dash-item under `ownerLn` (a "- x:" line) inside?
+  function dashContext(lines, dashLn) {
+    var ind = indentOf(lines[dashLn]);
+    var p = parentLine(lines, dashLn, ind);
+    if (p < 0) return null;
+    var m = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(lines[p]);
+    return m ? m[1] : null;
+  }
+
+  /**
+   * Suggestions at cursor. text: whole document; line/ch: 0-based cursor.
+   * ctx: { blocks: [ids], params: [names without @], systems: [], entities: [] }
+   * returns { from, to, items: [{label, kind, req, detail, lines, selectId}] } or null
+   */
+  function complete(text, line, ch, ctx) {
+    ctx = ctx || {};
+    var lines = text.split('\n');
+    var full = lines[line] || '';
+    var before = full.slice(0, ch);
+    if (/^\s*#/.test(before) || / #/.test(before)) return null;
+    var m, items;
+
+    // 1) "- " item start
+    if ((m = /^(\s*)-\s*([A-Za-z_]*)$/.exec(before))) {
+      var dashInd = m[1].length, word = m[2], from = before.length - word.length;
+      var parent = dashContext(lines, line);
+      var lc = word.toLowerCase();
+      var needSpace = !/-\s$/.test(before.slice(0, from));
+      if (parent === 'actions') {
+        items = TYPES.filter(function (t) { return t.toLowerCase().indexOf(lc) === 0 || (lc && t.toLowerCase().indexOf(lc) >= 0); }).map(function (t) {
+          var req = FIELDS[t].filter(function (f) { return f.req; });
+          var ls = [(needSpace ? ' ' : '') + t + ': ' + ID_PREFIX[t] + 'Neu'];
+          req.forEach(function (f) {
+            var tp = Array.isArray(f.t) ? f.t : f.t === 'param' ? [f.key + ': "@"'] : [f.key + ': '];
+            tp.forEach(function (x) { ls.push('  ' + x.replace('|', '')); });
+          });
+          return { label: t, kind: 'action', req: null, detail: ACTION_DESC[t] + ' · Pflicht: ' + req.map(function (f) { return f.key; }).join(', '), lines: ls, selectId: [ls[0].indexOf(': ') + 2, ls[0].length] };
+        });
+        return { from: from, to: full.length, items: items, dashInd: dashInd };
+      }
+      var kmap = { blocks: '$block', entities: '$entity', calls: '$rfc' };
+      if (kmap[parent]) {
+        var first = FIELDS[kmap[parent]][0];
+        var rest = FIELDS[kmap[parent]].filter(function (f, i) { return i > 0 && f.req; });
+        if (first.key.indexOf(lc) !== 0) return null;
+        var ls2 = [(needSpace ? ' ' : '') + first.key + ': |'];
+        rest.forEach(function (f) { (Array.isArray(f.t) ? f.t : f.t === 'param' ? [f.key + ': "@"'] : [f.key + ': ']).forEach(function (x) { ls2.push('  ' + x.replace('|', '')); }); });
+        return { from: from, to: full.length, items: [{ label: first.key, kind: 'field', req: true, detail: 'Neuer Eintrag mit Pflichtfeldern', lines: ls2 }] };
+      }
+      return null;
+    }
+
+    // 2) key position: only spaces + partial word, no colon yet
+    if ((m = /^(\s*)([A-Za-z_]*)$/.exec(before)) && !/:/.test(full.slice(ch))) {
+      var ind = m[1].length, pre = m[2], fromK = ind;
+      if (ind === 0) return { from: 0, to: full.length, items: fieldItems(FIELDS.$root, keysInScope(lines, 0, 0, -1), pre) };
+      var p = parentLine(lines, line, ind);
+      if (p < 0) return null;
+      var pl = lines[p], pInd = indentOf(pl), list = null, ownerLn = p, ownerInd = pInd;
+      var dm = /^(\s*)-\s+([A-Za-z_]\w*)\s*:/.exec(pl);
+      if (dm && dm[1].length + 2 === ind) {
+        if (FIELDS[dm[2]] && TYPES.indexOf(dm[2]) >= 0) list = FIELDS[dm[2]];
+        else {
+          var dctx = dashContext(lines, p);
+          if (dctx === 'blocks') list = FIELDS.$block;
+          else if (dctx === 'entities') list = FIELDS.$entity;
+          else if (dctx === 'calls') list = FIELDS.$rfc;
+        }
+      } else {
+        var km = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(pl);
+        if (km && km[1] === 'job' && pInd === 0) list = FIELDS.$job;
+        else if (km && km[1] === 'cases') list = FIELDS.$cases;
+      }
+      if (!list) return null;
+      var have = keysInScope(lines, ownerLn, ind, ownerInd);
+      items = fieldItems(list, have, pre);
+      return items.length ? { from: fromK, to: full.length, items: items } : null;
+    }
+
+    // 3) value position
+    if ((m = /^(\s*)(?:-\s+)?([A-Za-z_]\w*):\s*(["']?)([@\w.\-]*)$/.exec(before))) {
+      var key = m[2], val = m[4], q = m[3], fromV = before.length - val.length - q.length;
+      var opts = null, kind = 'value';
+      if (['run', 'then', 'else', 'do'].indexOf(key) >= 0) { opts = (ctx.blocks || []).map(function (b) { return { v: /^[\w-]+$/.test(b) && !/^\d+$/.test(b) ? b : '"' + b + '"', label: b, detail: 'Block' }; }); kind = 'block'; }
+      else if (['into', 'left', 'right', 'operations', 'mappings', 'var'].indexOf(key) >= 0 || val[0] === '@') {
+        opts = (ctx.params || []).map(function (p) { return { v: '"@' + p + '"', label: '@' + p, detail: 'Parameter' }; });
+        if (key === 'operations' || key === 'mappings') opts.unshift({ v: '"@' + key + '"', label: '@' + key, detail: 'Standardausgabe von AnalyzeDifferences' });
+        kind = 'param';
+      }
+      else if (key === 'system') opts = (ctx.systems && ctx.systems.length ? ctx.systems : ['PPP', 'SAP']).map(function (s) { return { v: s, label: s, detail: 'systemLink' }; });
+      else if (key === 'entity') opts = (ctx.entities || []).map(function (s) { return { v: s, label: s, detail: 'Entität aus diesem Job' }; });
+      if (!opts) return null;
+      var seen = {}, lv = val.replace(/^@/, '').toLowerCase();
+      items = opts.filter(function (o) { if (seen[o.label]) return false; seen[o.label] = 1; return !lv || o.label.replace(/^@/, '').toLowerCase().indexOf(lv) >= 0; })
+        .map(function (o) { return { label: o.label, kind: kind, req: null, detail: o.detail, lines: [o.v] }; });
+      return items.length ? { from: fromV, to: full.length, items: items } : null;
+    }
+    return null;
+  }
+
   var api = {
+    FIELDS: FIELDS, complete: complete,
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
     analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml
@@ -1430,7 +1608,7 @@ function toast(msg) {
 function safeName(s) { return (s || 'job').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 120) || 'job'; }
 function rid() { return 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
-var TYPE_LABEL = { QueryOData: 'ODATA', Query: 'SQL', SetParameter: 'SET', ExecuteBlock: 'CALL', If: 'IF', For: 'FOR', AnalyzeDifferences: 'DIFF', MaintainOData: 'WRITE', SendMail: 'MAIL', ExecuteSapRfc: 'RFC' };
+var TYPE_LABEL = { QueryOData: 'ODATA', Query: 'NQ', SetParameter: 'SET', ExecuteBlock: 'CALL', If: 'IF', For: 'FOR', AnalyzeDifferences: 'DIFF', MaintainOData: 'WRITE', SendMail: 'MAIL', ExecuteSapRfc: 'RFC' };
 function chip(t) { return el('span', { cls: 'chip c-' + t, text: TYPE_LABEL[t] || t, title: t }); }
 
 /* ------------------------------------------------------------------ */
@@ -1554,15 +1732,13 @@ var editor = null, suppress = false, saveTimer = null, parseTimer = null, marks 
 var typeRe = new RegExp('^(' + C.TYPES.join('|') + ')(?=:)');
 CodeMirror.defineMode('pslink', function (cfg) {
   return CodeMirror.overlayMode(CodeMirror.getMode(cfg, 'yaml'), {
-    startState: function () { return {}; },
-    token: function (stream) {
-      if (stream.sol()) {
-        if (stream.match(/^\s*-\s+/, false)) {
-          var m = stream.match(/^\s*-\s+/);
-          if (stream.match(typeRe)) return 'pstype';
-          if (stream.match(/^block(?=:)/)) return 'psblock';
-          return null;
-        }
+    startState: function () { return { afterDash: false }; },
+    token: function (stream, state) {
+      if (stream.sol() && stream.match(/^\s*-\s+/)) { state.afterDash = true; return null; }
+      if (state.afterDash) {
+        state.afterDash = false;
+        if (stream.match(typeRe)) return 'pstype';
+        if (stream.match(/^block(?=:)/)) return 'psblock';
       }
       if (stream.match(/^@[A-Za-z_][A-Za-z0-9_]*/)) return 'param';
       if (stream.match(/^#.*/)) return null;
@@ -1582,10 +1758,16 @@ function initEditor() {
       'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
       'Tab': function (cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('  ', 'end'); },
       'Shift-Tab': function (cm) { cm.indentSelection('subtract'); },
+      'Ctrl-Space': function (cm) { openHints(cm, true); },
       'Ctrl-S': function () { flushSave(); toast('Gespeichert'); }, 'Cmd-S': function () { flushSave(); toast('Gespeichert'); }
     }
   });
   editor.getWrapperElement().hidden = true;
+  editor.on('inputRead', function (cm, change) {
+    if (change.origin !== '+input' || cm.state.completionActive) return;
+    var t = change.text.join('\n');
+    if (/^[-\w@ "]$/.test(t)) openHints(cm, false);
+  });
   editor.on('change', function () {
     if (suppress || !S.current) return;
     S.jobs[S.current].yaml = editor.getValue();
@@ -1593,6 +1775,55 @@ function initEditor() {
     clearTimeout(parseTimer); parseTimer = setTimeout(reparse, 280);
     setStatus('busy', 'Ungespeichert');
   });
+}
+/* Autocomplete */
+function hintContext(text) {
+  var ctx = { blocks: [], params: [], systems: [], entities: [] }, seen = {};
+  C.indexLines(text).blocks.forEach(function (b) { if (b.id) ctx.blocks.push(b.id); });
+  function add(arr, v) { var k = arr === ctx.params ? 'p' + v : arr === ctx.systems ? 's' + v : 'e' + v; if (!seen[k]) { seen[k] = 1; arr.push(v); } }
+  var m, re = /@([A-Za-z_]\w*)/g;
+  while ((m = re.exec(text))) add(ctx.params, m[1]);
+  ctx.params.sort(function (a, b) { return a.localeCompare(b); });
+  Object.keys(S.jobs).forEach(function (id) {
+    var y = id === S.current ? text : S.jobs[id].yaml, r1 = /^\s*(?:-\s+)?system:\s*["']?([\w-]+)/gm, r2 = /^\s*(?:-\s+)?entity:\s*["']?([\w-]+)/gm;
+    while ((m = r1.exec(y))) add(ctx.systems, m[1]);
+    while ((m = r2.exec(y))) add(ctx.entities, m[1]);
+  });
+  ctx.entities.sort();
+  return ctx;
+}
+function renderHint(elt, data, cur) {
+  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: cur.kind === 'block' ? 'BLOCK' : cur.kind === 'param' ? '@' : cur.kind === 'value' ? 'WERT' : 'FELD' }));
+  elt.appendChild(el('span', { cls: 'hn', text: cur.text }));
+  if (cur.req === true) elt.appendChild(el('span', { cls: 'hreq', text: 'Pflicht' }));
+  if (cur.req === false) elt.appendChild(el('span', { cls: 'hopt', text: 'optional' }));
+  if (cur.detail) elt.appendChild(el('span', { cls: 'hd', text: cur.detail }));
+}
+function applyHint(cm, data, cur) {
+  var lnNo = data.from.line, base = /^(\s*)/.exec(cm.getLine(lnNo))[1];
+  var lines = cur.lines.slice(), curPos = null;
+  lines.forEach(function (l, i) {
+    var k = l.indexOf('|');
+    if (k >= 0 && !curPos) { curPos = { line: lnNo + i, ch: (i ? base.length : data.from.ch) + k }; lines[i] = l.slice(0, k) + l.slice(k + 1); }
+  });
+  var text = lines.map(function (l, i) { return i ? base + l : l; }).join('\n');
+  cm.replaceRange(text, data.from, data.to, 'complete');
+  if (cur.selectId) cm.setSelection({ line: lnNo, ch: data.from.ch + cur.selectId[0] }, { line: lnNo, ch: data.from.ch + cur.selectId[1] });
+  else if (curPos) cm.setCursor(curPos);
+  else cm.setCursor({ line: lnNo + lines.length - 1, ch: (lines.length > 1 ? base.length : data.from.ch) + lines[lines.length - 1].length });
+}
+function psHint(cm) {
+  var c = cm.getCursor();
+  var r = C.complete(cm.getValue(), c.line, c.ch, hintContext(cm.getValue()));
+  if (!r || !r.items.length) return null;
+  return {
+    from: { line: c.line, ch: r.from }, to: { line: c.line, ch: r.to },
+    list: r.items.map(function (it) { return { text: it.label, kind: it.kind, req: it.req, detail: it.detail, lines: it.lines, selectId: it.selectId, render: renderHint, hint: applyHint }; })
+  };
+}
+function openHints(cm, manual) {
+  if (!S.current) return;
+  cm.showHint({ hint: psHint, completeSingle: false, closeCharacters: /[(){};>,\[\]]/, alignWithWord: true, container: document.body });
 }
 function flushSave() { if (S.current) { clearTimeout(saveTimer); saveJob(S.current); } }
 function loadIntoEditor(text, keepView) {
@@ -1804,7 +2035,7 @@ function renderTree() {
 }
 function renderLegend() {
   var l = $('#legend');
-  [['QueryOData', 'lesen'], ['Query', 'SQL'], ['AnalyzeDifferences', 'abgleichen'], ['MaintainOData', 'schreiben'], ['ExecuteBlock', 'Ablauf'], ['SendMail', 'Mail'], ['ExecuteSapRfc', 'SAP']].forEach(function (p) {
+  [['QueryOData', 'lesen'], ['Query', 'NQuery'], ['AnalyzeDifferences', 'abgleichen'], ['MaintainOData', 'schreiben'], ['ExecuteBlock', 'Ablauf'], ['SendMail', 'Mail'], ['ExecuteSapRfc', 'SAP']].forEach(function (p) {
     l.appendChild(el('span', null, [chip(p[0]), p[1]]));
   });
 }
@@ -1886,7 +2117,7 @@ function renderFlow() {
   if (an.mails.length) f.appendChild(el('section', null, [el('h3', { text: 'Mails (' + an.mails.length + ')' }), table(['Betreff', 'An', 'Aktion'], an.mails.map(function (m) { return [m.subject, m.to, actLink(m.block, m.action)]; }))]));
   var ps = Object.keys(an.params).sort(function (a, b) { return a.localeCompare(b); });
   f.appendChild(el('section', null, [el('h3', { text: 'Parameter (' + ps.length + ')' }),
-    el('p', { cls: 'note', text: 'Gesetzt = Ausgabe einer Aktion; gelesen = Name kommt in SQL, Ausdrücken oder Mails vor. Nie gelesene Parameter sind Kandidaten zum Aufräumen.' }),
+    el('p', { cls: 'note', text: 'Gesetzt = Ausgabe einer Aktion; gelesen = Name kommt in NQuery-Abfragen, Ausdrücken oder Mails vor. Nie gelesene Parameter sind Kandidaten zum Aufräumen.' }),
     table(['Parameter', 'Gesetzt in', 'Gelesen in'], ps.map(function (p) {
       var x = an.params[p];
       return ['@' + p, x.defs.join(', ') || '–', x.uses.length ? x.uses.length + '× · ' + x.uses.slice(0, 4).join(', ') + (x.uses.length > 4 ? ' …' : '') : 'nie'];
@@ -2043,11 +2274,11 @@ var NOTATION = [
   'Studio-Notation (YAML) → PSLink-JSON:',
   '- job: id/name/description = metadata. blocks: Liste; der ERSTE Block ist der Einstieg.',
   '- Jede Aktion beginnt mit "<Typ>: <Aktions-ID>". into: "@X" = output.result.targetParameter.',
-  '- Query: query (SQL über In-Memory-Parameter). QueryOData: system=systemLink, entity, select, filter, expand.',
+  '- Query: query (NQuery – ältere, SQL-verwandte Abfragesyntax über In-Memory-Parameter, kein Standard-SQL; .NET-Methodenaufrufe wie .PadLeft möglich). QueryOData: system=systemLink, entity, select, filter, expand.',
   '- ExecuteBlock: run=blockId (Subjob-Aufruf). If: condition, then, else. For: from, to, step, var, do.',
   '- AnalyzeDifferences: left, right, match, cases (Bedingung wie _isCreate/_isUpdate/_isDelete → {Zielspalte: Ausdruck}); Ausgaben @duplicates, @operations, @mappings, @mappedOperations.',
   '- MaintainOData: system, entities[{entity, keys, operations, mappings, relations {Navigation: Referenz}}], into.',
-  '- SendMail: to, subject, body; @( SQL )@ bettet ein Abfrageergebnis in den Text ein.',
+  '- SendMail: to, subject, body; @( NQuery )@ bettet ein Abfrageergebnis in den Text ein.',
   '- ExecuteSapRfc: system, calls[{name, params}], into {Ausgabe: @Param}.',
   '- Werte in einfachen Anführungszeichen (z. B. "\'PPP\'") sind PSLink-Textliterale. _left/_right/_entity referenzieren Zeilen im Abgleich bzw. beim Schreiben.',
   '- Zeilen mit # sind Kommentare der Entwickler: Sie erklären Absicht oder sind auskommentierter Code, der NICHT ausgeführt wird.'
@@ -2220,13 +2451,14 @@ $$('.seg button').forEach(function (b) {
 /* Notation reference */
 function showRef() {
   var rows = [
-    ['Query', 'query, into', 'SQL über Parameter'], ['QueryOData', 'system, entity, select, filter, expand, into', 'Dataverse lesen'],
+    ['Query', 'query, into', 'NQuery über Parameter'], ['QueryOData', 'system, entity, select, filter, expand, into', 'Dataverse lesen'],
     ['SetParameter', 'value, into', 'Wert setzen'], ['ExecuteBlock', 'run', 'Subjob/Block aufrufen'], ['If', 'condition, then, else', 'Verzweigung'],
     ['For', 'from, to, step, var, do', 'Schleife'], ['ExecuteSapRfc', 'system, calls[name, params], into{…}', 'SAP-Funktionsbaustein'],
     ['AnalyzeDifferences', 'left, right, match, cases{Bedingung: {Spalte: Ausdruck}}, into{…}', 'Abgleich (Standardausgaben @duplicates …)'],
     ['MaintainOData', 'system, entities[entity, keys, operations, mappings, relations{nav: ref}], into', 'Dataverse schreiben'], ['SendMail', 'to, subject, body', 'Mail']
   ];
   var wrap = el('div', { cls: 'ref' }, [
+    el('p', { cls: 'note', text: 'Vorschläge: Nach „- “ unter „actions:“ erscheinen die Aktionstypen; in einer Aktion die Felder (Pflicht zuerst); bei run/then/else/do die Blöcke, bei into/left/right die @Parameter. Jederzeit mit Strg+Leertaste.' }),
     el('p', { cls: 'note', text: 'Jede Aktion beginnt mit „- Typ: Aktions-ID“. Der erste Block ist der Einstieg. „into: \"@X\"“ wird zu output.result.targetParameter. Kommentare (#) und Leerzeilen gelangen nicht ins JSON. Für Sonderfälle kann jede Aktion auch roh mit „input:“ und „output:“ wie im JSON geschrieben werden.' }),
     table(['Typ', 'Felder', 'Zweck'], rows),
     el('pre', { cls: 'json', text: '- QueryOData: ODATA_Projekte\n  system: PPP\n  entity: tpg_projects\n  select: tpg_projectid,tpgch_primeryiorder\n  filter: "\'tpgch_primeryiorder ne null\'"\n  into: "@Projekte"\n\n# - SendMail: DEBUG_Mail      ← auskommentiert, nicht im Export\n#   to: "\'name@firma.ch\'"' })

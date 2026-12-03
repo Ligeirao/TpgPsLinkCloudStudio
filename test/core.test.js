@@ -52,3 +52,36 @@ test('Analyse: Aufrufer, Schreibzugriffe, nie aufgerufene Blöcke', () => {
   src.blocks.push({ id: 'verwaist', actions: ['Query', { id: 'Q', input: { query: 'SELECT 1' }, output: { result: { targetParameter: '@Z' } } }] });
   assert.ok(C.analyzeJob(src).issues.some((i) => /verwaist/.test(i.msg)));
 });
+
+test('Autovervollständigung: Aktionen, Felder (Pflicht/optional), Werte', () => {
+  const base = [
+    'job:', '  id: a', '  name: T', '  description: d', 'blocks:',
+    '  - block: "1"', '    actions:',
+    '      - QueryOData: ODATA_X', '        system: PPP', '        ', // line 9: key position in QueryOData
+    '      - '                                                        // line 10: new action
+  ];
+  const text = base.join('\n');
+  const ctx = { blocks: ['1', 'laden'], params: ['Projekte'], entities: ['tpg_projects'] };
+
+  const a = C.complete(text, 10, base[10].length, ctx);
+  assert.deepStrictEqual(a.items.map((i) => i.label), C.TYPES);
+  const qo = a.items.find((i) => i.label === 'QueryOData');
+  assert.deepStrictEqual(qo.lines, ['QueryOData: ODATA_Neu', '  system: ', '  entity: ', '  into: "@"']);
+
+  const filtered = C.complete(text.replace(/      - $/, '      - Se'), 10, 10, ctx);
+  assert.deepStrictEqual(filtered.items.map((i) => i.label), ['SetParameter', 'SendMail']);
+
+  const f = C.complete(text, 9, 8, ctx);
+  assert.deepStrictEqual(f.items.map((i) => [i.label, i.req]), [['entity', true], ['into', true], ['select', false], ['filter', false], ['expand', false]]);
+
+  const blk = C.complete(base.slice(0, 9).join('\n') + '\n      - ExecuteBlock: C1\n        run: la', 10, 15, ctx);
+  assert.deepStrictEqual(blk.items.map((i) => i.lines[0]), ['laden']);
+
+  const par = C.complete(base.slice(0, 9).join('\n') + '\n        into: "@Pro', 9, 19, ctx);
+  assert.deepStrictEqual(par.items.map((i) => i.lines[0]), ['"@Projekte"']);
+
+  const blocksDash = C.complete('job:\n  id: a\nblocks:\n  - ', 3, 4, ctx);
+  assert.strictEqual(blocksDash.items[0].label, 'block');
+  assert.strictEqual(C.complete('job:\n  ', 1, 2, ctx).items.map((i) => i.label).join(), 'id,name,description');
+  assert.strictEqual(C.complete(text, 2, 6, ctx), null); // innerhalb eines Werts ohne Katalog
+});

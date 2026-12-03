@@ -41,7 +41,7 @@ blocks:
 
 | Typ | Felder im Studio | Wird im JSON zu |
 |---|---|---|
-| `Query` | `query`, `into` | `input.query`, `output.result` |
+| `Query` | `query` (NQuery), `into` | `input.query`, `output.result` |
 | `QueryOData` | `system`, `entity`, `select`, `filter`, `expand`, `into` | `systemLink`, … |
 | `SetParameter` | `value`, `into` | `input.value` |
 | `ExecuteBlock` | `run` | `input.blockId` |

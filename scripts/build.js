@@ -6,7 +6,10 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(root, 'src/page.html'), 'utf8');
 
-const out = page.replace(/\/\*@inline ([^*]+)\*\//g, (m, file) => {
+const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const buildDate = new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
+
+const out = page.replace(/\/\*@version\*\//g, pkg.version).replace(/\/\*@builddate\*\//g, buildDate).replace(/\/\*@inline ([^*]+)\*\//g, (m, file) => {
   const content = fs.readFileSync(path.join(root, file.trim()), 'utf8');
   return content.replace(/<\/script/gi, '<\\/script');
 });
@@ -16,4 +19,4 @@ const html = '<!doctype html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\
   out + '\n</body>\n</html>\n';
 
 fs.writeFileSync(path.join(root, 'index.html'), html);
-console.log('index.html geschrieben (' + (html.length / 1024).toFixed(1) + ' KB)');
+console.log('index.html v' + pkg.version + ' geschrieben (' + (html.length / 1024).toFixed(1) + ' KB)');

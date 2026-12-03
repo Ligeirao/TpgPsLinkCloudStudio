@@ -652,7 +652,172 @@
     ].join('\n');
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Autocomplete                                                         */
+  /* ------------------------------------------------------------------ */
+  // Field catalogue per context. t = template for the value part:
+  //   'str'   -> "key: "            'param' -> 'key: "@|"'
+  //   'list'  -> "key: []"          multi-line templates are arrays (relative indent, | = cursor)
+  function F(key, req, desc, t) { return { key: key, req: req, desc: desc, t: t || 'str' }; }
+  var FIELDS = {
+    Query: [F('query', 1, 'NQuery-Abfrage über Parameter'), F('into', 1, 'Zielparameter', 'param')],
+    QueryOData: [F('system', 1, 'systemLink, z. B. PPP'), F('entity', 1, 'Entitätsmenge (Plural)'), F('into', 1, 'Zielparameter', 'param'),
+      F('select', 0, 'Spaltenliste, kommagetrennt'), F('filter', 0, 'OData-Filter als Textliteral', ['filter: "\'|\'"']), F('expand', 0, 'Verknüpfte Datensätze')],
+    SetParameter: [F('value', 1, 'Ausdruck oder Literal'), F('into', 1, 'Zielparameter', 'param')],
+    ExecuteBlock: [F('run', 1, 'Block-ID, die aufgerufen wird')],
+    If: [F('condition', 1, 'Bedingung (NQuery-Ausdruck)'), F('then', 1, 'Block-ID, wenn wahr'), F('else', 0, 'Block-ID, wenn falsch')],
+    For: [F('from', 1, 'Startwert'), F('to', 1, 'Endwert'), F('step', 1, 'Schrittweite'), F('var', 1, 'Laufvariable', 'param'), F('do', 1, 'Block-ID je Durchlauf')],
+    ExecuteSapRfc: [F('system', 1, 'systemLink, z. B. SAP'), F('calls', 1, 'RFC-Aufrufe', ['calls:', '  - name: |', '    params:', '      PARAM: "\'Wert\'"']),
+      F('into', 0, 'Ausgaben: Name: "@Parameter"', ['into:', '  |: "@"'])],
+    AnalyzeDifferences: [F('left', 1, 'Soll (Quelle)', 'param'), F('right', 1, 'Ist (Ziel)', 'param'), F('match', 1, 'Zuordnung _left/_right'),
+      F('cases', 1, 'Mappings je Fall', ['cases:', '  _isCreate:', '    |: _left.', '  _isUpdate:', '    : _left.']),
+      F('into', 0, 'Ausgaben umbenennen (Standard: @duplicates, @operations, @mappings, @mappedOperations)', ['into:', '  duplicates: "@duplicates"', '  operations: "@operations"', '  mappings: "@mappings"', '  mappedOperations: "@mappedOperations"'])],
+    MaintainOData: [F('system', 1, 'systemLink, z. B. PPP'), F('entities', 1, 'Zu schreibende Entitäten',
+      ['entities:', '  - entity: |', '    keys: []', '    operations: "@operations"', '    mappings: "@mappings"']), F('into', 1, 'Ergebnisparameter', 'param')],
+    SendMail: [F('to', 1, 'Empfänger (Textliteral)', ['to: "\'|\'"']), F('subject', 1, 'Betreff (Textliteral)', ['subject: "\'|\'"']), F('body', 1, 'Text; @( NQuery )@ bettet Ergebnisse ein')],
+    $entity: [F('entity', 1, 'Entitätsmenge (Plural)'), F('keys', 1, 'Schlüsselspalten', ['keys: [|]']), F('operations', 1, 'Operationen', 'param'),
+      F('mappings', 1, 'Mappings', 'param'), F('relations', 0, 'Lookups: Navigation: Referenz', ['relations:', '  |: "\'entitaetsmenge(\' + TO_STRING(_entity.id) + \')\'"'])],
+    $rfc: [F('name', 1, 'Name des Funktionsbausteins'), F('params', 0, 'Eingabeparameter', ['params:', '  |: "\'Wert\'"'])],
+    $block: [F('block', 1, 'Block-ID'), F('actions', 1, 'Aktionen des Blocks', ['actions:', '  - |'])],
+    $job: [F('id', 1, 'UUID'), F('name', 1, 'NNN - MASTER|SUB - Beschreibung'), F('description', 1, 'Ein Satz')],
+    $root: [F('job', 1, 'Metadaten', ['job:', '  id: |', '  name: ""', '  description: ""']), F('blocks', 1, 'Blöcke', ['blocks:', '  - block: "|"', '    actions:'])],
+    $cases: [F('_isCreate', 0, 'Neuer Datensatz', ['_isCreate:', '  |: _left.']), F('_isUpdate', 0, 'Bestehender Datensatz', ['_isUpdate:', '  |: _left.']), F('_isDelete', 0, 'Nicht mehr in der Quelle', ['_isDelete:', '  statecode: "1"', '  statuscode: "2"|'])]
+  };
+  var ACTION_DESC = {
+    Query: 'NQuery über In-Memory-Parameter', QueryOData: 'Daten per OData lesen', SetParameter: 'Wert setzen', ExecuteBlock: 'Block (Subjob) aufrufen',
+    If: 'Verzweigung', For: 'Schleife', ExecuteSapRfc: 'SAP-Funktionsbaustein aufrufen', AnalyzeDifferences: 'Soll/Ist abgleichen',
+    MaintainOData: 'Per OData schreiben', SendMail: 'Mail senden'
+  };
+  var ID_PREFIX = { Query: 'Q_', QueryOData: 'ODATA_', SetParameter: 'SP_', ExecuteBlock: 'C1_', If: 'IF_', For: 'FOR_', ExecuteSapRfc: 'RFC_', AnalyzeDifferences: 'diff1', MaintainOData: 'Maintain', SendMail: 'email' };
+
+  function indentOf(l) { return /^(\s*)/.exec(l)[1].length; }
+  function isSkip(l) { return /^\s*(#.*)?$/.test(l); }
+  function parentLine(lines, ln, ind) {
+    for (var i = ln - 1; i >= 0; i--) { var l = lines[i]; if (isSkip(l)) continue; if (indentOf(l) < ind) return i; }
+    return -1;
+  }
+  function keysInScope(lines, ownerLn, ind, ownerInd) {
+    var out = {}, re = /^\s*(?:-\s+)?([A-Za-z_$][\w$]*)\s*:/;
+    for (var i = ownerLn; i < lines.length; i++) {
+      var l = lines[i]; if (isSkip(l)) continue;
+      var li = indentOf(l);
+      if (i > ownerLn && li <= ownerInd) break;
+      if (i === ownerLn) { var dm = /^(\s*)-\s+([A-Za-z_]\w*)\s*:/.exec(l); if (dm && dm[1].length + 2 === ind) out[dm[2]] = 1; continue; }
+      if (li === ind) { var m = re.exec(l); if (m) out[m[1]] = 1; }
+    }
+    return out;
+  }
+  function fieldItems(list, have, prefix) {
+    return list.filter(function (f) { return !have[f.key]; })
+      .filter(function (f) { return !prefix || f.key.toLowerCase().indexOf(prefix.toLowerCase()) === 0; })
+      .sort(function (a, b) { return b.req - a.req; })
+      .map(function (f) {
+        var tpl = Array.isArray(f.t) ? f.t : f.t === 'param' ? [f.key + ': "@|"'] : f.t === 'list' ? [f.key + ': [|]'] : [f.key + ': |'];
+        return { label: f.key, kind: 'field', req: !!f.req, detail: f.desc, lines: tpl };
+      });
+  }
+  // What is the dash-item under `ownerLn` (a "- x:" line) inside?
+  function dashContext(lines, dashLn) {
+    var ind = indentOf(lines[dashLn]);
+    var p = parentLine(lines, dashLn, ind);
+    if (p < 0) return null;
+    var m = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(lines[p]);
+    return m ? m[1] : null;
+  }
+
+  /**
+   * Suggestions at cursor. text: whole document; line/ch: 0-based cursor.
+   * ctx: { blocks: [ids], params: [names without @], systems: [], entities: [] }
+   * returns { from, to, items: [{label, kind, req, detail, lines, selectId}] } or null
+   */
+  function complete(text, line, ch, ctx) {
+    ctx = ctx || {};
+    var lines = text.split('\n');
+    var full = lines[line] || '';
+    var before = full.slice(0, ch);
+    if (/^\s*#/.test(before) || / #/.test(before)) return null;
+    var m, items;
+
+    // 1) "- " item start
+    if ((m = /^(\s*)-\s*([A-Za-z_]*)$/.exec(before))) {
+      var dashInd = m[1].length, word = m[2], from = before.length - word.length;
+      var parent = dashContext(lines, line);
+      var lc = word.toLowerCase();
+      var needSpace = !/-\s$/.test(before.slice(0, from));
+      if (parent === 'actions') {
+        items = TYPES.filter(function (t) { return t.toLowerCase().indexOf(lc) === 0 || (lc && t.toLowerCase().indexOf(lc) >= 0); }).map(function (t) {
+          var req = FIELDS[t].filter(function (f) { return f.req; });
+          var ls = [(needSpace ? ' ' : '') + t + ': ' + ID_PREFIX[t] + 'Neu'];
+          req.forEach(function (f) {
+            var tp = Array.isArray(f.t) ? f.t : f.t === 'param' ? [f.key + ': "@"'] : [f.key + ': '];
+            tp.forEach(function (x) { ls.push('  ' + x.replace('|', '')); });
+          });
+          return { label: t, kind: 'action', req: null, detail: ACTION_DESC[t] + ' · Pflicht: ' + req.map(function (f) { return f.key; }).join(', '), lines: ls, selectId: [ls[0].indexOf(': ') + 2, ls[0].length] };
+        });
+        return { from: from, to: full.length, items: items, dashInd: dashInd };
+      }
+      var kmap = { blocks: '$block', entities: '$entity', calls: '$rfc' };
+      if (kmap[parent]) {
+        var first = FIELDS[kmap[parent]][0];
+        var rest = FIELDS[kmap[parent]].filter(function (f, i) { return i > 0 && f.req; });
+        if (first.key.indexOf(lc) !== 0) return null;
+        var ls2 = [(needSpace ? ' ' : '') + first.key + ': |'];
+        rest.forEach(function (f) { (Array.isArray(f.t) ? f.t : f.t === 'param' ? [f.key + ': "@"'] : [f.key + ': ']).forEach(function (x) { ls2.push('  ' + x.replace('|', '')); }); });
+        return { from: from, to: full.length, items: [{ label: first.key, kind: 'field', req: true, detail: 'Neuer Eintrag mit Pflichtfeldern', lines: ls2 }] };
+      }
+      return null;
+    }
+
+    // 2) key position: only spaces + partial word, no colon yet
+    if ((m = /^(\s*)([A-Za-z_]*)$/.exec(before)) && !/:/.test(full.slice(ch))) {
+      var ind = m[1].length, pre = m[2], fromK = ind;
+      if (ind === 0) return { from: 0, to: full.length, items: fieldItems(FIELDS.$root, keysInScope(lines, 0, 0, -1), pre) };
+      var p = parentLine(lines, line, ind);
+      if (p < 0) return null;
+      var pl = lines[p], pInd = indentOf(pl), list = null, ownerLn = p, ownerInd = pInd;
+      var dm = /^(\s*)-\s+([A-Za-z_]\w*)\s*:/.exec(pl);
+      if (dm && dm[1].length + 2 === ind) {
+        if (FIELDS[dm[2]] && TYPES.indexOf(dm[2]) >= 0) list = FIELDS[dm[2]];
+        else {
+          var dctx = dashContext(lines, p);
+          if (dctx === 'blocks') list = FIELDS.$block;
+          else if (dctx === 'entities') list = FIELDS.$entity;
+          else if (dctx === 'calls') list = FIELDS.$rfc;
+        }
+      } else {
+        var km = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(pl);
+        if (km && km[1] === 'job' && pInd === 0) list = FIELDS.$job;
+        else if (km && km[1] === 'cases') list = FIELDS.$cases;
+      }
+      if (!list) return null;
+      var have = keysInScope(lines, ownerLn, ind, ownerInd);
+      items = fieldItems(list, have, pre);
+      return items.length ? { from: fromK, to: full.length, items: items } : null;
+    }
+
+    // 3) value position
+    if ((m = /^(\s*)(?:-\s+)?([A-Za-z_]\w*):\s*(["']?)([@\w.\-]*)$/.exec(before))) {
+      var key = m[2], val = m[4], q = m[3], fromV = before.length - val.length - q.length;
+      var opts = null, kind = 'value';
+      if (['run', 'then', 'else', 'do'].indexOf(key) >= 0) { opts = (ctx.blocks || []).map(function (b) { return { v: /^[\w-]+$/.test(b) && !/^\d+$/.test(b) ? b : '"' + b + '"', label: b, detail: 'Block' }; }); kind = 'block'; }
+      else if (['into', 'left', 'right', 'operations', 'mappings', 'var'].indexOf(key) >= 0 || val[0] === '@') {
+        opts = (ctx.params || []).map(function (p) { return { v: '"@' + p + '"', label: '@' + p, detail: 'Parameter' }; });
+        if (key === 'operations' || key === 'mappings') opts.unshift({ v: '"@' + key + '"', label: '@' + key, detail: 'Standardausgabe von AnalyzeDifferences' });
+        kind = 'param';
+      }
+      else if (key === 'system') opts = (ctx.systems && ctx.systems.length ? ctx.systems : ['PPP', 'SAP']).map(function (s) { return { v: s, label: s, detail: 'systemLink' }; });
+      else if (key === 'entity') opts = (ctx.entities || []).map(function (s) { return { v: s, label: s, detail: 'Entität aus diesem Job' }; });
+      if (!opts) return null;
+      var seen = {}, lv = val.replace(/^@/, '').toLowerCase();
+      items = opts.filter(function (o) { if (seen[o.label]) return false; seen[o.label] = 1; return !lv || o.label.replace(/^@/, '').toLowerCase().indexOf(lv) >= 0; })
+        .map(function (o) { return { label: o.label, kind: kind, req: null, detail: o.detail, lines: [o.v] }; });
+      return items.length ? { from: fromV, to: full.length, items: items } : null;
+    }
+    return null;
+  }
+
   var api = {
+    FIELDS: FIELDS, complete: complete,
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
     analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml
