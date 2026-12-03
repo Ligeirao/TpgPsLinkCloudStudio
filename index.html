@@ -582,7 +582,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-03 11:36 UTC">v1.2.0</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-03 11:41 UTC">v1.3.0</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -1758,7 +1758,9 @@ function initEditor() {
       'Ctrl-/': 'toggleComment', 'Cmd-/': 'toggleComment',
       'Tab': function (cm) { if (cm.somethingSelected()) cm.indentSelection('add'); else cm.replaceSelection('  ', 'end'); },
       'Shift-Tab': function (cm) { cm.indentSelection('subtract'); },
-      'Ctrl-Space': function (cm) { openHints(cm, true); },
+      'Ctrl-Space': function (cm) { openHints(cm, 'manual'); },
+      'Ctrl-I': function (cm) { openHints(cm, 'manual'); },
+      'Enter': function (cm) { cm.execCommand('newlineAndIndent'); setTimeout(function () { openHints(cm, 'auto'); }, 0); },
       'Ctrl-S': function () { flushSave(); toast('Gespeichert'); }, 'Cmd-S': function () { flushSave(); toast('Gespeichert'); }
     }
   });
@@ -1766,7 +1768,7 @@ function initEditor() {
   editor.on('inputRead', function (cm, change) {
     if (change.origin !== '+input' || cm.state.completionActive) return;
     var t = change.text.join('\n');
-    if (/^[-\w@ "]$/.test(t)) openHints(cm, false);
+    if (/^[-\w@ "]$/.test(t)) openHints(cm, 'typing');
   });
   editor.on('change', function () {
     if (suppress || !S.current) return;
@@ -1821,9 +1823,12 @@ function psHint(cm) {
     list: r.items.map(function (it) { return { text: it.label, kind: it.kind, req: it.req, detail: it.detail, lines: it.lines, selectId: it.selectId, render: renderHint, hint: applyHint }; })
   };
 }
-function openHints(cm, manual) {
-  if (!S.current) return;
-  cm.showHint({ hint: psHint, completeSingle: false, closeCharacters: /[(){};>,\[\]]/, alignWithWord: true, container: document.body });
+function openHints(cm, mode) {
+  if (!S.current || cm.state.completionActive || cm.somethingSelected()) return;
+  var opts = { hint: psHint, completeSingle: false, closeCharacters: /[(){};>,\[\]]/, alignWithWord: true, container: document.body };
+  // Nach Enter automatisch geöffnet: Tab oder Klick übernimmt, Enter erzeugt weiter eine neue Zeile.
+  if (mode === 'auto') opts.extraKeys = { Enter: function (cm2, handle) { handle.close(); cm2.execCommand('newlineAndIndent'); setTimeout(function () { openHints(cm2, 'auto'); }, 0); } };
+  cm.showHint(opts);
 }
 function flushSave() { if (S.current) { clearTimeout(saveTimer); saveJob(S.current); } }
 function loadIntoEditor(text, keepView) {
@@ -2458,7 +2463,7 @@ function showRef() {
     ['MaintainOData', 'system, entities[entity, keys, operations, mappings, relations{nav: ref}], into', 'Dataverse schreiben'], ['SendMail', 'to, subject, body', 'Mail']
   ];
   var wrap = el('div', { cls: 'ref' }, [
-    el('p', { cls: 'note', text: 'Vorschläge: Nach „- “ unter „actions:“ erscheinen die Aktionstypen; in einer Aktion die Felder (Pflicht zuerst); bei run/then/else/do die Blöcke, bei into/left/right die @Parameter. Jederzeit mit Strg+Leertaste.' }),
+    el('p', { cls: 'note', text: 'Vorschläge: Nach „- “ unter „actions:“ erscheinen die Aktionstypen. Enter in einer Aktion zeigt sofort die fehlenden Felder (Pflicht zuerst); übernehmen mit Tab oder Klick, Enter macht einfach eine neue Zeile. Bei run/then/else/do erscheinen die Blöcke, bei into/left/right die @Parameter. Jederzeit mit Strg+Leertaste oder Strg+I (Mac: ctrl+I).' }),
     el('p', { cls: 'note', text: 'Jede Aktion beginnt mit „- Typ: Aktions-ID“. Der erste Block ist der Einstieg. „into: \"@X\"“ wird zu output.result.targetParameter. Kommentare (#) und Leerzeilen gelangen nicht ins JSON. Für Sonderfälle kann jede Aktion auch roh mit „input:“ und „output:“ wie im JSON geschrieben werden.' }),
     table(['Typ', 'Felder', 'Zweck'], rows),
     el('pre', { cls: 'json', text: '- QueryOData: ODATA_Projekte\n  system: PPP\n  entity: tpg_projects\n  select: tpg_projectid,tpgch_primeryiorder\n  filter: "\'tpgch_primeryiorder ne null\'"\n  into: "@Projekte"\n\n# - SendMail: DEBUG_Mail      ← auskommentiert, nicht im Export\n#   to: "\'name@firma.ch\'"' })

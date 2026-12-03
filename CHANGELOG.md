@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.3.0 – 2026-12-03
+
+- Felder erscheinen automatisch: Enter in einer Aktion (bzw. in `job:`, Blöcken, `entities`, `calls`, `cases`) öffnet die Liste der noch fehlenden Felder, Pflicht zuerst. Tab oder Klick übernimmt; Enter erzeugt wie gewohnt nur eine neue Zeile.
+- Zusätzliches Tastenkürzel Strg+I (auch auf dem Mac, wo Strg+Leertaste oft die Eingabequelle umschaltet).
+
 ## 1.2.0 – 2026-12-03
 
 - Autovervollständigung im YAML-Editor:
