@@ -1,0 +1,4 @@
+{ "value": [
+  { "LogicalName": "tpg_project", "EntitySetName": "tpg_projects", "PrimaryIdAttribute": "tpg_projectid", "PrimaryNameAttribute": "tpg_subject", "DisplayName": { "UserLocalizedLabel": { "Label": "Projekt" } }, "DisplayCollectionName": { "UserLocalizedLabel": { "Label": "Projekte" } } },
+  { "LogicalName": "tpgch_odl", "EntitySetName": "tpgch_odls", "PrimaryIdAttribute": "tpgch_odlid", "PrimaryNameAttribute": "tpgch_name", "DisplayName": { "UserLocalizedLabel": { "Label": "OdL" } } }
+] }

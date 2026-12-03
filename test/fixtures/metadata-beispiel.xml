@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Synthetischer, stark gekürzter $metadata-Ausschnitt nur für Tests. Keine echten Kundenmetadaten. -->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+  <edmx:DataServices>
+    <Schema Namespace="Microsoft.Dynamics.CRM" Alias="mscrm" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+      <EntityType Name="crmbaseentity" Abstract="true"/>
+      <EntityType Name="principal" BaseType="mscrm.crmbaseentity" Abstract="true">
+        <Key><PropertyRef Name="ownerid"/></Key>
+        <Property Name="ownerid" Type="Edm.Guid"/>
+      </EntityType>
+      <EntityType Name="systemuser" BaseType="mscrm.principal">
+        <Key><PropertyRef Name="systemuserid"/></Key>
+        <Property Name="systemuserid" Type="Edm.Guid"/>
+        <Property Name="fullname" Type="Edm.String"/>
+      </EntityType>
+      <EntityType Name="team" BaseType="mscrm.principal">
+        <Key><PropertyRef Name="teamid"/></Key>
+        <Property Name="teamid" Type="Edm.Guid"/>
+        <Property Name="name" Type="Edm.String"/>
+      </EntityType>
+      <EntityType Name="tpg_project" BaseType="mscrm.crmbaseentity">
+        <Key><PropertyRef Name="tpg_projectid"/></Key>
+        <Property Name="tpg_projectid" Type="Edm.Guid"/>
+        <Property Name="tpg_subject" Type="Edm.String"/>
+        <Property Name="tpgch_primeryiorder" Type="Edm.String"/>
+        <Property Name="statecode" Type="Edm.Int32"/>
+        <Property Name="statuscode" Type="Edm.Int32"/>
+        <Property Name="_ownerid_value" Type="Edm.Guid"/>
+        <NavigationProperty Name="ownerid" Type="mscrm.principal"><ReferentialConstraint Property="_ownerid_value" ReferencedProperty="ownerid"/></NavigationProperty>
+        <NavigationProperty Name="tpgch_tpg_project_tpgch_odl_project" Type="Collection(mscrm.tpgch_odl)" Partner="tpgch_project"/>
+      </EntityType>
+      <EntityType Name="tpgch_odl" BaseType="mscrm.crmbaseentity">
+        <Key><PropertyRef Name="tpgch_odlid"/></Key>
+        <Property Name="tpgch_odlid" Type="Edm.Guid"/>
+        <Property Name="tpgch_name" Type="Edm.String"/>
+        <Property Name="tpgch_secondaryorder" Type="Edm.String"/>
+        <Property Name="statecode" Type="Edm.Int32"/>
+        <Property Name="statuscode" Type="Edm.Int32"/>
+        <Property Name="_tpgch_project_value" Type="Edm.Guid"/>
+        <Property Name="_ownerid_value" Type="Edm.Guid"/>
+        <NavigationProperty Name="tpgch_project" Type="mscrm.tpg_project" Partner="tpgch_tpg_project_tpgch_odl_project"><ReferentialConstraint Property="_tpgch_project_value" ReferencedProperty="tpg_projectid"/></NavigationProperty>
+        <NavigationProperty Name="ownerid" Type="mscrm.principal"><ReferentialConstraint Property="_ownerid_value" ReferencedProperty="ownerid"/></NavigationProperty>
+      </EntityType>
+      <EntityContainer Name="System">
+        <EntitySet Name="systemusers" EntityType="Microsoft.Dynamics.CRM.systemuser"/>
+        <EntitySet Name="teams" EntityType="Microsoft.Dynamics.CRM.team"/>
+        <EntitySet Name="tpg_projects" EntityType="Microsoft.Dynamics.CRM.tpg_project"/>
+        <EntitySet Name="tpgch_odls" EntityType="Microsoft.Dynamics.CRM.tpgch_odl"/>
+      </EntityContainer>
+    </Schema>
+  </edmx:DataServices>
+</edmx:Edmx>

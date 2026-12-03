@@ -2,6 +2,15 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.4.0 – 2026-12-03
+
+- **Mandanten** als oberste Ebene: Jobliste Mandant → Masterjob → Subjobs. Jeder Mandant hat eigene Systemlinks (z. B. PPP = Dataverse mit Umgebungs-URL, SAP). Job-Zuordnung über „Mandant“ im Jobbereich; Subjobs ziehen mit. ZIP-Export legt einen Ordner je Mandant an.
+- **Dataverse-Metadaten-Snapshot** je Mandant und Dataverse-Link: `$metadata` importieren, optional `EntityDefinitions` für Primär- und Anzeigenamen. Gespeichert komprimiert im Studio (bzw. in IndexedDB bei der eigenständigen `index.html`).
+- **Prüfung gegen Dataverse**: Entitätsmengen, `select`-Spalten, `filter`-Spalten (Warnung), `expand`-Navigationen, `keys`, `relations` inkl. Zieltabelle der Referenz, Zielspalten in `AnalyzeDifferences`. Mit Korrekturvorschlag, z. B. `tpg_name` → `tpg_subject` (Primärname).
+- **Vorschläge aus den Metadaten** bei `entity`, `select`, `keys: [`, `relations` (mit fertiger Referenz) und den Mapping-Spalten unter `_isCreate`/`_isUpdate`/`_isDelete`.
+- **KI-Assistent** bekommt Mandant, Tabellenverzeichnis und die Spalten der verwendeten bzw. in der Frage genannten Tabellen; YAML aus Antworten lässt sich am Cursor einfügen oder als neuer Job anlegen.
+- Mandanten-Dialog speichert beim Schließen automatisch.
+
 ## 1.3.0 – 2026-12-03
 
 - Felder erscheinen automatisch: Enter in einer Aktion (bzw. in `job:`, Blöcken, `entities`, `calls`, `cases`) öffnet die Liste der noch fehlenden Felder, Pflicht zuerst. Tab oder Klick übernimmt; Enter erzeugt wie gewohnt nur eine neue Zeile.

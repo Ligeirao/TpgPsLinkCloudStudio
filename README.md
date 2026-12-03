@@ -10,6 +10,7 @@ Ein Studio im Browser, in dem man TPG-PSLink-Jobs in einer lesbaren YAML-Notatio
 - **Prüfung** gegen das Schema in [`schema/pslink-job.schema.json`](schema/pslink-job.schema.json): Pflichtfelder, Datentypen, `@`-Parameter und Verweise auf Blöcke. Solange es Fehler gibt, ist der Export gesperrt. Jeder Fehler springt per Klick in die betroffene Zeile.
 - **Datenfluss**: welche Entitäten gelesen und geschrieben werden, welche SAP-RFCs und Mails es gibt, wo jeder Parameter gesetzt und gelesen wird.
 - **Import und Export**: JSON-Dateien werden beim Import automatisch in YAML übersetzt. Exportieren kannst du das JSON eines Jobs oder ein ZIP mit JSON, YAML und Dokumentation für einen oder alle Jobs.
+- **Mandanten und Dataverse**: Jobs gehören zu einem Mandanten mit eigenen Systemlinks. Für Dataverse-Links lädst du einen Metadaten-Snapshot (`$metadata`, optional `EntityDefinitions`); das Studio prüft damit Entitäten, Spalten, Lookups und Schlüssel und schlägt echte Namen vor.
 - **KI-Assistent**: Claude beantwortet Fragen zum Job und schreibt eine Dokumentation. Für Microsoft 365 Copilot wird derselbe Kontext als Prompt kopiert.
 
 ## Notation
@@ -76,11 +77,13 @@ npm run build    # baut index.html aus src/
 
 | Pfad | Inhalt |
 |---|---|
-| `src/core.js` | Übersetzung YAML ↔ JSON, Validierung, Analyse (Browser und Node) |
+| `src/core.js` | Übersetzung YAML ↔ JSON, Validierung, Analyse, Autovervollständigung (Browser und Node) |
+| `src/dataverse.js` | Dataverse-Metadaten einlesen, Jobs dagegen prüfen, Vorschläge und KI-Kontext |
 | `src/page.html` | Oberfläche des Studios |
 | `src/codemirror.css` | Basis-CSS von CodeMirror, wird beim Build eingebettet |
 | `schema/` | JSON Schema der PSLink-Jobs |
 | `examples/` | Beispieljobs; jeder wird im Test hin und zurück übersetzt |
+| `test/fixtures/` | Synthetische Dataverse-Metadaten nur für Tests |
 | `index.html` | Build-Ergebnis, nicht von Hand bearbeiten |
 
 Einen neuen Beispieljob in `examples/` legen und `npm test` ausführen: Der Test prüft, dass das JSON nach dem Weg über YAML identisch bleibt.

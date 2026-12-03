@@ -87,6 +87,28 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .jobrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jobrow .role { font: 500 10px/1 var(--f-mono); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 3px; padding: 2px 4px; }
 .kids { margin-left: 14px; border-left: 1px dashed var(--line-strong); padding-left: 4px; }
+.tgroup { margin-top: 6px; }
+.tgroup + .tgroup { margin-top: 12px; }
+.thead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 8px; font: 600 12px/1.2 var(--f-head); letter-spacing: .03em; color: var(--muted); }
+.thead .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.thead .dv { font: 500 10px/1 var(--f-mono); padding: 2px 4px; border-radius: 3px; border: 1px solid var(--line-strong); color: var(--muted); }
+.thead .dv.ok { color: var(--ok); border-color: currentColor; }
+.thead button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 3px; font: inherit; }
+.thead button:hover { background: var(--panel); color: var(--accent); }
+.tform { padding: 4px 16px 8px; display: grid; gap: 12px; }
+.tform .row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.tform input[type=text], .tform select { height: 30px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 8px; background: var(--panel); min-width: 0; }
+.links { display: grid; gap: 8px; }
+.link { border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; background: var(--sunk); }
+.link .row > * { flex: 1 1 140px; }
+.link .row > .nm { flex: 0 1 110px; }
+.link .row > .ty { flex: 0 1 130px; }
+.link .meta { font-size: 12.5px; color: var(--muted); display: grid; gap: 6px; }
+.link .meta b { color: var(--ink); font-weight: 600; }
+.link code { font: 11.5px var(--f-mono); background: var(--panel); border: 1px solid var(--line); padding: 2px 5px; border-radius: 3px; overflow-wrap: anywhere; user-select: all; }
+.dvfoot { color: var(--muted); }
+.dvfoot.ok { color: var(--ok); }
+.ymlbar { display: flex; gap: 6px; margin: -2px 0 10px; flex-wrap: wrap; }
 .jobmeta { margin: 8px 6px 2px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); display: grid; gap: 8px; }
 .jobmeta label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .jobmeta select { height: 28px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); padding: 0 6px; }
@@ -268,9 +290,12 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     <aside class="pane explorer">
       <div class="scroll">
         <div class="sec">
-          <div class="sec-head"><span class="label">Jobs</span></div>
+          <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button></div>
           <div id="jobList"></div>
           <div class="jobmeta" id="jobMeta" hidden>
+            <label for="selTenant">Mandant
+              <select id="selTenant"></select>
+            </label>
             <label for="selMaster">Masterjob
               <select id="selMaster"></select>
             </label>
@@ -410,6 +435,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 /*@inline src/core.js*/
 </script>
 <script>
+/*@inline src/dataverse.js*/
+</script>
+<script>
 (function () {
 'use strict';
 var C = window.PSCore;
@@ -429,6 +457,7 @@ function el(tag, attrs, kids) {
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function toast(msg) {
+  $$('.toast').forEach(function (x) { x.remove(); });
   var t = el('div', { cls: 'toast', role: 'status', text: msg });
   document.body.appendChild(t);
   setTimeout(function () { t.remove(); }, 2600);
@@ -450,9 +479,14 @@ var S = {
   writing: {}, pending: {},
   parsed: null,        // {job, issues, analysis, index}
   chat: [], aiBusy: null,
-  sample: undefined, downloads: undefined
+  sample: undefined, downloads: undefined,
+  tenants: {},         // id -> {name, links:[{name,type,url}]}
+  snapInfo: {},        // key -> {chunks, loadedAt, sets, types, defs, enc}
+  snaps: {},           // key -> snapshot (geladen)
+  snapLoading: {}
 };
-var LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current';
+var D = window.PSDataverse;
+var LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current', LS_TEN = 'pslink-studio-tenants-v1', LS_SNAP = 'pslink-studio-snapinfo-v1';
 
 function setStatus(kind, text) {
   var s = $('#status'); s.textContent = '';
@@ -467,6 +501,18 @@ function initStore() {
   use.then(function (db) {
     if (!db) { clearTimeout(timer); startLocal(); return; }
     S.db = db; S.col = db.collection('jobs');
+    db.collection('tenants').onSnapshot(function (qs) {
+      var t = {};
+      qs.docs.forEach(function (d) { var x = d.data() || {}; t[d.id] = { name: x.name || 'Mandant', links: Array.isArray(x.links) ? x.links : [] }; });
+      S.tenants = t; renderJobs(); if (S.current) { ensureSnaps(curTenant()); reparse(); }
+    }, function () {});
+    db.collection('snapmeta').onSnapshot(function (qs) {
+      var info = {};
+      qs.docs.forEach(function (d) { info[d.id] = d.data() || {}; });
+      Object.keys(S.snaps).forEach(function (k) { if (!info[k] || (S.snaps[k] && info[k].loadedAt !== S.snapInfo[k].loadedAt)) delete S.snaps[k]; });
+      S.snapInfo = info; renderJobs(); if (S.current) ensureSnaps(curTenant());
+      if (tenantModalOpen) renderTenantForm();
+    }, function () {});
     S.col.onSnapshot(function (qs) {
       clearTimeout(timer);
       var first = S.mode !== 'db';
@@ -479,7 +525,7 @@ function initStore() {
         var y = typeof data.yaml === 'string' ? data.yaml : '';
         var prevSynced = S.synced[d.id];
         var local = (d.id === S.current && editor && prev) ? editor.getValue() : null;
-        S.jobs[d.id] = { yaml: y, master: data.master || '', doc: data.doc || '', updatedAt: data.updatedAt || '' };
+        S.jobs[d.id] = { yaml: y, master: data.master || '', tenant: data.tenant || '', doc: data.doc || '', updatedAt: data.updatedAt || '' };
         if (local !== null) {
           if (y !== local) {
             if (local === prevSynced) loadIntoEditor(y, true);
@@ -503,6 +549,8 @@ function startLocal() {
   if (S.mode === 'local') return;
   S.mode = 'local';
   try { var raw = lsGet(LS_KEY); if (raw) S.jobs = JSON.parse(raw) || {}; } catch (e) { S.jobs = {}; }
+  try { S.tenants = JSON.parse(lsGet(LS_TEN) || '{}') || {}; } catch (e) { S.tenants = {}; }
+  try { S.snapInfo = JSON.parse(lsGet(LS_SNAP) || '{}') || {}; } catch (e) { S.snapInfo = {}; }
   Object.keys(S.jobs).forEach(function (id) { S.synced[id] = S.jobs[id].yaml; });
   setStatus('busy', 'Nur in diesem Browser gespeichert');
   pickInitial();
@@ -517,7 +565,7 @@ function saveJob(id) {
   if (S.writing[id]) { S.pending[id] = true; return; }
   S.writing[id] = true;
   setStatus('busy', 'Speichert…');
-  var body = { yaml: j.yaml, master: j.master || '', doc: j.doc || '', updatedAt: j.updatedAt };
+  var body = { yaml: j.yaml, master: j.master || '', tenant: j.tenant || '', doc: j.doc || '', updatedAt: j.updatedAt };
   S.col.doc(id).set(body).then(function () {
     S.writing[id] = false;
     if (S.pending[id]) { S.pending[id] = false; saveJob(id); } else setStatus('ok', 'Gespeichert · geteilt');
@@ -533,9 +581,9 @@ function deleteJob(id) {
   else persistLocal();
   S.current = null; pickInitial();
 }
-function createJob(yamlText, master) {
+function createJob(yamlText, master, tenant) {
   var id = rid();
-  S.jobs[id] = { yaml: yamlText, master: master || '', doc: '', updatedAt: '' };
+  S.jobs[id] = { yaml: yamlText, master: master || '', tenant: tenant || '', doc: '', updatedAt: '' };
   saveJob(id);
   return id;
 }
@@ -623,7 +671,7 @@ function hintContext(text) {
   return ctx;
 }
 function renderHint(elt, data, cur) {
-  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: cur.kind === 'block' ? 'BLOCK' : cur.kind === 'param' ? '@' : cur.kind === 'value' ? 'WERT' : 'FELD' }));
+  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: { block: 'BLOCK', param: '@', value: 'WERT', dvcol: 'SPALTE', dvnav: 'LOOKUP', dvset: 'TABELLE' }[cur.kind] || 'FELD' }));
   elt.appendChild(el('span', { cls: 'hn', text: cur.text }));
   if (cur.req === true) elt.appendChild(el('span', { cls: 'hreq', text: 'Pflicht' }));
   if (cur.req === false) elt.appendChild(el('span', { cls: 'hopt', text: 'optional' }));
@@ -644,7 +692,8 @@ function applyHint(cm, data, cur) {
 }
 function psHint(cm) {
   var c = cm.getCursor();
-  var r = C.complete(cm.getValue(), c.line, c.ch, hintContext(cm.getValue()));
+  var tid = curTenant(), mb = tid ? metaByLink(tid) : null;
+  var r = (mb && Object.keys(mb).length ? D.complete(cm.getValue(), c.line, c.ch, mb) : null) || C.complete(cm.getValue(), c.line, c.ch, hintContext(cm.getValue()));
   if (!r || !r.items.length) return null;
   return {
     from: { line: c.line, ch: r.from }, to: { line: c.line, ch: r.to },
@@ -676,7 +725,7 @@ function selectJob(id) {
   $('#emptyState').hidden = has;
   editor.getWrapperElement().hidden = !has;
   $('#jobMeta').hidden = !has;
-  if (has) { loadIntoEditor(S.jobs[id].yaml, false); setTimeout(function () { editor.refresh(); }, 0); }
+  if (has) { loadIntoEditor(S.jobs[id].yaml, false); setTimeout(function () { editor.refresh(); }, 0); ensureSnaps(S.jobs[id].tenant); }
   else { S.parsed = null; renderAll(); }
   renderJobs(); renderChat(); renderDoc();
 }
@@ -693,7 +742,11 @@ function reparse() {
   if (an && !r.issues.some(function (i) { return i.level === 'error'; })) issues = issues.concat(an.issues);
   var index = C.indexLines(text);
   issues.forEach(function (i) { i.ln = C.lineOf(index, i); });
-  S.parsed = { job: r.job, issues: issues, an: an, index: index, ok: !issues.some(function (i) { return i.level === 'error'; }) };
+  var dv = r.job ? dataverseIssues(r.job) : { issues: [], status: null };
+  var lines = text.split('\n');
+  dv.issues.forEach(function (i) { i.ln = C.lineOf(index, i); if (i.ln != null && i.token) i.ln = tokenLine(lines, i.ln, i.token); });
+  issues = issues.concat(dv.issues);
+  S.parsed = { job: r.job, issues: issues, an: an, index: index, dv: dv.status, ok: !issues.some(function (i) { return i.level === 'error'; }) };
   renderAll();
 }
 function renderAll() { renderMarks(); renderFoot(); renderTree(); renderJson(); renderCheck(); renderFlow(); renderCrumb(); updateJobRowState(); }
@@ -736,6 +789,7 @@ function renderFoot() {
   if (an) f.appendChild(el('span', { text: an.blocks.length + ' Blöcke · ' + an.actionCount + ' Aktionen' }));
   var cm = editor.getValue().split('\n').filter(function (l) { return /^\s*#/.test(l); }).length;
   f.appendChild(el('span', { text: cm + ' Kommentarzeilen' }));
+  if (S.parsed.dv) f.appendChild(el('span', { cls: 'dvfoot' + (S.parsed.dv.ok ? ' ok' : ''), text: S.parsed.dv.text, title: S.parsed.dv.title || '' }));
   var b = $('#badgeCheck');
   b.textContent = c.error || c.warn || c.info || '0';
   b.className = 'badge' + (c.error ? ' e' : c.warn ? ' w' : '');
@@ -758,7 +812,7 @@ function renderJobs() {
   var ids = sortedIds();
   if (!ids.length) { host.appendChild(el('p', { cls: 'note', text: S.mode === 'loading' ? 'Lade…' : 'Noch keine Jobs.', style: 'padding:0 8px' })); }
   var kids = {};
-  ids.forEach(function (id) { var m = S.jobs[id].master; if (m && S.jobs[m] && m !== id) (kids[m] = kids[m] || []).push(id); });
+  ids.forEach(function (id) { var m = S.jobs[id].master; if (m && S.jobs[m] && m !== id && tenantOf(m) === tenantOf(id)) (kids[m] = kids[m] || []).push(id); });
   function row(id, depth, path) {
     var isMaster = kids[id] && kids[id].length;
     var r = el('div', { cls: 'jobrow' + (id === S.current ? ' active' : ''), role: 'button', tabindex: '0', 'data-id': id, title: jobName(id) }, [
@@ -776,10 +830,34 @@ function renderJobs() {
     }
     return wrap;
   }
-  ids.forEach(function (id) {
-    var m = S.jobs[id].master;
-    if (!m || !S.jobs[m] || m === id) host.appendChild(row(id, 0, []));
+  var groups = Object.keys(S.tenants).sort(function (a, b) { return S.tenants[a].name.localeCompare(S.tenants[b].name, 'de', { numeric: true }); });
+  var hasLoose = ids.some(function (id) { return !tenantOf(id); });
+  if (hasLoose || !groups.length) groups.push('');
+  groups.forEach(function (tid) {
+    var inG = ids.filter(function (id) { return tenantOf(id) === tid; });
+    var g = el('div', { cls: 'tgroup' });
+    if (groups.length > 1 || tid) {
+      var t = S.tenants[tid];
+      var dvl = t ? t.links.filter(function (l) { return l.type === 'Dataverse'; }) : [];
+      var loaded = dvl.filter(function (l) { return S.snapInfo[snapKey(tid, l.name)]; }).length;
+      g.appendChild(el('div', { cls: 'thead' }, [
+        el('span', { cls: 'tn', text: t ? t.name : 'Ohne Mandant', title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
+        t && dvl.length ? el('span', { cls: 'dv' + (loaded === dvl.length ? ' ok' : ''), text: 'DV ' + loaded + '/' + dvl.length, title: 'Dataverse-Links mit geladenen Metadaten' }) : null,
+        t ? el('button', { type: 'button', text: '⚙', title: 'Mandant bearbeiten', 'aria-label': 'Mandant ' + t.name + ' bearbeiten', onclick: function () { showTenants(tid); } }) : null
+      ]));
+    }
+    inG.forEach(function (id) {
+      var m = S.jobs[id].master;
+      if (!m || !S.jobs[m] || m === id || tenantOf(m) !== tid) g.appendChild(row(id, 0, []));
+    });
+    if (!inG.length) g.appendChild(el('p', { cls: 'note', text: 'Noch keine Jobs.', style: 'padding:0 8px' }));
+    host.appendChild(g);
   });
+  // Mandant select
+  var st = $('#selTenant'); st.textContent = '';
+  st.appendChild(el('option', { value: '', text: '– ohne Mandant –' }));
+  Object.keys(S.tenants).forEach(function (tid) { st.appendChild(el('option', { value: tid, text: S.tenants[tid].name })); });
+  if (S.current) st.value = S.tenants[tenantOf(S.current)] ? tenantOf(S.current) : '';
   // Master select
   var sel = $('#selMaster'); sel.textContent = '';
   sel.appendChild(el('option', { value: '', text: '– keiner (eigenständig / Master) –' }));
@@ -787,7 +865,7 @@ function renderJobs() {
     var desc = {};
     (function mark(id) { (kids[id] || []).forEach(function (c) { if (!desc[c]) { desc[c] = 1; mark(c); } }); })(S.current);
     ids.forEach(function (id) {
-      if (id === S.current || desc[id]) return;
+      if (id === S.current || desc[id] || tenantOf(id) !== tenantOf(S.current)) return;
       var o = el('option', { value: id, text: jobName(id) });
       sel.appendChild(o);
     });
@@ -813,6 +891,276 @@ function quickCheck(id) {
   var ok = !r.issues.some(function (i) { return i.level === 'error'; });
   qcCache[id] = { y: y, ok: ok };
   return ok;
+}
+
+/* ------------------------------------------------------------------ */
+/* Mandanten + Dataverse-Metadaten                                      */
+/* ------------------------------------------------------------------ */
+function tenantOf(id) { var t = S.jobs[id] && S.jobs[id].tenant; return t && S.tenants[t] ? t : ''; }
+function curTenant() { return S.current ? tenantOf(S.current) : ''; }
+function snapKey(tid, link) { return (tid + '__' + link).replace(/[^\w.\-~:@+]/g, '-'); }
+function dvLinks(tid) { var t = S.tenants[tid]; return t ? t.links.filter(function (l) { return l.type === 'Dataverse' && l.name; }) : []; }
+function metaByLink(tid) {
+  var out = {};
+  dvLinks(tid).forEach(function (l) { var s = S.snaps[snapKey(tid, l.name)]; if (s) out[l.name] = s; });
+  return out;
+}
+function persistTenantsLocal() { lsSet(LS_TEN, JSON.stringify(S.tenants)); lsSet(LS_SNAP, JSON.stringify(S.snapInfo)); }
+function saveTenant(tid) {
+  var t = S.tenants[tid]; if (!t) return Promise.resolve();
+  if (S.mode === 'db') return S.db.collection('tenants').doc(tid).set({ name: t.name, links: t.links }).catch(function (e) { toast('Mandant nicht gespeichert: ' + (e && e.code || 'Fehler')); });
+  persistTenantsLocal(); return Promise.resolve();
+}
+
+/* IndexedDB für eigenständigen Betrieb */
+function idb(mode, key, val) {
+  return new Promise(function (res, rej) {
+    var rq; try { rq = indexedDB.open('pslink-studio', 1); } catch (e) { rej(e); return; }
+    rq.onupgradeneeded = function () { rq.result.createObjectStore('snapshots'); };
+    rq.onerror = function () { rej(rq.error); };
+    rq.onsuccess = function () {
+      var tx = rq.result.transaction('snapshots', mode === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('snapshots');
+      var r2 = mode === 'get' ? st.get(key) : mode === 'put' ? st.put(val, key) : st.delete(key);
+      r2.onsuccess = function () { res(r2.result); }; r2.onerror = function () { rej(r2.error); };
+    };
+  });
+}
+function b64(bytes) { var s = '', CH = 0x8000; for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH)); return btoa(s); }
+function unb64(str) { var bin = atob(str), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out; }
+function gzipText(text) {
+  if (typeof CompressionStream === 'undefined') return Promise.resolve({ enc: 'json', data: text });
+  var s = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Response(s).arrayBuffer().then(function (buf) { return { enc: 'gzip', data: b64(new Uint8Array(buf)) }; });
+}
+function gunzipText(enc, data) {
+  if (enc !== 'gzip') return Promise.resolve(data);
+  var s = new Blob([unb64(data)]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(s).text();
+}
+var CHUNK = 180000;
+function storeSnapshot(tid, link, snap) {
+  var key = snapKey(tid, link), json = JSON.stringify(snap), st = D.stats(snap);
+  var info = { loadedAt: snap.defsLoadedAt && snap.defsLoadedAt > snap.loadedAt ? snap.defsLoadedAt : snap.loadedAt, sets: st.sets, types: st.types, defs: st.defs, url: snap.url || '' };
+  if (S.mode !== 'db') {
+    return idb('put', key, json).then(function () { S.snaps[key] = snap; S.snapInfo[key] = info; persistTenantsLocal(); });
+  }
+  return gzipText(json).then(function (g) {
+    var parts = []; for (var i = 0; i < g.data.length; i += CHUNK) parts.push(g.data.slice(i, i + CHUNK));
+    var old = (S.snapInfo[key] && S.snapInfo[key].chunks) || 0, col = S.db.collection('snapchunks');
+    var p = Promise.resolve();
+    parts.forEach(function (part, i) { p = p.then(function () { return col.doc(key + '__' + i).set({ d: part }); }); });
+    for (var k = parts.length; k < old; k++) (function (k) { p = p.then(function () { return col.doc(key + '__' + k).delete(); }); })(k);
+    return p.then(function () {
+      info.chunks = parts.length; info.enc = g.enc;
+      S.snaps[key] = snap; S.snapInfo[key] = info;
+      return S.db.collection('snapmeta').doc(key).set(info);
+    });
+  });
+}
+function loadSnapshot(key) {
+  var info = S.snapInfo[key]; if (!info) return Promise.resolve(null);
+  if (S.mode !== 'db') return idb('get', key).then(function (j) { return j ? JSON.parse(j) : null; });
+  var col = S.db.collection('snapchunks'), ps = [];
+  for (var i = 0; i < (info.chunks || 0); i++) ps.push(col.doc(key + '__' + i).get());
+  return Promise.all(ps).then(function (docs) {
+    var data = docs.map(function (d) { return d.exists ? (d.data() || {}).d || '' : ''; }).join('');
+    return gunzipText(info.enc, data).then(function (t) { return JSON.parse(t); });
+  });
+}
+function deleteSnapshot(tid, link) {
+  var key = snapKey(tid, link), info = S.snapInfo[key];
+  delete S.snaps[key]; delete S.snapInfo[key];
+  if (S.mode !== 'db') { persistTenantsLocal(); return idb('del', key).catch(function () {}); }
+  var p = S.db.collection('snapmeta').doc(key).delete();
+  for (var i = 0; info && i < (info.chunks || 0); i++) (function (i) { p = p.then(function () { return S.db.collection('snapchunks').doc(key + '__' + i).delete(); }); })(i);
+  return p.catch(function () {});
+}
+function ensureSnaps(tid) {
+  if (!tid) return;
+  dvLinks(tid).forEach(function (l) {
+    var key = snapKey(tid, l.name);
+    if (S.snaps[key] || S.snapLoading[key] || !S.snapInfo[key]) return;
+    S.snapLoading[key] = true;
+    loadSnapshot(key).then(function (snap) {
+      S.snapLoading[key] = false;
+      if (snap) { S.snaps[key] = snap; if (curTenant() === tid) reparse(); }
+    }, function () { S.snapLoading[key] = false; toast('Metadaten ' + l.name + ' konnten nicht geladen werden'); });
+  });
+}
+function dataverseIssues(job) {
+  var uses = false;
+  (job.blocks || []).forEach(function (b) { for (var i = 0; i < (b.actions || []).length; i += 2) if (b.actions[i] === 'QueryOData' || b.actions[i] === 'MaintainOData') uses = true; });
+  if (!uses) return { issues: [], status: null };
+  var tid = curTenant();
+  if (!tid) return { issues: [{ level: 'info', msg: 'Job ist keinem Mandanten zugeordnet – Entitäten und Spalten werden nicht gegen Dataverse geprüft.' }], status: { text: 'Dataverse: kein Mandant', ok: false } };
+  var mb = metaByLink(tid), links = dvLinks(tid), names = links.map(function (l) { return l.name; });
+  var loading = links.some(function (l) { return S.snapLoading[snapKey(tid, l.name)]; });
+  var iss = D.checkJob(job, mb).filter(function (i) {
+    if (i.level !== 'info') return true;
+    var m = /Systemlink „([^“]+)“/.exec(i.msg);
+    if (!m || names.indexOf(m[1]) < 0) return false;
+    i.msg = 'Keine Dataverse-Metadaten für „' + m[1] + '“ geladen' + (loading ? ' (lädt …)' : ' – Mandanten → ' + S.tenants[tid].name + ' → Metadaten laden.');
+    return !loading;
+  });
+  var ok = Object.keys(mb);
+  var stamp = ok.map(function (l) { var inf = S.snapInfo[snapKey(tid, l)] || {}; return l + ' (' + String(inf.loadedAt || '').slice(0, 10) + ')'; }).join(', ');
+  return { issues: iss, status: ok.length ? { text: 'Dataverse geprüft: ' + stamp, ok: true, title: 'Gegen den Metadaten-Snapshot des Mandanten ' + S.tenants[tid].name } : { text: loading ? 'Dataverse: Metadaten laden …' : 'Dataverse: keine Metadaten', ok: false } };
+}
+function tokenLine(lines, from, token) {
+  var re = new RegExp('(^|[^\\w])' + String(token).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\w]|$)');
+  var m0 = /^(\s*)-\s/.exec(lines[from] || ''), ind0 = m0 ? m0[1].length : -1;
+  for (var i = from; i < lines.length; i++) {
+    if (i > from && ind0 >= 0) { var mm = /^(\s*)-\s+[A-Za-z]+:/.exec(lines[i]); if (mm && mm[1].length <= ind0) break; if (/^\s*-\s+block:/.test(lines[i])) break; }
+    if (!/^\s*#/.test(lines[i]) && re.test(lines[i])) return i;
+  }
+  return from;
+}
+
+/* Mandanten-Dialog */
+var tenantModalOpen = false, tenantSel = null, tenantDraft = null;
+function showTenants(tid) {
+  tenantSel = tid && S.tenants[tid] ? tid : (Object.keys(S.tenants)[0] || null);
+  tenantDraft = null;
+  tenantModalOpen = true;
+  var body = el('div', { id: 'tenantBody' });
+  showModal('Mandanten', 'Jeder Mandant hat eigene Systemlinks. Für Dataverse-Links lädst du einen Metadaten-Snapshot; damit prüft das Studio Entitäten, Spalten und Lookups und schlägt echte Namen vor.', body, [['Schließen', function () { var done = function () { tenantModalOpen = false; closeModal(); }; saveDraft(true).then(done, function () {}); }]]);
+  renderTenantForm();
+}
+function draftOf(tid) {
+  if (!tenantDraft || tenantDraft.id !== tid) { var t = S.tenants[tid]; tenantDraft = { id: tid, name: t.name, links: JSON.parse(JSON.stringify(t.links)) }; }
+  return tenantDraft;
+}
+function renderTenantForm() {
+  var host = $('#tenantBody'); if (!host) return;
+  host.textContent = '';
+  var f = el('div', { cls: 'tform' });
+  var sel = el('select', { id: 'tenantPick', 'aria-label': 'Mandant wählen' });
+  Object.keys(S.tenants).sort(function (a, b) { return S.tenants[a].name.localeCompare(S.tenants[b].name); }).forEach(function (id) { sel.appendChild(el('option', { value: id, text: S.tenants[id].name })); });
+  if (tenantSel) sel.value = tenantSel;
+  sel.addEventListener('change', function () { tenantSel = sel.value; tenantDraft = null; renderTenantForm(); });
+  var addBtn = el('button', { type: 'button', cls: 'btn sm', text: '+ Neuer Mandant', onclick: function () {
+    var id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    S.tenants[id] = { name: 'Neuer Mandant', links: [{ name: 'PPP', type: 'Dataverse', url: '' }, { name: 'SAP', type: 'SAP', url: '' }] };
+    saveTenant(id); tenantSel = id; tenantDraft = null; renderTenantForm(); renderJobs();
+    setTimeout(function () { var n = $('#tenantName'); if (n) { n.focus(); n.select(); } }, 30);
+  } });
+  f.appendChild(el('div', { cls: 'row' }, [Object.keys(S.tenants).length ? sel : el('span', { cls: 'note', text: 'Noch kein Mandant angelegt.' }), addBtn]));
+  if (!tenantSel || !S.tenants[tenantSel]) { host.appendChild(f); return; }
+  var d = draftOf(tenantSel);
+  var name = el('input', { type: 'text', id: 'tenantName', value: d.name });
+  name.addEventListener('input', function () { d.name = name.value; });
+  f.appendChild(el('div', { cls: 'row' }, [el('label', { for: 'tenantName', style: 'flex:1' }, ['Name', name])]));
+  var links = el('div', { cls: 'links' });
+  d.links.forEach(function (l, i) {
+    var nm = el('input', { type: 'text', value: l.name, 'aria-label': 'Systemlink-Name', placeholder: 'PPP' });
+    nm.addEventListener('input', function () { l.name = nm.value.trim(); });
+    var ty = el('select', { 'aria-label': 'Typ' }, [el('option', { value: 'Dataverse', text: 'Dataverse' }), el('option', { value: 'SAP', text: 'SAP' })]);
+    ty.value = l.type; ty.addEventListener('change', function () { l.type = ty.value; renderTenantForm(); });
+    var url = el('input', { type: 'text', value: l.url || '', 'aria-label': 'Umgebungs-URL', placeholder: l.type === 'Dataverse' ? 'https://firma.crm17.dynamics.com' : 'optional' });
+    url.addEventListener('input', function () { l.url = url.value.trim().replace(/\/+$/, ''); });
+    var rm = el('button', { type: 'button', cls: 'btn sm ghost danger', text: 'Entfernen', onclick: function () { d.links.splice(i, 1); renderTenantForm(); } });
+    var box = el('div', { cls: 'link' }, [el('div', { cls: 'row' }, [el('label', { cls: 'nm' }, ['Systemlink', nm]), el('label', { cls: 'ty' }, ['Typ', ty]), el('label', null, ['Umgebung', url]), rm])]);
+    if (l.type === 'Dataverse') {
+      var key = snapKey(tenantSel, l.name), inf = S.snapInfo[key];
+      var meta = el('div', { cls: 'meta' });
+      meta.appendChild(el('div', null, inf ? [el('b', { text: inf.sets + ' Tabellen' }), ' geladen am ' + new Date(inf.loadedAt).toLocaleString('de-CH') + (inf.defs ? ' · mit Primärnamen und Anzeigenamen' : ' · ohne EntityDefinitions (Primärnamen fehlen)')] : ['Noch keine Metadaten geladen.']));
+      var fileIn = el('input', { type: 'file', accept: '.xml,.json,.txt,.edmx', multiple: 'multiple', hidden: 'hidden', id: 'meta_' + i });
+      fileIn.addEventListener('change', function () { importMeta(tenantSel, l, fileIn.files); fileIn.value = ''; });
+      var base = (l.url || 'https://<umgebung>.crm.dynamics.com') + '/api/data/v9.2/';
+      meta.appendChild(el('div', null, ['1. Im Browser (angemeldet) öffnen und als Datei speichern: ', el('code', { text: base + '$metadata' })]));
+      meta.appendChild(el('div', null, ['2. Optional für Primär- und Anzeigenamen: ', el('code', { text: base + 'EntityDefinitions?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName,DisplayCollectionName' })]));
+      meta.appendChild(el('div', { cls: 'row' }, [
+        el('button', { type: 'button', cls: 'btn sm primary', text: inf ? 'Metadaten aktualisieren…' : 'Metadaten laden…', onclick: function () { if (!l.name) { toast('Zuerst den Systemlink benennen'); return; } saveDraft(true).then(function () { fileIn.click(); }); } }),
+        inf ? el('button', { type: 'button', cls: 'btn sm ghost danger', text: 'Snapshot löschen', onclick: function () { deleteSnapshot(tenantSel, l.name).then(function () { renderTenantForm(); renderJobs(); reparse(); }); } }) : null,
+        fileIn
+      ]));
+      box.appendChild(meta);
+    }
+    links.appendChild(box);
+  });
+  f.appendChild(links);
+  var delArmed = false;
+  var del = el('button', { type: 'button', cls: 'btn sm ghost danger', text: 'Mandant löschen' });
+  del.addEventListener('click', function () {
+    if (!delArmed) { delArmed = true; del.textContent = 'Wirklich löschen? Jobs bleiben, ohne Mandant'; return; }
+    deleteTenant(tenantSel);
+  });
+  f.appendChild(el('div', { cls: 'row' }, [
+    el('button', { type: 'button', cls: 'btn sm', text: '+ Systemlink', onclick: function () { d.links.push({ name: '', type: 'Dataverse', url: '' }); renderTenantForm(); } }),
+    el('span', { cls: 'spacer' }), del,
+    el('button', { type: 'button', cls: 'btn sm primary', text: 'Speichern', onclick: function () { saveDraft(false); } })
+  ]));
+  host.appendChild(f);
+}
+function saveDraft(silent) {
+  var d = tenantDraft; if (!d || !S.tenants[d.id]) return Promise.resolve();
+  var names = d.links.map(function (l) { return l.name; }).filter(Boolean);
+  if (names.length !== new Set(names).size) { toast('Systemlink-Namen müssen eindeutig sein'); return Promise.reject(new Error('dup')); }
+  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', links: d.links.filter(function (l) { return l.name; }) };
+  return saveTenant(d.id).then(function () { renderJobs(); if (!silent) { toast('Mandant gespeichert'); renderTenantForm(); } reparse(); });
+}
+function deleteTenant(tid) {
+  dvLinks(tid).forEach(function (l) { deleteSnapshot(tid, l.name); });
+  Object.keys(S.jobs).forEach(function (id) { if (S.jobs[id].tenant === tid) { S.jobs[id].tenant = ''; saveJob(id); } });
+  delete S.tenants[tid];
+  if (S.mode === 'db') S.db.collection('tenants').doc(tid).delete().catch(function () {}); else persistTenantsLocal();
+  tenantSel = Object.keys(S.tenants)[0] || null; tenantDraft = null;
+  renderTenantForm(); renderJobs(); reparse(); toast('Mandant gelöscht');
+}
+function readFile(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result)); }; r.onerror = function () { rej(r.error); }; r.readAsText(f); }); }
+function importMeta(tid, link, files) {
+  var arr = Array.prototype.slice.call(files || []);
+  if (!arr.length) return;
+  setStatus('busy', 'Metadaten werden gelesen…');
+  Promise.all(arr.map(readFile)).then(function (texts) {
+    var key = snapKey(tid, link.name);
+    var xmls = [], jsons = [];
+    texts.forEach(function (t, i) { (/^\s*</.test(t) ? xmls : jsons).push({ t: t, n: arr[i].name }); });
+    var baseP = xmls.length ? Promise.resolve(null) : (S.snaps[key] ? Promise.resolve(S.snaps[key]) : loadSnapshot(key));
+    return baseP.then(function (base) {
+      var snap = base, prev = S.snaps[key];
+      if (xmls.length) {
+        snap = D.parseCsdl(xmls[0].t);
+        if (prev) Object.keys(prev.types).forEach(function (tn) { var a = prev.types[tn], b = snap.types[tn]; if (b && a) { if (a.pname) b.pname = a.pname; if (a.label) b.label = a.label; if (a.plural) b.plural = a.plural; } });
+        if (prev && prev.defsLoadedAt) snap.defsLoadedAt = prev.defsLoadedAt;
+      }
+      if (!snap) throw new Error('Bitte zuerst die $metadata-Datei laden (oder beide Dateien zusammen wählen).');
+      var merged = 0;
+      jsons.forEach(function (j) { var o; try { o = JSON.parse(j.t); } catch (e) { throw new Error(j.n + ': kein gültiges JSON'); } merged += D.mergeDefinitions(snap, o); });
+      snap.url = link.url || snap.url || '';
+      return storeSnapshot(tid, link.name, snap).then(function () {
+        var st = D.stats(snap);
+        toast(link.name + ': ' + st.sets + ' Tabellen' + (merged ? ', ' + merged + ' mit Primärnamen' : '') + ' gespeichert');
+        setStatus('ok', S.mode === 'db' ? 'Gespeichert · geteilt' : 'Nur in diesem Browser gespeichert');
+        renderTenantForm(); renderJobs(); reparse();
+      });
+    });
+  }).catch(function (e) { setStatus('err', 'Metadaten nicht geladen'); toast(e && e.message ? e.message : 'Metadaten nicht geladen'); });
+}
+
+/* YAML aus KI-Antworten übernehmen */
+function addYamlBars(body) {
+  $$('pre > code', body).forEach(function (code) {
+    var txt = code.textContent.replace(/\n$/, '');
+    if (!/language-ya?ml/.test(code.className) && !/^\s*(job:|blocks:|-\s+[A-Za-z]+:)/m.test(txt)) return;
+    var isJob = /^job:/m.test(txt) && /^blocks:/m.test(txt);
+    var bar = el('div', { cls: 'ymlbar' }, [
+      el('button', { type: 'button', cls: 'btn sm', text: 'Am Cursor einfügen', onclick: function () {
+        if (!S.current) return;
+        var c = editor.getCursor(), lineTxt = editor.getLine(c.line);
+        var at = /^\s*$/.test(lineTxt) ? { line: c.line, ch: 0 } : { line: c.line, ch: lineTxt.length };
+        editor.replaceRange((at.ch ? '\n' : '') + txt + '\n', at, /^\s*$/.test(lineTxt) ? { line: c.line, ch: lineTxt.length } : at);
+        editor.focus(); toast('Eingefügt – Prüfung läuft');
+      } }),
+      isJob ? el('button', { type: 'button', cls: 'btn sm', text: 'Als neuen Job anlegen', onclick: function () {
+        var y = txt; var nid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : null;
+        if (nid) y = y.replace(/^(\s{2}id:\s*).*$/m, '$1' + nid);
+        selectJob(createJob(y, '', curTenant())); toast('Neuer Job angelegt');
+      } }) : null,
+      el('button', { type: 'button', cls: 'btn sm ghost', text: 'Kopieren', onclick: function () { copyText(txt, 'YAML'); } })
+    ]);
+    code.parentElement.parentElement.insertBefore(bar, code.parentElement.nextSibling);
+  });
 }
 
 /* Call tree */
@@ -1034,7 +1382,7 @@ function importFiles(files) {
   arr.forEach(function (f) {
     var rd = new FileReader();
     rd.onload = function () {
-      try { var r = importText(String(rd.result), f.name); last = createJob(r.yaml, ''); if (!r.exact) errs.push(f.name + ': nicht 1:1 umkehrbar, bitte JSON vergleichen'); }
+      try { var r = importText(String(rd.result), f.name); last = createJob(r.yaml, '', curTenant()); if (!r.exact) errs.push(f.name + ': nicht 1:1 umkehrbar, bitte JSON vergleichen'); }
       catch (e) { errs.push(e.message); }
       if (++done === arr.length) finishImport(last, arr.length - (errs.filter(function (e) { return !/umkehrbar/.test(e); }).length), errs);
     };
@@ -1091,7 +1439,7 @@ function zipFor(ids) {
     if (used[nm]) nm += '_' + id.slice(-4); used[nm] = 1;
     var r = C.yamlToJob(j.yaml);
     var ok = r.job && !r.issues.some(function (i) { return i.level === 'error'; });
-    var folder = j.master && S.jobs[j.master] ? safeName(jobName(j.master)) + '/' : '';
+    var folder = (S.tenants[j.tenant] ? safeName(S.tenants[j.tenant].name) + '/' : '') + (j.master && S.jobs[j.master] ? safeName(jobName(j.master)) + '/' : '');
     zip.file(folder + 'yaml/' + nm + '.yaml', j.yaml);
     if (ok) zip.file(folder + nm + '.json', JSON.stringify(r.job, null, 2)); else skipped.push(jobName(id));
     if (j.doc) zip.file(folder + 'doku/' + nm + '.md', j.doc);
@@ -1130,10 +1478,16 @@ function analysisSummary(an) {
   if (never.length) out.push('Nie gelesene Parameter: ' + never.join(', '));
   return out.join('\n');
 }
-function contextFor(id, withSubs) {
+function contextFor(id, withSubs, question) {
   var j = S.jobs[id];
   var parts = [];
   var r = C.yamlToJob(j.yaml);
+  var t = S.tenants[j.tenant];
+  if (t) {
+    parts.push('Mandant: ' + t.name + ' · Systemlinks: ' + t.links.map(function (l) { return l.name + ' = ' + l.type + (l.url ? ' (' + l.url + ')' : ''); }).join(', '));
+    var mb = metaByLink(j.tenant);
+    Object.keys(mb).forEach(function (ln) { parts.push(D.aiContext(mb[ln], ln, r.job, question || '', 50000)); });
+  }
   var an = r.job ? C.analyzeJob(r.job) : null;
   var master = j.master && S.jobs[j.master] ? jobName(j.master) : null;
   parts.push('=== Job: ' + jobName(id) + (master ? ' (Subjob von Masterjob "' + master + '")' : '') + ' ===');
@@ -1152,10 +1506,11 @@ function contextFor(id, withSubs) {
   return parts.join('\n\n');
 }
 function preamble() {
-  return 'Du bist Experte für TPG PSLink, ein Integrationswerkzeug, das Daten zwischen SAP und Microsoft Dataverse (Projekt-Portfolio „PPP“) synchronisiert. Ein PSLink-Job besteht aus Blöcken mit Aktionen, die der Reihe nach laufen; Parameter (@Name) sind In-Memory-Tabellen oder Werte.\n\n' + NOTATION;
+  return 'Du bist Experte für TPG PSLink, ein Integrationswerkzeug, das Daten zwischen SAP und Microsoft Dataverse (Projekt-Portfolio „PPP“) synchronisiert. Ein PSLink-Job besteht aus Blöcken mit Aktionen, die der Reihe nach laufen; Parameter (@Name) sind In-Memory-Tabellen oder Werte.\n\n' + NOTATION +
+    '\n\nWenn Dataverse-Metadaten mitgegeben sind, verwendest du für Entitäten, Spalten, Lookups und Schlüssel ausschließlich Namen daraus (z. B. die Primärname-Spalte für „Name“). Fehlt etwas in den Metadaten, sag es. Schlägst du Aktionen oder Blöcke vor, gib sie als ```yaml-Codeblock in Studio-Notation aus (Aktionen mit 6 Leerzeichen vor „-“; einen vollständigen Job mit job: und blocks:).';
 }
 function askPrompt(question, withSubs) {
-  return preamble() + '\n\n' + contextFor(S.current, withSubs) +
+  return preamble() + '\n\n' + contextFor(S.current, withSubs, question) +
     '\n\nBeantworte die Frage des Entwicklers auf Deutsch, präzise und fachlich. Nenne Block- und Aktions-IDs (Format Block › Aktion), wenn du auf Stellen verweist. Wenn etwas aus dem Job nicht hervorgeht, sag das statt zu raten. Verwende Markdown sparsam.\n\nFrage: ' + question;
 }
 function docPrompt(lang, withSubs) {
@@ -1189,7 +1544,7 @@ function renderChat() {
   }
   S.chat.forEach(function (m) {
     var body = el('div', { cls: 'body' + (m.role === 'assistant' ? ' md' : '') });
-    if (m.role === 'assistant') mdRender(body, m.content || '…'); else body.textContent = m.content;
+    if (m.role === 'assistant') { mdRender(body, m.content || '…'); addYamlBars(body); } else body.textContent = m.content;
     host.appendChild(el('div', { cls: 'msg ' + m.role }, [el('span', { cls: 'who', text: m.role === 'user' ? 'Du' : 'Claude' }), body]));
     m.el = body;
   });
@@ -1257,8 +1612,8 @@ function showModal(title, text, bodyEl, buttons) {
   $('#modal').hidden = false;
 }
 function closeModal() { $('#modal').hidden = true; }
-$('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') closeModal(); });
-document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeModal(); closeMenus(); } });
+$('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') { if (tenantModalOpen) { saveDraft(true).then(function () { tenantModalOpen = false; closeModal(); }, function () {}); } else closeModal(); } });
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (tenantModalOpen && !$('#modal').hidden) { saveDraft(true).then(function () { tenantModalOpen = false; closeModal(); }, function () {}); } else closeModal(); closeMenus(); } });
 
 function closeMenus() { $$('.menu-pop').forEach(function (m) { m.hidden = true; }); }
 function bindMenu(btn, pop) {
@@ -1303,7 +1658,7 @@ function showRef() {
 /* Wiring                                                               */
 /* ------------------------------------------------------------------ */
 function newJob() {
-  var id = createJob(C.newJobYaml('Neuer Job'), '');
+  var id = createJob(C.newJobYaml('Neuer Job'), '', curTenant());
   selectJob(id);
   var ln = 5; editor.focus(); editor.setSelection({ line: ln, ch: 9 }, { line: ln, ch: editor.getLine(ln).length - 1 });
 }
@@ -1318,7 +1673,7 @@ $('#menuImport').addEventListener('click', function (e) {
   if (act === 'paste') {
     var ta = el('textarea', { id: 'pasteArea', placeholder: 'PSLink-Job als JSON oder Studio-YAML hier einfügen…' });
     showModal('Job einfügen', 'JSON wird automatisch in YAML übersetzt.', ta, [['Abbrechen', closeModal], ['Importieren', function () {
-      try { var r = importText(ta.value, 'eingefügt'); var id = createJob(r.yaml, ''); closeModal(); selectJob(id); toast(r.exact ? 'Job importiert' : 'Importiert – bitte JSON prüfen'); }
+      try { var r = importText(ta.value, 'eingefügt'); var id = createJob(r.yaml, '', curTenant()); closeModal(); selectJob(id); toast(r.exact ? 'Job importiert' : 'Importiert – bitte JSON prüfen'); }
       catch (err) { $('#modalText').textContent = err.message; }
     }]]);
     setTimeout(function () { ta.focus(); }, 30);
@@ -1357,6 +1712,17 @@ $('#btnUnfold').addEventListener('click', function () { editor.execCommand('unfo
 $('#btnRef').addEventListener('click', showRef);
 $('#chkActs').addEventListener('change', renderTree);
 
+$('#selTenant').addEventListener('change', function (e) {
+  if (!S.current) return;
+  var tid = e.target.value, moved = [S.current];
+  (function addKids(id) { Object.keys(S.jobs).forEach(function (k) { if (S.jobs[k].master === id && moved.indexOf(k) < 0) { moved.push(k); addKids(k); } }); })(S.current);
+  moved.forEach(function (id) { S.jobs[id].tenant = tid; saveJob(id); });
+  var m = S.jobs[S.current].master;
+  if (m && tenantOf(m) !== tid) { S.jobs[S.current].master = ''; saveJob(S.current); }
+  renderJobs(); ensureSnaps(tid); reparse();
+  toast(moved.length > 1 ? moved.length + ' Jobs (inkl. Subjobs) verschoben' : 'Mandant gesetzt');
+});
+$('#btnTenants').addEventListener('click', function () { showTenants(curTenant() || null); });
 $('#selMaster').addEventListener('change', function (e) {
   if (!S.current) return;
   S.jobs[S.current].master = e.target.value; saveJob(S.current); renderJobs();
@@ -1367,7 +1733,7 @@ $('#btnDup').addEventListener('click', function () {
   var y = src.yaml.replace(/^(\s{2}name:\s*)(.*)$/m, function (m, a, b) { var v = b.replace(/^["']|["']$/g, ''); return a + '"' + (v + ' (Kopie)').replace(/"/g, '\\"') + '"'; });
   var nid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : null;
   if (nid) y = y.replace(/^(\s{2}id:\s*).*$/m, '$1' + nid);
-  selectJob(createJob(y, src.master));
+  selectJob(createJob(y, src.master, src.tenant));
   toast('Kopie mit neuer Job-ID angelegt');
 });
 $('#btnDel').addEventListener('click', function () {
