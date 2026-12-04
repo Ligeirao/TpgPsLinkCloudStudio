@@ -745,7 +745,12 @@ function selectJob(id) {
   editor.getWrapperElement().hidden = !has;
   $('#jobMeta').hidden = !has;
   if (has) { loadIntoEditor(S.jobs[id].yaml, false); setTimeout(function () { editor.refresh(); }, 0); ensureSnaps(S.jobs[id].tenant); }
-  else { S.parsed = null; renderAll(); }
+  else {
+    var nRef = Object.keys(S.jobs).filter(function (k) { return S.jobs[k].ref; }).length;
+    $('#emptyState h2').textContent = Object.keys(S.jobs).length ? 'Kein Job geöffnet' : 'Noch keine Jobs';
+    $('#emptyState p').textContent = nRef && !showRefs() ? (nRef === 1 ? 'Es gibt einen Referenzjob, der ausgeblendet ist' : 'Es gibt ' + nRef + ' Referenzjobs, die ausgeblendet sind') + ' („Referenzjobs anzeigen“ links). Lege einen neuen Job an oder importiere eine PSLink-JSON-Datei.' : 'Importiere eine PSLink-JSON-Datei (sie wird in lesbares YAML übersetzt) oder lege einen neuen Job an.';
+    S.parsed = null; renderAll();
+  }
   renderJobs(); renderChat(); renderDoc();
 }
 
@@ -836,7 +841,7 @@ function renderJobs() {
   $('#chkShowRefs').checked = showRefs();
   $('#chkShowRefs').disabled = !nRef;
   var ids = all.filter(visibleJob);
-  if (!ids.length) { host.appendChild(el('p', { cls: 'note', text: S.mode === 'loading' ? 'Lade…' : 'Noch keine Jobs.', style: 'padding:0 8px' })); }
+  if (S.mode === 'loading') { host.appendChild(el('p', { cls: 'note', text: 'Lade…', style: 'padding:0 8px' })); return; }
   var kids = {};
   ids.forEach(function (id) { var m = S.jobs[id].master; if (m && S.jobs[m] && m !== id && tenantOf(m) === tenantOf(id)) (kids[m] = kids[m] || []).push(id); });
   function row(id, depth, path) {
@@ -864,13 +869,14 @@ function renderJobs() {
   groups.forEach(function (tid) {
     var inG = ids.filter(function (id) { return tenantOf(id) === tid; });
     var g = el('div', { cls: 'tgroup' });
-    if (groups.length > 1 || tid) {
+    if (groups.length > 1 || tid || Object.keys(S.tenants).length) {
       var t = S.tenants[tid];
       var dvl = t ? t.links.filter(function (l) { return l.type === 'Dataverse'; }) : [];
       var loaded = dvl.filter(function (l) { return S.snapInfo[snapKey(tid, l.name)]; }).length;
       g.appendChild(el('div', { cls: 'thead' }, [
         el('span', { cls: 'tn', text: t ? t.name : 'Ohne Mandant', title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
         t && dvl.length ? el('span', { cls: 'dv' + (loaded === dvl.length ? ' ok' : ''), text: 'DV ' + loaded + '/' + dvl.length, title: 'Dataverse-Links mit geladenen Metadaten' }) : null,
+        el('button', { type: 'button', text: '+ Job', title: 'Neuen Job ' + (t ? 'für ' + t.name : 'ohne Mandant') + ' anlegen', onclick: function () { newJob(tid); } }),
         t ? el('button', { type: 'button', text: '⚙', title: 'Mandant bearbeiten', 'aria-label': 'Mandant ' + t.name + ' bearbeiten', onclick: function () { showTenants(tid); } }) : null
       ]));
     }
@@ -1976,13 +1982,13 @@ function showRef() {
 /* ------------------------------------------------------------------ */
 /* Wiring                                                               */
 /* ------------------------------------------------------------------ */
-function newJob() {
-  var id = createJob(C.newJobYaml('Neuer Job'), '', curTenant());
+function newJob(tid) {
+  var id = createJob(C.newJobYaml('Neuer Job'), '', typeof tid === 'string' ? tid : curTenant());
   selectJob(id);
   var ln = 5; editor.focus(); editor.setSelection({ line: ln, ch: 9 }, { line: ln, ch: editor.getLine(ln).length - 1 });
 }
-$('#btnNew').addEventListener('click', newJob);
-$('#emptyNew').addEventListener('click', newJob);
+$('#btnNew').addEventListener('click', function () { newJob(); });
+$('#emptyNew').addEventListener('click', function () { newJob(); });
 $('#emptyImport').addEventListener('click', function () { $('#fileInput').click(); });
 $('#fileInput').addEventListener('change', function (e) { importFiles(e.target.files); e.target.value = ''; });
 $('#menuImport').addEventListener('click', function (e) {

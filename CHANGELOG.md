@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.7.2 – 2026-12-04
+
+- **+ Job** je Mandant (und bei „Ohne Mandant“) in der Jobliste: legt den neuen Job direkt im richtigen Mandanten an.
+- Fehlerbehebung: Sind nur Referenzjobs vorhanden und ausgeblendet, stand „Noch keine Jobs“ doppelt; die Mitte weist jetzt auf die ausgeblendeten Referenzjobs hin.
+
 ## 1.7.1 – 2026-12-04
 
 - Referenzjobs sind in der Jobliste standardmäßig ausgeblendet. „Referenzjobs anzeigen“ unter „Jobs“ blendet sie ein (die Zahl zeigt, wie viele es gibt); die Einstellung merkt sich der Browser. Ein gerade geöffneter Referenzjob bleibt sichtbar. Für den KI-Assistenten bleiben Referenzjobs immer als Vorlage verfügbar.
