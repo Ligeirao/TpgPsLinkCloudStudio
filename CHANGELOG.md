@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.7.1 – 2026-12-04
+
+- Referenzjobs sind in der Jobliste standardmäßig ausgeblendet. „Referenzjobs anzeigen“ unter „Jobs“ blendet sie ein (die Zahl zeigt, wie viele es gibt); die Einstellung merkt sich der Browser. Ein gerade geöffneter Referenzjob bleibt sichtbar. Für den KI-Assistenten bleiben Referenzjobs immer als Vorlage verfügbar.
+
 ## 1.7.0 – 2026-12-04
 
 - **KI-Assistent mit Dataverse-Zugriff**: Hat der Job einen Mandanten mit Dataverse-Connector, bekommt der Assistent drei lesende Werkzeuge: Tabellen suchen, Tabelle beschreiben (Spalten, Lookups, Auswahlwerte) und Daten abfragen (Dataverse-SQL, höchstens 100 Zeilen). Damit kann er z. B. alle Projekte auflisten und beim Erstellen von Jobs echte Spaltennamen verwenden.

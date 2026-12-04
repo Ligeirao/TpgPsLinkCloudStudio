@@ -117,6 +117,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .dvfoot { color: var(--muted); }
 .dvfoot.ok { color: var(--ok); }
 .ymlbar { display: flex; gap: 6px; margin: -2px 0 10px; flex-wrap: wrap; }
+.refswitch { padding: 0 8px 6px; font-size: 12px; }
 .jobmeta { margin: 8px 6px 2px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); display: grid; gap: 8px; }
 .jobmeta label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .jobmeta label.check { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink); }
@@ -305,6 +306,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
       <div class="scroll">
         <div class="sec">
           <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button></div>
+          <label class="check refswitch" for="chkShowRefs"><input type="checkbox" id="chkShowRefs"> Referenzjobs anzeigen <span class="badge" id="refCount"></span></label>
           <div id="jobList"></div>
           <div class="jobmeta" id="jobMeta" hidden>
             <label for="selTenant">Mandant
@@ -502,6 +504,7 @@ var S = {
   snapLoading: {}
 };
 var D = window.PSDataverse;
+var LS_REFS = 'pslink-studio-show-refs';
 var LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current', LS_TEN = 'pslink-studio-tenants-v1', LS_SNAP = 'pslink-studio-snapinfo-v1';
 
 function setStatus(kind, text) {
@@ -606,7 +609,7 @@ function createJob(yamlText, master, tenant) {
 function pickInitial() {
   var ids = Object.keys(S.jobs);
   var want = S.current && S.jobs[S.current] ? S.current : lsGet(LS_CUR);
-  if (!want || !S.jobs[want]) want = sortedIds()[0] || null;
+  if (!want || !S.jobs[want] || (S.jobs[want].ref && !showRefs() && want !== S.current)) want = sortedIds().filter(function (id) { return !S.jobs[id].ref || showRefs(); })[0] || null;
   selectJob(want);
 }
 function jobName(id) {
@@ -823,9 +826,16 @@ function jumpTo(line) {
 function lineFor(block, action) { return S.parsed ? C.lineOf(S.parsed.index, { block: block, action: action }) : null; }
 
 /* Jobs list (Master -> Subjobs) */
+function showRefs() { return lsGet(LS_REFS) === '1'; }
+function visibleJob(id) { return !S.jobs[id].ref || showRefs() || id === S.current; }
 function renderJobs() {
   var host = $('#jobList'); host.textContent = '';
-  var ids = sortedIds();
+  var all = sortedIds();
+  var nRef = all.filter(function (id) { return S.jobs[id].ref; }).length;
+  $('#refCount').textContent = nRef ? String(nRef) : '';
+  $('#chkShowRefs').checked = showRefs();
+  $('#chkShowRefs').disabled = !nRef;
+  var ids = all.filter(visibleJob);
   if (!ids.length) { host.appendChild(el('p', { cls: 'note', text: S.mode === 'loading' ? 'Lade…' : 'Noch keine Jobs.', style: 'padding:0 8px' })); }
   var kids = {};
   ids.forEach(function (id) { var m = S.jobs[id].master; if (m && S.jobs[m] && m !== id && tenantOf(m) === tenantOf(id)) (kids[m] = kids[m] || []).push(id); });
@@ -849,6 +859,7 @@ function renderJobs() {
   }
   var groups = Object.keys(S.tenants).sort(function (a, b) { return S.tenants[a].name.localeCompare(S.tenants[b].name, 'de', { numeric: true }); });
   var hasLoose = ids.some(function (id) { return !tenantOf(id); });
+  // (ids enthält nur sichtbare Jobs)
   if (hasLoose || !groups.length) groups.push('');
   groups.forEach(function (tid) {
     var inG = ids.filter(function (id) { return tenantOf(id) === tid; });
@@ -867,7 +878,7 @@ function renderJobs() {
       var m = S.jobs[id].master;
       if (!m || !S.jobs[m] || m === id || tenantOf(m) !== tid) g.appendChild(row(id, 0, []));
     });
-    if (!inG.length) g.appendChild(el('p', { cls: 'note', text: 'Noch keine Jobs.', style: 'padding:0 8px' }));
+    if (!inG.length) g.appendChild(el('p', { cls: 'note', text: all.some(function (id) { return tenantOf(id) === tid; }) ? 'Nur Referenzjobs (ausgeblendet).' : 'Noch keine Jobs.', style: 'padding:0 8px' }));
     host.appendChild(g);
   });
   // Mandant select
@@ -2030,6 +2041,10 @@ $('#selTenant').addEventListener('change', function (e) {
   if (m && tenantOf(m) !== tid) { S.jobs[S.current].master = ''; saveJob(S.current); }
   renderJobs(); ensureSnaps(tid); reparse();
   toast(moved.length > 1 ? moved.length + ' Jobs (inkl. Subjobs) verschoben' : 'Mandant gesetzt');
+});
+$('#chkShowRefs').addEventListener('change', function (e) {
+  lsSet(LS_REFS, e.target.checked ? '1' : '0');
+  renderJobs();
 });
 $('#chkRefJob').addEventListener('change', function (e) {
   if (!S.current) return;
