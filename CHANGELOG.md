@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.6.0 – 2026-12-04
+
+- **Connector pro Mandant**: Je Dataverse-Systemlink wählbar, welcher Claude-Connector die Umgebung bedient (z. B. ein eigener Custom Connector je Kunde). Die Auswahl zeigt, ob der Connector verbunden ist.
+- Freigegeben: „Dataverse MCP Server“ (Custom Connector) und „Microsoft Dataverse“ (Verzeichnis), jeweils nur `describe` und `read_query`.
+
 ## 1.5.0 – 2026-12-04
 
 - **Dataverse-Connector**: Im Mandanten-Dialog „Über Connector aktualisieren“ lädt das Tabellenverzeichnis und die Spalten der Tabellen aus den Jobs des Mandanten (plus frei wählbare Tabellen oder ganze Präfixe) über den Claude-Connector „Microsoft Dataverse“. Genutzt werden nur die lesenden Tools `describe` und `read_query`.

@@ -1034,7 +1034,24 @@ function tokenLine(lines, from, token) {
 }
 
 /* Dataverse-Connector (MCP) */
-var DV_CONNECTORS = ['Microsoft Dataverse'];
+// Muss mit der Freigabe (mcp-Capability) des Artifacts übereinstimmen. Neue Kunden-Connectors hier ergänzen und freigeben.
+var DV_CONNECTORS = ['Dataverse MCP Server', 'Microsoft Dataverse'];
+var connStatus = {}, connStatusLoaded = false;
+function loadConnStatus() {
+  return getMcp().then(function (mcp) {
+    if (!mcp) return;
+    return mcp.listTools().then(function (r) {
+      connStatus = {};
+      (r.servers || []).forEach(function (sv) { connStatus[sv.server] = sv.authStatus || 'unknown'; });
+      connStatusLoaded = true;
+    });
+  }).catch(function () {});
+}
+function connLabel(c) {
+  if (!connStatusLoaded) return c;
+  var st = connStatus[c];
+  return c + (st === 'connected' ? ' · verbunden' : st === 'needs_reauth' ? ' · neu anmelden' : st ? '' : ' · nicht verbunden');
+}
 var connResult = null;
 var mcpP = null;
 function getMcp() {
@@ -1203,6 +1220,7 @@ function openProbe(blockId, actionId) {
 /* Mandanten-Dialog */
 var tenantModalOpen = false, tenantSel = null, tenantDraft = null;
 function showTenants(tid) {
+  if (!connStatusLoaded) loadConnStatus().then(function () { if (tenantModalOpen) renderTenantForm(); });
   tenantSel = tid && S.tenants[tid] ? tid : (Object.keys(S.tenants)[0] || null);
   tenantDraft = null;
   tenantModalOpen = true;
@@ -1248,14 +1266,14 @@ function renderTenantForm() {
       var key = snapKey(tenantSel, l.name), inf = S.snapInfo[key];
       var meta = el('div', { cls: 'meta' });
       meta.appendChild(el('div', null, inf ? [el('b', { text: inf.sets + (inf.sets === 1 ? ' Tabelle' : ' Tabellen') }), ' geladen am ' + new Date(inf.loadedAt).toLocaleString('de-CH') + (inf.partial ? ' · über Connector (Auswahl, Verzeichnis: ' + (inf.catalog || 0) + ' Tabellen)' : inf.defs ? ' · mit Primärnamen und Anzeigenamen' : ' · ohne EntityDefinitions (Primärnamen fehlen)')] : ['Noch keine Metadaten geladen.']));
-      var conn = el('select', { 'aria-label': 'Dataverse-Connector' }, DV_CONNECTORS.map(function (c) { return el('option', { value: c, text: c }); }));
+      var conn = el('select', { 'aria-label': 'Dataverse-Connector' }, DV_CONNECTORS.map(function (c) { return el('option', { value: c, text: connLabel(c) }); }));
       conn.value = l.connector && DV_CONNECTORS.indexOf(l.connector) >= 0 ? l.connector : DV_CONNECTORS[0];
       l.connector = conn.value;
       conn.addEventListener('change', function () { l.connector = conn.value; });
       var cbox = el('div', { cls: 'cbox' });
       meta.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:1 1 220px' }, ['Connector in Claude', conn]),
         el('button', { type: 'button', cls: 'btn sm primary', text: 'Über Connector aktualisieren…', onclick: function () { if (!l.name) { toast('Zuerst den Systemlink benennen'); return; } saveDraft(true).then(function () { planConnectorRefresh(tenantSel, l, cbox); }); } })]));
-      meta.appendChild(el('div', { cls: 'note' }, ['Der Connector muss in Claude auf dieselbe Umgebung zeigen (' + (l.url || 'Umgebungs-URL') + '). Das Studio nutzt nur lesende Tools.']));
+      meta.appendChild(el('div', { cls: 'note' }, ['Der Connector muss in Claude auf dieselbe Umgebung zeigen (' + (l.url || 'Umgebungs-URL') + '/api/mcp). Das Studio nutzt nur lesende Tools. Für einen weiteren Kunden: in Claude einen Custom Connector anlegen und seinen Namen im Studio freischalten lassen.']));
       meta.appendChild(cbox);
       if (connResult && connResult.key === key) {
         cbox.appendChild(el('div', null, [el('b', { text: connResult.head })]));
