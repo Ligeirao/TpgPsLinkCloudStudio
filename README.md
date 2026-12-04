@@ -11,6 +11,8 @@ Ein Studio im Browser, in dem man TPG-PSLink-Jobs in einer lesbaren YAML-Notatio
 - **Datenfluss**: welche Entitäten gelesen und geschrieben werden, welche SAP-RFCs und Mails es gibt, wo jeder Parameter gesetzt und gelesen wird.
 - **Import und Export**: JSON-Dateien werden beim Import automatisch in YAML übersetzt. Exportieren kannst du das JSON eines Jobs oder ein ZIP mit JSON, YAML und Dokumentation für einen oder alle Jobs.
 - **Mandanten und Dataverse**: Jobs gehören zu einem Mandanten mit eigenen Systemlinks. Für Dataverse-Links lädst du einen Metadaten-Snapshot (`$metadata`, optional `EntityDefinitions`); das Studio prüft damit Entitäten, Spalten, Lookups und Schlüssel und schlägt echte Namen vor.
+- **Dataverse-Connector und Probelauf**: Mit dem Claude-Connector „Microsoft Dataverse“ lädt das Studio Tabellen und Spalten direkt aus der Umgebung und führt QueryOData-Aktionen lesend als Probelauf aus (nur `describe` und `read_query`).
+- **Referenzjobs**: Jobs anderer Kunden als Vorlage markieren; sie werden nicht gegen Dataverse geprüft.
 - **KI-Assistent**: Claude beantwortet Fragen zum Job und schreibt eine Dokumentation. Für Microsoft 365 Copilot wird derselbe Kontext als Prompt kopiert.
 
 ## Notation

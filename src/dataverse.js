@@ -58,8 +58,140 @@
   }
 
   /* ------------------------------------------------------------------ */
+  /* Import über den Dataverse-MCP-Connector (describe / tables/)         */
+  /* ------------------------------------------------------------------ */
+  // Antwort von describe('tables/') → Liste logischer Tabellennamen
+  function parseCatalog(text) {
+    return String(text || '').split(/[\s,]+/).map(function (s) { return s.trim(); }).filter(function (s) { return /^[a-z0-9_]+$/i.test(s); });
+  }
+  var SQLTYPE = { GUID: 'Guid', NVARCHAR: 'String', 'TEXT AREA': 'String', 'MULTILINE TEXT': 'String', INT: 'Int32', BIGINT: 'Int64', DECIMAL: 'Decimal', MONEY: 'Decimal', DOUBLE: 'Double', FLOAT: 'Double', BIT: 'Boolean', DATETIME: 'DateTimeOffset', 'DATE ONLY': 'Date', CHOICE: 'Int32', STATE: 'Int32', STATUS: 'Int32', MULTISELECT: 'String', FILE: 'Guid', IMAGE: 'Binary' };
+  // Antwort von describe('tables/<logical>') → { logical, set, cols: {name: {t, target?, opts?}} }
+  function parseDescribe(text) {
+    text = String(text || '');
+    var head = /DESCRIBE TABLE\s+([a-z0-9_]+)\s*\(/i.exec(text);
+    if (!head) throw new Error('Unerwartete Antwort von describe (keine Tabellenbeschreibung).');
+    var setm = /--\s*Collection Name:\s*([A-Za-z0-9_]+)/i.exec(text);
+    var body = text.slice(head.index + head[0].length);
+    var end = body.search(/\n\s*\);/); if (end >= 0) body = body.slice(0, end);
+    var cols = {};
+    body.split('\n').forEach(function (raw) {
+      var l = raw.trim().replace(/,$/, '');
+      var m = /^([a-z0-9_]+)\s+([A-Z][A-Z ]*?)(?=\s*\(|\s+NOT NULL|$)/.exec(l);
+      if (!m) return;
+      var kind = m[2].trim(), c = { t: SQLTYPE[kind] || (/^NVARCHAR/.test(kind) ? 'String' : kind) };
+      if (/^NVARCHAR/.test(l.slice(m[1].length).trim())) c.t = 'String';
+      if (kind === 'LOOKUP' || kind === 'CUSTOMER') { var r = /Related table:\s*([a-z0-9_]+)/i.exec(l); c.lookup = r ? r[1] : ''; }
+      if (kind === 'OWNER') c.lookup = 'principal';
+      var o = /(?:Valid Options|Options):\s*([^;]+?)(?:;|\)\s*\(|$)/.exec(l); if (o) c.opts = o[1].trim();
+      if (/NOT NULL/.test(l)) c.req = 1;
+      cols[m[1]] = c;
+    });
+    return { logical: head[1], set: setm ? setm[1] : null, cols: cols };
+  }
+  function emptySnapshot(source) { return { v: 1, source: source, loadedAt: new Date().toISOString(), sets: {}, types: {}, partial: true, catalog: [] }; }
+  // Beschreibung in Snapshot übernehmen (überschreibt Spalten der Tabelle, behält Primär-/Anzeigenamen)
+  function mergeDescribe(snap, d) {
+    var old = snap.types[d.logical] || {};
+    var t = { props: {}, navs: {}, key: old.key || (d.cols[d.logical + 'id'] ? d.logical + 'id' : undefined), opts: {} };
+    if (old.base) t.base = old.base;
+    ['pname', 'label', 'plural'].forEach(function (k) { if (old[k]) t[k] = old[k]; });
+    Object.keys(d.cols).forEach(function (n) {
+      var c = d.cols[n];
+      if (c.lookup !== undefined) {
+        t.props['_' + n + '_value'] = 'Guid';
+        t.navs[n] = [c.lookup || '', 0, '_' + n + '_value'];
+      } else t.props[n] = c.t;
+      if (c.opts) t.opts[n] = c.opts;
+    });
+    if (!t.pname) {
+      // Primärname ist in describe nicht markiert: erste Pflicht-Textspalte mit typischem Namen
+      var guess = Object.keys(d.cols).filter(function (n) { return d.cols[n].t === 'String' && d.cols[n].req && /(name|subject|title|fullname)$/.test(n); })[0];
+      if (guess) { t.pname = guess; t.pnameGuess = 1; }
+    }
+    snap.types[d.logical] = t;
+    if (d.set) { Object.keys(snap.sets).forEach(function (s) { if (snap.sets[s] === d.logical && s !== d.set) delete snap.sets[s]; }); snap.sets[d.set] = d.logical; }
+    if (snap.catalog && snap.catalog.indexOf(d.logical) < 0) snap.catalog.push(d.logical);
+    snap.mcpLoadedAt = new Date().toISOString();
+    return t;
+  }
+  // Entitätsmenge → logischer Name (geladene Sets, sonst Plural-Regeln gegen den Katalog)
+  function logicalOf(snap, set) {
+    if (snap.sets[set]) return snap.sets[set];
+    var cat = snap.catalog || [], c = [];
+    if (/ies$/.test(set)) c.push(set.replace(/ies$/, 'y'));
+    if (/es$/.test(set)) c.push(set.replace(/es$/, ''));
+    if (/s$/.test(set)) c.push(set.replace(/s$/, ''));
+    c.push(set);
+    for (var i = 0; i < c.length; i++) if (cat.indexOf(c[i]) >= 0) return c[i];
+    return null;
+  }
+
+  /* Probelauf: QueryOData → Dataverse-SQL für read_query */
+  function odataToSql(inp, snap, top) {
+    var notes = [], logical = snap ? logicalOf(snap, inp.entity) : null;
+    if (!logical) logical = String(inp.entity || '').replace(/s$/, '');
+    var t = snap && snap.types[logical] ? members(snap, logical) : null;
+    var cols = typeof inp.select === 'string' ? inp.select.split(',').map(function (x) { return x.trim(); }).filter(Boolean) : [];
+    cols = cols.map(function (c) { var m = /^_(.+)_value$/.exec(c); return m ? m[1] : c; });
+    if (!cols.length) { cols = t ? [t.key, t.pname].filter(Boolean) : [logical + 'id']; notes.push('Kein select angegeben – zeige nur Schlüssel' + (t && t.pname ? ' und Primärname' : '') + '.'); }
+    var where = '';
+    var f = unLiteral(inp.filter);
+    if (f) {
+      var r = filterToSql(f);
+      if (r.sql) where = ' WHERE ' + r.sql; else notes.push('Filter nicht übersetzbar (' + r.reason + ') – Probelauf ohne Filter.');
+    }
+    if (inp.expand) notes.push('expand wird im Probelauf nicht ausgeführt.');
+    var n = Math.max(1, Math.min(top || 10, 50));
+    return { sql: 'SELECT TOP ' + n + ' ' + cols.join(', ') + ' FROM ' + logical + where, table: logical, notes: notes, top: n };
+  }
+  function filterToSql(f) {
+    var out = '', s = f, i = 0, m;
+    var tokRe = /\s+|'(?:[^']|'')*'|\(|\)|,|[A-Za-z_][\w]*(?:\/[A-Za-z_][\w]*)*|-?\d+(?:\.\d+)?|[0-9a-f-]{36}/gy;
+    var toks = [];
+    while (i < s.length) {
+      tokRe.lastIndex = i; m = tokRe.exec(s);
+      if (!m || !m[0].length) return { reason: 'unbekanntes Zeichen „' + s[i] + '“' };
+      if (!/^\s+$/.test(m[0])) toks.push(m[0]);
+      i = tokRe.lastIndex;
+    }
+    var OPS = { eq: '=', ne: '<>', gt: '>', ge: '>=', lt: '<', le: '<=' };
+    var parts = [];
+    for (var k = 0; k < toks.length; k++) {
+      var tk = toks[k], lk = tk.toLowerCase();
+      if (/^(startswith|endswith|contains)$/.test(lk)) {
+        if (toks[k + 1] !== '(' || toks[k + 3] !== ',' || toks[k + 5] !== ')') return { reason: lk + '(…) mit unerwarteten Argumenten' };
+        var col = toks[k + 2], lit = toks[k + 4];
+        if (!/^'/.test(lit) || /\//.test(col)) return { reason: lk + ' mit Pfad oder ohne Textwert' };
+        var v = lit.slice(1, -1);
+        var pat = lk === 'startswith' ? v + '%' : lk === 'endswith' ? '%' + v : '%' + v + '%';
+        parts.push(sqlCol(col) + " LIKE '" + pat + "'"); k += 5; continue;
+      }
+      if (OPS[lk]) {
+        var nxt = toks[k + 1] && toks[k + 1].toLowerCase();
+        if (nxt === 'null') { parts.push(lk === 'eq' ? 'IS NULL' : lk === 'ne' ? 'IS NOT NULL' : null); if (parts[parts.length - 1] === null) return { reason: 'Vergleich mit null' }; k++; continue; }
+        parts.push(OPS[lk]); continue;
+      }
+      if (lk === 'and' || lk === 'or') { parts.push(lk.toUpperCase()); continue; }
+      if (lk === 'not') { parts.push('NOT'); continue; }
+      if (lk === 'true' || lk === 'false') { parts.push(lk === 'true' ? '1' : '0'); continue; }
+      if (tk === '(' || tk === ')') { parts.push(tk); continue; }
+      if (/^'/.test(tk) || /^-?\d/.test(tk)) { parts.push(tk); continue; }
+      if (/\//.test(tk)) return { reason: 'Pfad über Navigation „' + tk + '“' };
+      if (/^[A-Za-z_]/.test(tk)) {
+        if (toks[k + 1] === '(') return { reason: 'Funktion „' + tk + '“' };
+        parts.push(sqlCol(tk)); continue;
+      }
+      return { reason: '„' + tk + '“' };
+    }
+    out = parts.join(' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+    return { sql: out };
+  }
+  function sqlCol(c) { var m = /^_(.+)_value$/.exec(c); return m ? m[1] : c; }
+
+  /* ------------------------------------------------------------------ */
   /* Zugriff                                                              */
   /* ------------------------------------------------------------------ */
+  function plural(l) { return /y$/.test(l) ? l.replace(/y$/, 'ies') : /s$/.test(l) ? l + 'es' : l + 's'; }
   function typeOfSet(snap, set) { return snap && snap.sets[set] ? snap.sets[set] : null; }
   // Eigenschaften inkl. Basistypen
   function members(snap, type) {
@@ -159,6 +291,14 @@
       return s || null;
     }
     if (!job || !Array.isArray(job.blocks)) return issues;
+    var noted = {};
+    function notLoaded(snap, set, b, a) {
+      if (!snap.partial) return false;
+      var lg = logicalOf(snap, set);
+      if (!lg) return false;
+      if (!noted[set]) { noted[set] = 1; add('info', 'Tabelle „' + lg + '“ (' + set + ') ist noch nicht im Snapshot – Mandant → „Über Connector aktualisieren“, dann wird sie geprüft.', b, a, set); }
+      return true;
+    }
     job.blocks.forEach(function (blk) {
       var acts = blk.actions || [];
       for (var i = 0; i + 1 < acts.length; i += 2) {
@@ -166,8 +306,9 @@
         if (type === 'QueryOData') {
           var snap = snapFor(inp.systemLink); if (!snap) continue;
           var t = typeOfSet(snap, inp.entity);
+          if (!t && notLoaded(snap, inp.entity, blk.id, aid)) continue;
           if (!t) {
-            var guess = snap.types[inp.entity] ? setsOfType(snap, inp.entity) : similar(inp.entity, Object.keys(snap.sets), 3);
+            var guess = snap.types[inp.entity] ? setsOfType(snap, inp.entity) : similar(inp.entity, Object.keys(snap.sets).concat(snap.partial ? (snap.catalog || []).map(plural) : []), 3);
             add('error', 'Entität „' + inp.entity + '“ gibt es in ' + inp.systemLink + ' nicht.' + hint(guess), blk.id, aid, inp.entity);
             continue;
           }
@@ -195,13 +336,14 @@
             var nav = mm.navs[em[1]];
             if (!nav) { add('error', 'expand: Navigation „' + em[1] + '“ gibt es in ' + inp.entity + ' nicht.' + hint(similar(em[1], Object.keys(mm.navs))), blk.id, aid, em[1]); return; }
             var sel = em[2] && /\$select=([^;)]*)/.exec(em[2]);
-            if (sel) { var tm = members(snap, nav[0]); sel[1].split(',').map(function (x) { return x.trim(); }).forEach(function (c) { if (c && !(c in tm.props)) add('error', 'expand ' + em[1] + ': Spalte „' + c + '“ gibt es in ' + nav[0] + ' nicht.' + hint(suggestCol(snap, nav[0], c)), blk.id, aid, c); }); }
+            if (sel && snap.types[nav[0]]) { var tm = members(snap, nav[0]); sel[1].split(',').map(function (x) { return x.trim(); }).forEach(function (c) { if (c && !(c in tm.props)) add('error', 'expand ' + em[1] + ': Spalte „' + c + '“ gibt es in ' + nav[0] + ' nicht.' + hint(suggestCol(snap, nav[0], c)), blk.id, aid, c); }); }
           });
         }
         if (type === 'MaintainOData') {
           var snap2 = snapFor(inp.systemLink); if (!snap2) continue;
           (inp.entities || []).forEach(function (e) {
             var t2 = typeOfSet(snap2, e.entityName);
+            if (!t2 && notLoaded(snap2, e.entityName, blk.id, aid)) return;
             if (!t2) { add('error', 'Entität „' + e.entityName + '“ gibt es in ' + inp.systemLink + ' nicht.' + hint(similar(e.entityName, Object.keys(snap2.sets), 3)), blk.id, aid, e.entityName); return; }
             var m2 = members(snap2, t2);
             (e.keyColumnNames || []).forEach(function (k) { if (!(k in m2.props)) add('error', 'keys: Spalte „' + k + '“ gibt es in ' + e.entityName + ' nicht.' + hint(suggestCol(snap2, t2, k)), blk.id, aid, k); else if (m2.key && k !== m2.key) add('warn', 'keys: „' + k + '“ ist nicht der Primärschlüssel von ' + e.entityName + ' (' + m2.key + ').', blk.id, aid, k); });
@@ -212,6 +354,9 @@
               var rs = /'([A-Za-z_]\w*)\(/.exec(String(r.manualReference || ''));
               if (rs) {
                 var rt = typeOfSet(snap2, rs[1]);
+                if (!rt && snap2.partial && logicalOf(snap2, rs[1])) return;
+                if (nav[0] === 'principal' && /^(systemusers|teams)$/.test(rs[1])) return;
+                if (rt && snap2.partial && !snap2.types[nav[0]] && nav[0] !== rt) return;
                 if (!rt) add('error', 'relations ' + r.navigationProperty + ': Entitätsmenge „' + rs[1] + '“ gibt es nicht.' + hint(setsOfType(snap2, nav[0]).concat(similar(rs[1], Object.keys(snap2.sets), 2))), blk.id, aid, rs[1]);
                 else if (!derivesFrom(snap2, rt, nav[0])) add('error', 'relations ' + r.navigationProperty + ': zeigt auf ' + nav[0] + ', die Referenz verwendet aber „' + rs[1] + '“ (' + rt + ').' + hint(setsOfType(snap2, nav[0])), blk.id, aid, rs[1]);
               }
@@ -429,6 +574,7 @@
 
   var api = {
     parseCsdl: parseCsdl, mergeDefinitions: mergeDefinitions, typeOfSet: typeOfSet, members: members, setsOfType: setsOfType,
+    parseCatalog: parseCatalog, parseDescribe: parseDescribe, mergeDescribe: mergeDescribe, emptySnapshot: emptySnapshot, logicalOf: logicalOf, odataToSql: odataToSql, filterToSql: filterToSql, plural: plural,
     complete: complete, similar: similar, suggestCol: suggestCol, checkJob: checkJob, aiContext: aiContext, describeSet: describeSet, stats: stats, prefixesOf: prefixesOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

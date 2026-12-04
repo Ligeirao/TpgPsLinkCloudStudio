@@ -84,3 +84,45 @@ test('Autovervollständigung mit Metadaten: entity, select, keys, relations, cas
   assert.strictEqual(rel.items[1].lines[0], 'tpgch_project: "\'tpg_projects(\' + TO_STRING(_entity.|) + \')\'"');
   assert.strictEqual(rel.items[0].lines[0], 'ownerid: "\'systemusers(\' + TO_STRING(_entity.|) + \')\'"');
 });
+
+test('Connector-Import: describe und Katalog, teilweiser Snapshot', () => {
+  const d = D.parseDescribe(fx('describe-beispiel.txt'));
+  assert.strictEqual(d.logical, 'tpg_project');
+  assert.strictEqual(d.set, 'tpg_projects');
+  assert.deepStrictEqual(d.cols.tpg_portfolio, { t: 'LOOKUP', lookup: 'tpg_portfolio' });
+  assert.strictEqual(d.cols.tpg_subject.t, 'String');
+  assert.match(d.cols.tpg_projectstatus.opts, /Active \(926720001\)/);
+  const s = D.emptySnapshot('mcp');
+  s.catalog = D.parseCatalog('account,systemuser,tpg_portfolio,tpg_project,tpg_projecttask');
+  D.mergeDescribe(s, d);
+  const m = D.members(s, 'tpg_project');
+  assert.strictEqual(m.key, 'tpg_projectid');
+  assert.strictEqual(m.pname, 'tpg_subject');
+  assert.ok('_tpg_portfolio_value' in m.props && !('tpg_portfolio' in m.props));
+  assert.deepStrictEqual(m.navs.ownerid, ['principal', 0, '_ownerid_value']);
+
+  const y = [
+    'job:', '  id: a', '  name: T', '  description: d', 'blocks:', '  - block: "1"', '    actions:',
+    '      - QueryOData: P', '        system: PPP', '        entity: tpg_projects', '        select: tpg_projectid,tpg_name', '        into: "@P"',
+    '      - QueryOData: T', '        system: PPP', '        entity: tpg_projecttasks', '        into: "@T"',
+    '      - QueryOData: X', '        system: PPP', '        entity: tpg_projekts', '        into: "@X"',
+    '      - MaintainOData: M', '        system: PPP', '        entities:', '          - entity: tpg_projects', '            keys: [tpg_projectid]',
+    '            operations: "@operations"', '            mappings: "@mappings"', '            relations:',
+    '              ownerid: "\'systemusers(\' + TO_STRING(_entity.o) + \')\'"', '              tpg_portfolio: "\'tpg_portfolios(\' + TO_STRING(_entity.p) + \')\'"',
+    '        into: "@R"'
+  ].join('\n');
+  const msgs = D.checkJob(C.yamlToJob(y).job, { PPP: s }).map((i) => i.level + ' ' + i.msg);
+  assert.ok(msgs.some((x) => /^error select: Spalte „tpg_name“.*„tpg_subject“/.test(x)), msgs.join('\n'));
+  assert.ok(msgs.some((x) => /^info Tabelle „tpg_projecttask“ .*noch nicht im Snapshot/.test(x)));
+  assert.ok(msgs.some((x) => /^error Entität „tpg_projekts“.*Meintest du „tpg_projects“/.test(x)));
+  assert.ok(!msgs.some((x) => /relations/.test(x)), 'Relationen auf nicht geladene/Principal-Tabellen nicht bemängeln');
+});
+
+test('Probelauf: QueryOData → Dataverse-SQL', () => {
+  const s = D.emptySnapshot('mcp'); D.mergeDescribe(s, D.parseDescribe(fx('describe-beispiel.txt')));
+  let r = D.odataToSql({ entity: 'tpg_projects', select: 'tpg_projectid,tpg_subject,_tpg_portfolio_value', filter: "'statecode eq 0 and tpg_portfolio ne null and not endswith(tpg_subject,''Test'')'" }, s, 10);
+  assert.strictEqual(r.sql, "SELECT TOP 10 tpg_projectid, tpg_subject, tpg_portfolio FROM tpg_project WHERE statecode = 0 AND tpg_portfolio IS NOT NULL AND NOT tpg_subject LIKE '%Test'");
+  r = D.odataToSql({ entity: 'tpg_projects', filter: "'tpg_project/statecode eq 0'" }, s);
+  assert.strictEqual(r.sql, 'SELECT TOP 10 tpg_projectid, tpg_subject FROM tpg_project');
+  assert.ok(r.notes.some((n) => /Pfad über Navigation/.test(n)));
+});

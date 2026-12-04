@@ -1,0 +1,16 @@
+-- Collection Name: tpg_projects
+-- Synthetischer Ausschnitt im Format von describe('tables/tpg_project') – nur für Tests.
+DESCRIBE TABLE tpg_project (
+  createdby LOOKUP (GUID) (Related table: systemuser; Display name column: createdbyname; display column supports GROUP BY),
+  ownerid OWNER (Display name column: owneridname; Related table type column: owneridtype; display and type columns support GROUP BY),
+  statecode STATE (INT) (Valid Options: Active (0), Inactive (1); Display label column: statecodename; use the stored value for GROUP BY),
+  tpg_portfolio LOOKUP (GUID) (Related table: tpg_portfolio; Display name column: tpg_portfolioname; display column supports GROUP BY),
+  tpg_projectid GUID,
+  tpg_projectstatus CHOICE (Options: Project Created (926720000), Active (926720001); Display label column: tpg_projectstatusname; use the stored value for GROUP BY) (Global option set: tpg_projectstatus),
+  tpg_start DATE ONLY NOT NULL,
+  tpg_subject NVARCHAR(100) NOT NULL,
+  tpg_totalbudget MONEY,
+  tpg_template BIT (False: No (0), True: Yes (1)) (Display label column: tpg_templatename; use the stored value for GROUP BY)
+);
+-- Relationships (join columns; choose INNER or OUTER JOIN for the question):
+-- N:1 tpg_portfolio_tpg_portfolio_tpg_project: tpg_project.tpg_portfolio = tpg_portfolio.tpg_portfolioid

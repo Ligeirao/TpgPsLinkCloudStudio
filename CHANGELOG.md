@@ -2,6 +2,14 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.5.0 – 2026-12-04
+
+- **Dataverse-Connector**: Im Mandanten-Dialog „Über Connector aktualisieren“ lädt das Tabellenverzeichnis und die Spalten der Tabellen aus den Jobs des Mandanten (plus frei wählbare Tabellen oder ganze Präfixe) über den Claude-Connector „Microsoft Dataverse“. Genutzt werden nur die lesenden Tools `describe` und `read_query`.
+- Teilweise geladene Snapshots: Tabellen, die im Verzeichnis existieren, aber noch nicht geladen sind, ergeben einen Hinweis statt eines Fehlers.
+- **Probelauf**: „▶ Probelauf“ in der Editor-Leiste (Cursor in einer QueryOData-Aktion) bzw. im Datenfluss. Übersetzt `select` und einfache Filter (`eq`, `ne`, `gt`…, `and`/`or`/`not`, `null`, `startswith`/`endswith`/`contains`) in Dataverse-SQL, zeigt die ersten 10 Zeilen; die Abfrage ist anpassbar.
+- **Referenzjobs**: Kennzeichnung im Jobbereich. Referenzjobs werden nicht gegen Dataverse geprüft und dienen dem KI-Assistenten als Vorlage für Muster und Aktionen (nicht für Feldnamen).
+- Dialoge scrollen bei langem Inhalt, die Knöpfe bleiben sichtbar.
+
 ## 1.4.0 – 2026-12-03
 
 - **Mandanten** als oberste Ebene: Jobliste Mandant → Masterjob → Subjobs. Jeder Mandant hat eigene Systemlinks (z. B. PPP = Dataverse mit Umgebungs-URL, SAP). Job-Zuordnung über „Mandant“ im Jobbereich; Subjobs ziehen mit. ZIP-Export legt einen Ordner je Mandant an.
