@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.7.0 – 2026-12-04
+
+- **KI-Assistent mit Dataverse-Zugriff**: Hat der Job einen Mandanten mit Dataverse-Connector, bekommt der Assistent drei lesende Werkzeuge: Tabellen suchen, Tabelle beschreiben (Spalten, Lookups, Auswahlwerte) und Daten abfragen (Dataverse-SQL, höchstens 100 Zeilen). Damit kann er z. B. alle Projekte auflisten und beim Erstellen von Jobs echte Spaltennamen verwenden.
+- Im Chat steht vor jeder Antwort, welche Tabellen beschrieben und welche Abfragen ausgeführt wurden.
+- Beschriebene Tabellen landen automatisch im Metadaten-Snapshot des Mandanten und werden ab dann für Prüfung und Vorschläge genutzt.
+
 ## 1.6.0 – 2026-12-04
 
 - **Connector pro Mandant**: Je Dataverse-Systemlink wählbar, welcher Claude-Connector die Umgebung bedient (z. B. ein eigener Custom Connector je Kunde). Die Auswahl zeigt, ob der Connector verbunden ist.

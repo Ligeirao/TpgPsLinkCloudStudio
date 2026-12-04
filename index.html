@@ -577,6 +577,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 .md table { border-collapse: collapse; font-size: 12px; display: block; overflow-x: auto; }
 .md th, .md td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
 .md > :first-child { margin-top: 0; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; font: 11.5px/1.4 var(--f-mono); color: var(--muted); }
+.steps:empty { display: none; }
+.steps li::before { content: "↳ "; color: var(--accent); }
 .suggest { display: flex; flex-wrap: wrap; gap: 6px; }
 .suggest button { border: 1px solid var(--line-strong); background: var(--panel); border-radius: 14px; padding: 4px 10px; cursor: pointer; font-size: 12.5px; }
 .suggest button:hover { border-color: var(--accent); }
@@ -615,7 +618,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-04 20:10 UTC">v1.6.0</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-04 21:01 UTC">v1.7.0</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -3508,6 +3511,7 @@ function mdRender(target, text) {
   if (!window.marked || !window.DOMPurify) target.textContent = text;
   $$('a', target).forEach(function (a) { if (!/^https:\/\//.test(a.getAttribute('href') || '')) a.removeAttribute('href'); else a.setAttribute('target', '_blank'); });
 }
+var SUGGEST_DV = ['Liste alle aktiven Projekte mit Id und Name auf.', 'Welche Spalten hat die Tabelle tpg_project?', 'Erstelle einen Block, der alle aktiven Projekte mit Id und Name lädt.'];
 var SUGGEST = ['Was macht dieser Job in 5 Sätzen?', 'Welche Entitäten werden geschrieben und unter welchen Bedingungen?', 'Welche SendMail-Aktionen sind Debug-Mails und könnten raus?', 'Wo könnte der Job fehlschlagen oder Daten doppelt anlegen?', 'Welche Abfragen werden mehrfach ausgeführt?'];
 function renderChat() {
   var host = $('#chat'); host.textContent = '';
@@ -3515,7 +3519,7 @@ function renderChat() {
     host.appendChild(el('p', { cls: 'note', text: S.current ? 'Claude bekommt das YAML inklusive Kommentaren, die statische Analyse und auf Wunsch die Subjobs. Vorschläge:' : 'Wähle zuerst einen Job.' }));
     if (S.current) {
       var sg = el('div', { cls: 'suggest' });
-      SUGGEST.forEach(function (q) { sg.appendChild(el('button', { type: 'button', text: q, onclick: function () { $('#askInput').value = q; ask(); } })); });
+      (tenantOf(S.current) && dvLinks(tenantOf(S.current)).length ? SUGGEST_DV.concat(SUGGEST.slice(0, 3)) : SUGGEST).forEach(function (q) { sg.appendChild(el('button', { type: 'button', text: q, onclick: function () { $('#askInput').value = q; ask(); } })); });
       host.appendChild(sg);
     }
     return;
@@ -3523,7 +3527,9 @@ function renderChat() {
   S.chat.forEach(function (m) {
     var body = el('div', { cls: 'body' + (m.role === 'assistant' ? ' md' : '') });
     if (m.role === 'assistant') { mdRender(body, m.content || '…'); addYamlBars(body); } else body.textContent = m.content;
-    host.appendChild(el('div', { cls: 'msg ' + m.role }, [el('span', { cls: 'who', text: m.role === 'user' ? 'Du' : 'Claude' }), body]));
+    var stepsEl = null;
+    if (m.role === 'assistant') { stepsEl = el('ul', { cls: 'steps' }); (m.steps || []).forEach(function (t) { stepsEl.appendChild(el('li', { text: t })); }); m.stepsEl = stepsEl; }
+    host.appendChild(el('div', { cls: 'msg ' + m.role }, [el('span', { cls: 'who', text: m.role === 'user' ? 'Du' : 'Claude' }), stepsEl, body]));
     m.el = body;
   });
   host.parentElement.scrollTop = host.parentElement.scrollHeight;
@@ -3549,15 +3555,93 @@ function ask() {
     $('#askInput').value = '';
     renderChat();
     var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
-    sample(input, { signal: ctl.signal, cache: false, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } })
-      .then(function (r) { am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : ''); renderChat(); },
+    var dv = dvToolsFor(S.current, am);
+    var toolsP = dv ? (sample.limits ? sample.limits().catch(function () { return {}; }) : Promise.resolve({})) : Promise.resolve({});
+    toolsP.then(function (lim) {
+      var opts = { signal: ctl.signal, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } };
+      if (dv && lim && lim.tools) {
+        opts.tools = dv.tools.slice(0, lim.tools.maxCount || 3);
+        var hint = dv.hint;
+        if (typeof input === 'string') input = input + '\n\n' + hint;
+        else input[input.length - 1] = { role: 'user', content: input[input.length - 1].content + '\n\n' + hint };
+      } else {
+        opts.cache = false;
+        if (dv) am.steps = ['Werkzeuge für Dataverse sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten.'];
+      }
+      return sample(input, opts);
+    })
+      .then(function (r) { am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : ''); if (dv) dv.finish(); renderChat(); },
         function (e) {
-          am.content = (e && e.text ? e.text + '\n\n' : '') + '_' + (e && e.code === 'not_granted' ? 'Zugriff auf Claude wurde nicht erlaubt.' : e && e.code === 'rate_limited' ? 'Zu viele Anfragen – bitte kurz warten.' : e && e.code === 'aborted' ? 'Abgebrochen.' : 'Anfrage fehlgeschlagen (' + (e && e.code || 'Fehler') + ').') + '_';
+          am.content = (e && e.text ? e.text + '\n\n' : '') + '_' + (e && e.code === 'not_granted' ? 'Zugriff auf Claude wurde nicht erlaubt.' : e && e.code === 'rate_limited' ? 'Zu viele Anfragen – bitte kurz warten.' : e && (e.code === 'aborted' || e.code === 'cancelled') ? 'Abgebrochen.' : e && e.code === 'tools_unavailable' ? 'Werkzeuge sind in dieser Ansicht nicht verfügbar.' : 'Anfrage fehlgeschlagen (' + (e && e.code || 'Fehler') + ').') + '_';
           if (e && e.code === 'not_granted') $('#aiUnavailable').hidden = false;
           renderChat();
         })
       .then(function () { S.aiBusy = null; aiBusy(false); });
   });
+}
+/* Dataverse-Werkzeuge für den KI-Assistenten (nur lesend) */
+function dvToolsFor(jobId, am) {
+  var tid = tenantOf(jobId); if (!tid) return null;
+  var links = dvLinks(tid).filter(function (l) { return l.connector; });
+  if (!links.length) return null;
+  var byName = {}; links.forEach(function (l) { byName[l.name] = l; });
+  var def = links[0], changed = {};
+  function linkOf(input) { var n = input && input.system ? String(input.system) : def.name; var l = byName[n]; if (!l) throw new Error('Unbekannter Systemlink „' + n + '“. Verfügbar: ' + Object.keys(byName).join(', ')); return l; }
+  function step(t) { am.steps = (am.steps || []).concat(t); if (am.stepsEl) am.stepsEl.appendChild(el('li', { text: t })); }
+  function cut(str, n) { str = String(str); return str.length > n ? str.slice(0, n) + '\n… (gekürzt)' : str; }
+  var sysProp = { type: 'string', description: 'Systemlink des Mandanten, Standard ' + def.name + (links.length > 1 ? ' (verfügbar: ' + links.map(function (l) { return l.name; }).join(', ') + ')' : '') };
+  var tools = [
+    { name: 'dataverse_describe', description: 'Beschreibt eine Dataverse-Tabelle der Umgebung dieses Mandanten: Entitätsmenge (für QueryOData/MaintainOData), Primärschlüssel, alle Spalten mit Typ, Lookups mit Zieltabelle und Auswahlwerten. Immer aufrufen, bevor du Spaltennamen verwendest.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Logischer Tabellenname, z. B. tpg_project (nicht die Plural-Entitätsmenge)' }, system: sysProp }, required: ['table'] },
+      execute: function (input, ctx) {
+        var l = linkOf(input), t = String(input.table || '').trim().toLowerCase().replace(/^tables\//, '');
+        var key = snapKey(tid, l.name), snap0 = S.snaps[key];
+        if (snap0 && !snap0.types[t]) { var lg = D.logicalOf(snap0, t); if (lg) t = lg; }
+        step('Tabelle ' + t + ' beschreiben (' + l.connector + ')');
+        return mcpCall(l.connector, 'describe', { path: 'tables/' + t }).then(function (p) {
+          var txt = payloadText(p), d;
+          try { d = D.parseDescribe(txt); } catch (e) { return cut(txt, 12000); }
+          var snap = S.snaps[key] || (S.snaps[key] = D.emptySnapshot('mcp'));
+          D.mergeDescribe(snap, d); changed[key] = { l: l, snap: snap };
+          var cols = Object.keys(d.cols).map(function (n) { var c = d.cols[n]; return n + ' ' + (c.lookup !== undefined ? 'LOOKUP→' + (c.lookup || '?') + ' (OData: _' + n + '_value, Navigation ' + n + ')' : c.t) + (c.opts ? ' [' + c.opts + ']' : '') + (c.req ? ' NOT NULL' : ''); });
+          var tt = snap.types[d.logical];
+          return cut('Tabelle ' + d.logical + ' · Entitätsmenge (OData): ' + (d.set || '?') + ' · Primärschlüssel: ' + (tt.key || '?') + (tt.pname ? ' · Primärname' + (tt.pnameGuess ? ' (vermutet)' : '') + ': ' + tt.pname : '') + '\nSpalten:\n' + cols.join('\n'), 30000);
+        }, function (e) { throw new Error(mcpErrText(e, l.connector)); });
+      } },
+    { name: 'dataverse_query', description: 'Führt eine lesende Dataverse-SQL-Abfrage aus (nur SELECT mit expliziten Spalten, TOP, WHERE, ORDER BY, JOIN, GROUP BY; keine Subqueries, kein DISTINCT, kein CASE) und liefert die Zeilen als JSON. Tabellen mit logischem Namen (tpg_project), Lookups ohne _value (tpg_portfolio).',
+      inputSchema: { type: 'object', properties: { sql: { type: 'string', description: 'SELECT-Abfrage in Dataverse-SQL' }, top: { type: 'integer', description: 'Maximale Zeilen, höchstens 100 (Standard 50)' }, system: sysProp }, required: ['sql'] },
+      execute: function (input) {
+        var l = linkOf(input), sql = String(input.sql || '').trim();
+        if (!/^select\s/i.test(sql) || /;\s*\S/.test(sql)) throw new Error('Nur eine einzelne SELECT-Abfrage ist erlaubt.');
+        var top = Math.max(1, Math.min(Number(input.top) || 50, 100));
+        step('Abfrage: ' + sql.slice(0, 140));
+        return mcpCall(l.connector, 'read_query', { querytext: sql, top: top }).then(function (p) {
+          var rows = Array.isArray(p) ? p : p;
+          var out = JSON.stringify(rows);
+          if (out.length > 30000 && Array.isArray(rows)) { var n = rows.length; while (out.length > 30000 && n > 1) { n = Math.floor(n * 0.7); out = JSON.stringify(rows.slice(0, n)); } return { rows: rows.slice(0, n), hinweis: 'Gekürzt auf ' + n + ' von ' + rows.length + ' Zeilen' }; }
+          return Array.isArray(rows) ? { anzahl: rows.length, rows: rows } : cut(payloadText(p), 30000);
+        }, function (e) { throw new Error(mcpErrText(e, l.connector)); });
+      } },
+    { name: 'dataverse_search', description: 'Sucht Tabellen der Umgebung nach Stichwort (Anzeigename oder logischer Name) und liefert Pfade wie tables/tpg_project. Nutzen, wenn der logische Tabellenname unbekannt ist.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Stichwort, z. B. Projekt, Aufgabe, Portfolio' }, system: sysProp }, required: ['query'] },
+      execute: function (input) {
+        var l = linkOf(input), q = String(input.query || '').trim();
+        step('Tabellen suchen: ' + q);
+        return mcpCall(l.connector, 'search', { query: q, limit: 15 }).then(function (p) { return cut(payloadText(p), 12000); }, function (e) { throw new Error(mcpErrText(e, l.connector)); });
+      } }
+  ];
+  return {
+    tools: tools,
+    hint: 'Du hast lesende Werkzeuge für die Dataverse-Umgebung dieses Mandanten (Systemlinks: ' + links.map(function (l) { return l.name; }).join(', ') + '). Nutze dataverse_describe, bevor du Entitäten oder Spalten in einem Job verwendest, und dataverse_query, wenn nach Daten gefragt ist oder du einen Filter prüfen willst. Zeige Datenergebnisse als Markdown-Tabelle. Rate keine Spaltennamen. In QueryOData/MaintainOData verwendest du die Entitätsmenge (Plural) und für Lookups _spalte_value bzw. die Navigation.',
+    finish: function () {
+      Object.keys(changed).forEach(function (key) {
+        var c = changed[key];
+        if (!c.snap.catalog || !c.snap.catalog.length) c.snap.partial = true;
+        c.snap.url = c.snap.url || c.l.url || '';
+        storeSnapshot(tid, c.l.name, c.snap).then(function () { renderJobs(); reparse(); }, function () {});
+      });
+    }
+  };
 }
 function renderDoc() {
   var host = $('#docOut');
