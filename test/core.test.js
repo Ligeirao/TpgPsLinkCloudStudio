@@ -85,3 +85,21 @@ test('Autovervollständigung: Aktionen, Felder (Pflicht/optional), Werte', () =>
   assert.strictEqual(C.complete('job:\n  ', 1, 2, ctx).items.map((i) => i.label).join(), 'id,name,description');
   assert.strictEqual(C.complete(text, 2, 6, ctx), null); // innerhalb eines Werts ohne Katalog
 });
+
+test('Subjob-Dokumente werden zu einem Job zusammengeführt', () => {
+  const master = C.newJobYaml('M').replace('run: start', 'run: sub1');
+  const sub = C.newSubjobYaml('S', 'sub1');
+  assert.equal(C.docKind(master), 'job');
+  assert.equal(C.docKind(sub), 'sub');
+  assert.equal(C.subjobName(sub), 'S');
+  assert.deepEqual(C.yamlToBlocks(sub).issues, []);
+  const r = C.combineJobs([{ key: 'm', text: master }, { key: 's', text: sub }]);
+  assert.deepEqual(r.job.blocks.map(b => b.id), ['1', 'start', 'sub1']);
+  assert.equal(r.issues.filter(i => i.level === 'error').length, 0);
+  const d = C.combineJobs([{ key: 'm', text: master }, { key: 's', text: sub.replace('block: sub1', 'block: start') }]);
+  assert.ok(d.issues.some(i => i.key === 's' && /doppelt/.test(i.msg)));
+  assert.ok(d.issues.some(i => i.key === 'm' && /sub1/.test(i.msg)));
+  const conv = C.toSubjobYaml(C.newJobYaml('Alt'), 'Alt');
+  assert.equal(C.docKind(conv), 'sub');
+  assert.deepEqual(C.yamlToBlocks(conv).issues, []);
+});

@@ -17,7 +17,7 @@
   /* ------------------------------------------------------------------ */
   /* YAML model -> JSON                                                  */
   /* ------------------------------------------------------------------ */
-  function modelToJob(model) {
+  function modelToJob(model, opts) {
     var issues = [];
     function add(level, msg, loc) { issues.push(Object.assign({ level: level, msg: msg }, loc || {})); }
 
@@ -50,8 +50,16 @@
     var blocks = [];
     if (!Array.isArray(model.blocks) || !model.blocks.length) {
       add('error', '„blocks:“ braucht mindestens einen Block.');
-    } else {
-      model.blocks.forEach(function (b, bi) {
+    } else blocks = convertBlocks(model.blocks, add);
+
+    var job = { metadata: meta, blocks: blocks };
+    if (!opts || opts.semantic !== false) semanticChecks(job, add);
+    return { job: job, issues: issues };
+  }
+
+  function convertBlocks(list, add) {
+    var blocks = [];
+      list.forEach(function (b, bi) {
         if (!isObj(b)) { add('error', 'Block Nr. ' + (bi + 1) + ' ist kein Objekt.', { bi: bi }); return; }
         var bid = b.block;
         if (bid === undefined || bid === null || bid === '') { add('error', 'Block Nr. ' + (bi + 1) + ': „block:“ (ID) fehlt.', { bi: bi }); bid = '?' + bi; }
@@ -71,11 +79,99 @@
         }
         blocks.push({ id: bid, actions: acts });
       });
-    }
+    return blocks;
+  }
 
-    var job = { metadata: meta, blocks: blocks };
-    semanticChecks(job, add);
-    return { job: job, issues: issues };
+  /* Subjob-Dokumente: nur Blöcke, ohne job:/blocks: ------------------- */
+  var JOBDOC_RE = /^(job|blocks)\s*:/m, SUBDOC_RE = /^\s*-\s+block\s*:/m;
+  function docKind(text) {
+    text = String(text || '');
+    if (JOBDOC_RE.test(text)) return 'job';
+    return SUBDOC_RE.test(text) ? 'sub' : 'job';
+  }
+  function subjobName(text) {
+    var m = /^#\s*Subjob\s*:\s*(.+?)\s*$/m.exec(String(text || ''));
+    if (m) return m[1];
+    var b = /^\s*-\s+block\s*:\s*["']?([^"'#\n]*?)["']?\s*(#.*)?$/m.exec(String(text || ''));
+    return b && b[1] ? 'Subjob ' + b[1] : '';
+  }
+  function yamlToBlocks(text) {
+    var p = parseYaml(text), issues = [];
+    function add(level, msg, loc) { issues.push(Object.assign({ level: level, msg: msg }, loc || {})); }
+    if (p.error) return { blocks: null, issues: [p.error] };
+    var m = p.model;
+    if (isObj(m) && ('job' in m || 'blocks' in m)) { add('error', 'Ein Subjob enthält nur Blöcke – „job:“ und „blocks:“ gehören in den Masterjob.'); return { blocks: null, issues: issues }; }
+    if (isObj(m) && 'block' in m) m = [m];
+    if (!Array.isArray(m) || !m.length) { add('error', 'Ein Subjob braucht mindestens einen Block („- block: …“ mit „actions:“).'); return { blocks: null, issues: issues }; }
+    var blocks = convertBlocks(m, add);
+    semanticChecks({ blocks: blocks }, add, { local: true });
+    return { blocks: blocks, issues: issues };
+  }
+  /**
+   * Masterjob + Subjob-Dokumente zu einem Job zusammenführen.
+   * parts: [{key, text}], der erste ist der Masterjob. Blöcke der Subjobs werden in
+   * dieser Reihenfolge angehängt. Issues tragen key = Dokument, in dem sie liegen.
+   */
+  function combineJobs(parts) {
+    var issues = [], owner = {}, blocks = [], ownerAt = [], meta = null, fatal = false;
+    parts.forEach(function (pt, pi) {
+      var r;
+      if (pi === 0) {
+        var p = parseYaml(pt.text);
+        if (p.error) { r = { issues: [p.error], blocks: null }; }
+        else { var mj = modelToJob(p.model, { semantic: false }); r = { issues: mj.issues, blocks: mj.job ? mj.job.blocks : null }; if (mj.job) meta = mj.job.metadata; }
+      } else {
+        var p2 = parseYaml(pt.text);
+        if (p2.error) r = { issues: [p2.error], blocks: null };
+        else {
+          var tmp = [];
+          var m = p2.model;
+          if (isObj(m) && 'block' in m) m = [m];
+          if (isObj(m) && ('job' in m || 'blocks' in m)) tmp.push({ level: 'error', msg: 'Ein Subjob enthält nur Blöcke – „job:“ und „blocks:“ gehören in den Masterjob.' });
+          else if (!Array.isArray(m) || !m.length) tmp.push({ level: 'error', msg: 'Ein Subjob braucht mindestens einen Block.' });
+          var bl = tmp.length ? null : convertBlocks(m, function (level, msg, loc) { tmp.push(Object.assign({ level: level, msg: msg }, loc || {})); });
+          r = { issues: tmp, blocks: bl };
+        }
+      }
+      r.issues.forEach(function (i) { i.key = pt.key; issues.push(i); });
+      if (!r.blocks) { fatal = true; return; }
+      r.blocks.forEach(function (b) { blocks.push(b); ownerAt.push(pt.key); if (!(b.id in owner)) owner[b.id] = pt.key; });
+    });
+    var job = meta ? { metadata: meta, blocks: blocks } : null;
+    semanticChecks({ blocks: blocks }, function (level, msg, loc) {
+      var k = loc && loc.bi !== undefined ? ownerAt[loc.bi] : (loc && loc.block !== undefined ? owner[loc.block] : parts[0].key);
+      var l = Object.assign({}, loc || {}); delete l.bi;
+      issues.push(Object.assign({ level: level, msg: msg, key: k }, l));
+    });
+    return { job: fatal ? null : job, issues: issues, owner: owner };
+  }
+  /** Eigenständigen Job (mit job:/blocks:) textlich in ein Subjob-Dokument umwandeln. */
+  function toSubjobYaml(text, name) {
+    var lines = String(text).split('\n'), out = [], skip = false;
+    lines.forEach(function (l) {
+      if (/^job\s*:/.test(l)) { skip = true; return; }
+      if (skip) { if (/^\S/.test(l) && !/^#/.test(l)) skip = false; else return; }
+      if (/^blocks\s*:/.test(l)) return;
+      out.push(l);
+    });
+    while (out.length && /^\s*$/.test(out[0])) out.shift();
+    var head = ['# Subjob: ' + (name || 'Subjob'), '# Enthält nur Blöcke. Beim Export werden sie in das JSON des Masterjobs eingefügt.', ''];
+    out = out.filter(function (l, i) { return !(i < 3 && /^#\s*Subjob\s*:/.test(l)); });
+    return head.concat(out).join('\n');
+  }
+  function newSubjobYaml(name, blockId) {
+    return [
+      '# Subjob: ' + (name || 'Neuer Subjob'),
+      '# Enthält nur Blöcke. Beim Export werden sie in das JSON des Masterjobs eingefügt.',
+      '# Aufruf aus dem Master z. B. mit:  - ExecuteBlock: C_' + (blockId || 'subjob') + '  /  run: ' + (blockId || 'subjob'),
+      '',
+      '  - block: ' + (blockId || 'subjob'),
+      '    actions:',
+      '      - Query: Q_Start',
+      '        query: SELECT 1 AS x',
+      '        into: "@Start"',
+      ''
+    ].join('\n');
   }
 
   function convertAction(a, bid, ai, add) {
@@ -272,12 +368,13 @@
     return null;
   }
 
-  function semanticChecks(job, add) {
+  function semanticChecks(job, add, opts) {
     var ids = {};
-    job.blocks.forEach(function (b) {
-      if (ids[b.id]) add('error', 'Block-ID „' + b.id + '“ ist doppelt vergeben.', { block: b.id });
+    job.blocks.forEach(function (b, bi) {
+      if (ids[b.id]) add('error', 'Block-ID „' + b.id + '“ ist doppelt vergeben' + (opts && opts.local ? '' : ' (Block-IDs gelten im ganzen Job inkl. Subjobs)') + '.', { block: b.id, bi: bi });
       ids[b.id] = 1;
     });
+    if (opts && opts.local) return;
     job.blocks.forEach(function (b) {
       var seen = {};
       for (var i = 0; i < b.actions.length; i += 2) {
@@ -720,7 +817,7 @@
   function dashContext(lines, dashLn) {
     var ind = indentOf(lines[dashLn]);
     var p = parentLine(lines, dashLn, ind);
-    if (p < 0) return null;
+    if (p < 0) return docKind(lines.join('\n')) === 'sub' ? 'blocks' : null;
     var m = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(lines[p]);
     return m ? m[1] : null;
   }
@@ -820,7 +917,8 @@
     FIELDS: FIELDS, complete: complete,
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
     analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
-    SNIPPETS: SNIPPETS, newJobYaml: newJobYaml
+    SNIPPETS: SNIPPETS, newJobYaml: newJobYaml,
+    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, newSubjobYaml: newSubjobYaml
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSCore = api;

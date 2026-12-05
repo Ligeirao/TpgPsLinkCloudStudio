@@ -2,6 +2,15 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.9.0 – 2026-12-05
+
+- **Ein Job = ein JSON, auch mit Subjobs.** Ein Subjob ist jetzt ein eigenes Dokument, das nur Blöcke enthält (`  - block: …`), ohne `job:` und `blocks:`, Name im Kopfkommentar `# Subjob: …`. Beim Export werden die Blöcke aller Subjobs an die des Masterjobs angehängt: ein JSON für den gesamten Job.
+- Prüfung über den ganzen Job: Block-IDs müssen jobweit eindeutig sein, `ExecuteBlock`/`If`/`For` finden Blöcke in Master und Subjobs. Fehler in anderen Teilen des Jobs werden mit Link „öffnen“ angezeigt.
+- JSON-Tab zeigt immer das Gesamt-JSON, auch wenn ein Subjob geöffnet ist. Ein Subjob ohne Masterjob erzeugt kein JSON.
+- Neu: „+ Subjob“ legt einen Subjob unter dem aktuellen Job an. „In Subjob umwandeln“ macht aus einem bisherigen eigenständigen Job mit Master einen Block-Subjob (Kommentare bleiben).
+- Export (JSON, ZIP, lokaler Ordner): ein JSON pro Masterjob, YAML je Dokument unter `yaml/<Masterjob>/`.
+- Autovervollständigung schlägt bei `run:`/`then:`/`do:` auch Blöcke aus den anderen Teilen des Jobs vor. Der KI-Assistent kennt das Subjob-Format.
+
 ## 1.8.0 – 2026-12-05
 
 - **Desktop-App**: In der Claude-Desktop-App erscheint oben „Als App installieren“. Das Studio läuft dann in einem eigenen Fenster mit eigenem Icon und voller Funktion (gemeinsamer Speicher, KI, Connectors).

@@ -6,7 +6,17 @@ Ein Studio im Browser, in dem man TPG-PSLink-Jobs in einer lesbaren YAML-Notatio
 
 - **YAML-Editor** mit Syntaxhervorhebung, Einklappen, Suche und Vorlagen für alle Aktionstypen.
 - **Kommentare** mit `#`. Mit Strg+/ (Mac: Cmd+/) kommentierst du markierte Zeilen aus oder wieder ein. Eine auskommentierte Aktion wird nicht exportiert.
-- **Struktur Masterjob → Subjobs**: Jedem Job kannst du einen Masterjob zuordnen. Ein Ablaufbaum zeigt, welche Blöcke über `ExecuteBlock`, `If` und `For` aufgerufen werden.
+- **Struktur Masterjob → Subjobs, ein JSON**: Ein Subjob ist ein eigenes Dokument mit nur Blöcken (ohne `job:`/`blocks:`), das einem Masterjob zugeordnet ist. Beim Export entsteht ein JSON für den ganzen Job: die Blöcke der Subjobs werden an die des Masterjobs angehängt. Ein Ablaufbaum zeigt, welche Blöcke über `ExecuteBlock`, `If` und `For` aufgerufen werden.
+
+  ```yaml
+  # Subjob: 910 - Projekte laden
+    - block: laden
+      actions:
+        - QueryOData: ODATA_Projekte
+          system: PPP
+          entity: tpg_projects
+          into: "@Projekte"
+  ```
 - **Prüfung** gegen das Schema in [`schema/pslink-job.schema.json`](schema/pslink-job.schema.json): Pflichtfelder, Datentypen, `@`-Parameter und Verweise auf Blöcke. Solange es Fehler gibt, ist der Export gesperrt. Jeder Fehler springt per Klick in die betroffene Zeile.
 - **Datenfluss**: welche Entitäten gelesen und geschrieben werden, welche SAP-RFCs und Mails es gibt, wo jeder Parameter gesetzt und gelesen wird.
 - **Import und Export**: JSON-Dateien werden beim Import automatisch in YAML übersetzt. Exportieren kannst du das JSON eines Jobs oder ein ZIP mit JSON, YAML und Dokumentation für einen oder alle Jobs.

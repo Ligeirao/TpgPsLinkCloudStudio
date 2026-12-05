@@ -87,6 +87,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .jobrow.active { background: var(--panel); border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
 .jobrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jobrow .role { font: 500 10px/1 var(--f-mono); color: var(--muted); border: 1px solid var(--line-strong); border-radius: 3px; padding: 2px 4px; }
+.jobrow .role.sub { border-style: dashed; }
 .kids { margin-left: 14px; border-left: 1px dashed var(--line-strong); padding-left: 4px; }
 .tgroup { margin-top: 6px; }
 .tgroup + .tgroup { margin-top: 12px; }
@@ -201,6 +202,7 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .issue .lv { font: 600 10px/1.9 var(--f-mono); text-transform: uppercase; letter-spacing: .06em; }
 .issue.error .lv { color: var(--err); } .issue.warn .lv { color: var(--warn); } .issue.info .lv { color: var(--muted); }
 .issue .lnno { color: var(--faint); font: 11px var(--f-mono); }
+.blocked.fam { background: var(--info-soft); color: var(--ink); font-weight: 400; }
 .okbox { margin: 14px; padding: 14px; border-radius: var(--r); background: var(--info-soft); display: grid; gap: 4px; }
 .okbox b { color: var(--ok); }
 
@@ -321,6 +323,10 @@ table.t td.link { cursor: pointer; color: var(--accent); }
             <label for="selMaster">Masterjob
               <select id="selMaster"></select>
             </label>
+            <div class="row">
+              <button class="btn sm ghost" type="button" id="btnSub" title="Neuen Subjob (nur Blöcke) unter diesem Job anlegen">+ Subjob</button>
+              <button class="btn sm ghost" type="button" id="btnToSub" hidden title="job:/blocks: entfernen – die Blöcke gehen dann im JSON des Masterjobs auf">In Subjob umwandeln</button>
+            </div>
             <div class="row">
               <button class="btn sm ghost" type="button" id="btnDup">Duplizieren</button>
               <button class="btn sm ghost danger" type="button" id="btnDel">Löschen</button>
@@ -619,9 +625,41 @@ function pickInitial() {
 }
 function jobName(id) {
   var j = S.jobs[id]; if (!j) return '';
+  if (C.docKind(j.yaml) === 'sub') return C.subjobName(j.yaml) || 'Unbenannter Subjob';
   var m = /^\s{2}name:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)'|(.+?))\s*$/m.exec(j.yaml);
   var n = m ? (m[1] !== undefined ? m[1].replace(/\\"/g, '"') : m[2] !== undefined ? m[2].replace(/''/g, "'") : m[3]) : '';
   return n || 'Unbenannter Job';
+}
+/* Master + Subjobs = ein Job (ein JSON) */
+function textOf(id) { return S.jobs[id] ? S.jobs[id].yaml : ''; }
+function isSub(id) { return !!S.jobs[id] && C.docKind(textOf(id)) === 'sub'; }
+function validMaster(id) { var m = S.jobs[id] && S.jobs[id].master; return m && m !== id && S.jobs[m] && tenantOf(m) === tenantOf(id) ? m : ''; }
+function comboRoot(id) {
+  var seen = {};
+  while (isSub(id) && validMaster(id) && !seen[id]) { seen[id] = 1; id = validMaster(id); }
+  return id;
+}
+function subsOf(root) {
+  var out = [], seen = {}; seen[root] = 1;
+  (function walk(id) {
+    sortedIds().forEach(function (k) { if (!seen[k] && validMaster(k) === id && isSub(k)) { seen[k] = 1; out.push(k); walk(k); } });
+  })(root);
+  return out;
+}
+function familyOf(id) { var r = comboRoot(id); return [r].concat(subsOf(r)); }
+function buildCombined(root) {
+  return C.combineJobs([root].concat(subsOf(root)).map(function (k) { return { key: k, text: textOf(k) }; }));
+}
+/** Export eines Dokuments: Subjobs gehen im Masterjob auf. */
+function exportOf(id) {
+  var root = comboRoot(id);
+  if (isSub(root)) return { orphan: true, root: root };
+  var c = buildCombined(root);
+  return { root: root, job: c.job, ok: !!c.job && !c.issues.some(function (i) { return i.level === 'error'; }), issues: c.issues, subs: subsOf(root) };
+}
+function blocksOf(id) {
+  if (isSub(id)) { var b = C.yamlToBlocks(S.jobs[id].yaml); return b.blocks || []; }
+  var r = C.yamlToJob(S.jobs[id].yaml); return r.job ? r.job.blocks : [];
 }
 function sortedIds() { return Object.keys(S.jobs).sort(function (a, b) { return jobName(a).localeCompare(jobName(b), 'de', { numeric: true }); }); }
 
@@ -682,6 +720,7 @@ function initEditor() {
 function hintContext(text) {
   var ctx = { blocks: [], params: [], systems: [], entities: [] }, seen = {};
   C.indexLines(text).blocks.forEach(function (b) { if (b.id) ctx.blocks.push(b.id); });
+  if (S.current) familyOf(S.current).forEach(function (k) { if (k !== S.current) C.indexLines(S.jobs[k].yaml).blocks.forEach(function (b) { if (b.id && ctx.blocks.indexOf(b.id) < 0) ctx.blocks.push(b.id); }); });
   function add(arr, v) { var k = arr === ctx.params ? 'p' + v : arr === ctx.systems ? 's' + v : 'e' + v; if (!seen[k]) { seen[k] = 1; arr.push(v); } }
   var m, re = /@([A-Za-z_]\w*)/g;
   while ((m = re.exec(text))) add(ctx.params, m[1]);
@@ -767,19 +806,38 @@ function selectJob(id) {
 /* ------------------------------------------------------------------ */
 function reparse() {
   if (!S.current) return;
-  var text = editor.getValue();
-  var r = C.yamlToJob(text);
-  var an = r.job ? C.analyzeJob(r.job) : null;
-  var issues = r.issues.slice();
-  if (an && !r.issues.some(function (i) { return i.level === 'error'; })) issues = issues.concat(an.issues);
-  var index = C.indexLines(text);
+  var text = editor.getValue(), me = S.current;
+  var index = C.indexLines(text), lines = text.split('\n');
+  var sub = C.docKind(text) === 'sub', root = comboRoot(me), fam = null, owner = {};
+  var job, issues, an, extra = [];
+  if (sub && isSub(root)) {
+    // Subjob ohne Masterjob: nur für sich prüfen, kein JSON
+    var rb = C.yamlToBlocks(text);
+    issues = rb.issues.slice();
+    job = rb.blocks ? { metadata: { id: '', name: jobName(me), description: '' }, blocks: rb.blocks } : null;
+    an = job ? C.analyzeJob(job) : null;
+    extra.push({ level: 'error', msg: 'Dieser Subjob ist keinem Masterjob zugeordnet. Links unter „Masterjob“ einen wählen – erst dann entsteht ein JSON.', line: 1 });
+  } else {
+    var c = buildCombined(root);
+    fam = { root: root, subs: subsOf(root) };
+    owner = c.owner;
+    job = c.job;
+    issues = c.issues.filter(function (i) { return i.key === me; });
+    var foreign = c.issues.filter(function (i) { return i.key !== me && i.level !== 'info'; });
+    var allOk = !c.issues.some(function (i) { return i.level === 'error'; });
+    an = job ? C.analyzeJob(job) : null;
+    if (an && allOk) an.issues.forEach(function (i) { var k = i.block !== undefined && owner[i.block] ? owner[i.block] : root; if (k === me) issues.push(i); });
+    foreign.forEach(function (i) { extra.push(Object.assign({}, i, { other: i.key, msg: i.msg })); });
+    if (!sub && validMaster(me) && root === me) extra.push({ level: 'info', msg: 'Dieser Job hat einen Masterjob, enthält aber eigene „job:“/„blocks:“-Abschnitte und wird deshalb als eigenes JSON exportiert. Mit „In Subjob umwandeln“ werden seine Blöcke Teil des Master-JSON.', line: 1 });
+  }
   issues.forEach(function (i) { i.ln = C.lineOf(index, i); });
-  var dv = r.job ? dataverseIssues(r.job) : { issues: [], status: null };
-  if (r.job) dv.issues = systemLinkIssues(r.job).concat(dv.issues);
-  var lines = text.split('\n');
+  var dv = job ? dataverseIssues(job) : { issues: [], status: null };
+  if (job) dv.issues = systemLinkIssues(job).concat(dv.issues);
+  dv.issues = dv.issues.filter(function (i) { return !fam || i.block === undefined || (owner[i.block] || root) === me; });
   dv.issues.forEach(function (i) { i.ln = C.lineOf(index, i); if (i.ln != null && i.token) i.ln = tokenLine(lines, i.ln, i.token); });
-  issues = issues.concat(dv.issues);
-  S.parsed = { job: r.job, issues: issues, an: an, index: index, dv: dv.status, ok: !issues.some(function (i) { return i.level === 'error'; }) };
+  extra.forEach(function (i) { i.ln = i.other ? null : (i.line ? i.line - 1 : null); });
+  issues = issues.concat(dv.issues, extra);
+  S.parsed = { job: job, issues: issues, an: an, index: index, dv: dv.status, fam: fam, sub: sub, orphan: sub && !fam, ok: !!fam && !!job && !issues.some(function (i) { return i.level === 'error'; }) };
   renderAll();
 }
 function renderAll() { renderMarks(); renderFoot(); renderTree(); renderJson(); renderCheck(); renderFlow(); renderCrumb(); updateJobRowState(); }
@@ -859,7 +917,8 @@ function renderJobs() {
       el('span', { cls: 'dot' }),
       el('span', { cls: 'nm', text: jobName(id) }),
       S.jobs[id].ref ? el('span', { cls: 'role', text: 'REF', title: 'Referenzjob' }) : null,
-      isMaster ? el('span', { cls: 'role', text: 'MASTER' }) : (S.jobs[id].master && S.jobs[S.jobs[id].master] ? el('span', { cls: 'role', text: 'SUB' }) : null)
+      isMaster ? el('span', { cls: 'role', text: 'MASTER' }) : null,
+      isSub(id) ? el('span', { cls: 'role sub', text: 'SUB', title: 'Subjob: nur Blöcke, geht im JSON des Masterjobs auf' }) : (S.jobs[id].master && S.jobs[S.jobs[id].master] ? el('span', { cls: 'role', text: 'JSON', title: 'Eigenständiger Job mit Masterjob – wird als eigenes JSON exportiert' }) : null)
     ]);
     r.addEventListener('click', function () { selectJob(id); });
     r.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectJob(id); } });
@@ -914,6 +973,8 @@ function renderJobs() {
       sel.appendChild(o);
     });
     sel.value = S.jobs[S.current].master && S.jobs[S.jobs[S.current].master] ? S.jobs[S.current].master : '';
+    sel.options[0].text = isSub(S.current) ? '– keiner (Subjob braucht einen Master) –' : '– keiner (eigenständig / Master) –';
+    $('#btnToSub').hidden = isSub(S.current) || !validMaster(S.current);
   }
   updateJobRowState();
   renderCrumb();
@@ -930,10 +991,11 @@ function updateJobRowState() {
 var qcCache = {};
 function quickCheck(id) {
   var y = S.jobs[id] && S.jobs[id].yaml;
-  if (qcCache[id] && qcCache[id].y === y) return qcCache[id].ok;
-  var r = C.yamlToJob(y || '');
-  var ok = !r.issues.some(function (i) { return i.level === 'error'; });
-  qcCache[id] = { y: y, ok: ok };
+  if (C.docKind(y) !== 'sub' && subsOf(id).length) return exportOf(id).ok;
+  if (qcCache[id] && qcCache[id].y === y && qcCache[id].m === validMaster(id)) return qcCache[id].ok;
+  var r = C.docKind(y) === 'sub' ? C.yamlToBlocks(y || '') : C.yamlToJob(y || '');
+  var ok = !r.issues.some(function (i) { return i.level === 'error'; }) && !(C.docKind(y) === 'sub' && !validMaster(id));
+  qcCache[id] = { y: y, ok: ok, m: validMaster(id) };
   return ok;
 }
 
@@ -1133,34 +1195,25 @@ function exportToFolder(ids) {
   if (!DESK.fs) { toast('Nur in der installierten Desktop-App verfügbar'); return; }
   if (!ids.length) { toast('Keine Jobs zum Exportieren'); return; }
   var tid = tenantOf(ids[0]), t = S.tenants[tid];
-  var base = (t && t.folder) || defaultFolder(t ? t.name : '');
-  base = base.replace(/[\\/]+$/, '');
-  var written = [], skipped = [], used = {}, first = null;
+  var base = ((t && t.folder) || defaultFolder(t ? t.name : '')).replace(/[\\/]+$/, '');
+  var b = buildExport(ids, false), made = {};
+  function dirOf(f) { return f.slice(0, f.lastIndexOf('/')); }
   var p = DESK.fs.mkdir(base, { recursive: true });
-  ids.forEach(function (id) {
+  b.files.forEach(function (f) {
     p = p.then(function () {
-      var j = S.jobs[id], nm = safeName(jobName(id));
-      if (used[nm]) nm += '_' + id.slice(-4); used[nm] = 1;
-      var sub = j.master && S.jobs[j.master] && tenantOf(j.master) === tid ? '/' + safeName(jobName(j.master)) : '';
-      var dir = base + sub, r = C.yamlToJob(j.yaml);
-      var ok = r.job && !r.issues.some(function (i) { return i.level === 'error'; });
-      return DESK.fs.mkdir(dir + '/yaml', { recursive: true })
-        .then(function () { return DESK.fs.writeFile(dir + '/yaml/' + nm + '.yaml', j.yaml, 'utf8'); })
-        .then(function () {
-          if (!ok) { skipped.push(jobName(id)); return; }
-          var file = dir + '/' + nm + '.json';
-          return DESK.fs.writeFile(file, JSON.stringify(r.job, null, 2), 'utf8').then(function () { written.push(file); if (!first) first = file; });
-        })
-        .then(function () { if (j.doc) return DESK.fs.mkdir(dir + '/doku', { recursive: true }).then(function () { return DESK.fs.writeFile(dir + '/doku/' + nm + '.md', j.doc, 'utf8'); }); });
+      var full = base + '/' + f.path, d = dirOf(full);
+      return (made[d] ? Promise.resolve() : DESK.fs.mkdir(d, { recursive: true }).then(function () { made[d] = 1; }))
+        .then(function () { return DESK.fs.writeFile(full, f.data, 'utf8'); });
     });
   });
   p.then(function () {
+    var first = b.jsons[0] ? base + '/' + b.jsons[0] : base;
     var body = el('div', { cls: 'tform' });
-    body.appendChild(el('div', null, [el('b', { text: written.length + (written.length === 1 ? ' JSON-Datei' : ' JSON-Dateien') }), ' gespeichert in ', el('code', { text: base })]));
-    written.slice(0, 12).forEach(function (f) { body.appendChild(el('div', { cls: 'note', text: f.replace(base, '…') })); });
-    if (skipped.length) body.appendChild(el('div', { cls: 'err', text: 'Wegen Fehlern nur als YAML gespeichert: ' + skipped.join(', ') }));
-    showModal('Export in lokalen Ordner', 'YAML (mit Kommentaren) liegt jeweils im Unterordner „yaml“, Dokumentationen in „doku“.', body, [['Schließen', closeModal], ['Im Ordner zeigen', function () {
-      DESK.shell.showItemInFolder(first || base).catch(function (e) { toast(deskErr(e)); });
+    body.appendChild(el('div', null, [el('b', { text: b.jsons.length + (b.jsons.length === 1 ? ' JSON-Datei' : ' JSON-Dateien') }), ' gespeichert in ', el('code', { text: base })]));
+    b.jsons.slice(0, 12).forEach(function (f) { body.appendChild(el('div', { cls: 'note', text: '…/' + f })); });
+    if (b.skipped.length) body.appendChild(el('div', { cls: 'err', text: 'Kein JSON (nur YAML): ' + b.skipped.join(', ') }));
+    showModal('Export in lokalen Ordner', 'Ein JSON pro Masterjob inkl. Subjobs. YAML mit Kommentaren liegt in „yaml“, Dokumentation in „doku“.', body, [['Schließen', closeModal], ['Im Ordner zeigen', function () {
+      DESK.shell.showItemInFolder(first).catch(function (e) { toast(deskErr(e)); });
     }]]);
   }, function (e) {
     var msg = deskErr(e);
@@ -1219,8 +1272,7 @@ function jobEntitySets(tid, linkName) {
   var sets = {};
   Object.keys(S.jobs).forEach(function (id) {
     if (tenantOf(id) !== tid || S.jobs[id].ref) return;
-    var r = C.yamlToJob(S.jobs[id].yaml); if (!r.job) return;
-    r.job.blocks.forEach(function (b) {
+    blocksOf(id).forEach(function (b) {
       for (var i = 0; i + 1 < b.actions.length; i += 2) {
         var inp = (b.actions[i + 1] || {}).input || {};
         if (inp.systemLink !== linkName) continue;
@@ -1596,17 +1648,23 @@ function renderLegend() {
 }
 
 /* JSON */
+function exportName() { return safeName(jobName(S.parsed && S.parsed.fam ? S.parsed.fam.root : S.current)); }
 function jobJson() { return S.parsed && S.parsed.ok && S.parsed.job ? JSON.stringify(S.parsed.job, null, 2) : null; }
 function renderJson() {
   var pre = $('#jsonOut'), blk = $('#jsonBlocked');
   pre.textContent = '';
   if (!S.parsed) { blk.hidden = true; $('#jsonSize').textContent = ''; return; }
   var txt = jobJson();
+  blk.classList.remove('fam');
   if (!txt) {
-    blk.hidden = false; blk.textContent = 'Das YAML enthält ' + counts().error + ' Fehler. Das JSON erscheint, sobald sie behoben sind (Tab „Prüfung“).';
+    blk.hidden = false;
+    blk.textContent = S.parsed.orphan ? 'Ein Subjob hat kein eigenes JSON. Ordne ihn links einem Masterjob zu – dann erscheint hier das Gesamt-JSON.'
+      : 'Der Job enthält ' + counts().error + ' Fehler' + (S.parsed.issues.some(function (i) { return i.other && i.level === 'error'; }) ? ' (auch in anderen Teilen des Jobs)' : '') + '. Das JSON erscheint, sobald sie behoben sind (Tab „Prüfung“).';
     $('#jsonSize').textContent = ''; return;
   }
-  blk.hidden = true;
+  blk.hidden = !(S.parsed.fam && (S.parsed.fam.subs.length || S.parsed.fam.root !== S.current));
+  if (!blk.hidden) blk.classList.add('fam');
+  if (!blk.hidden) blk.textContent = 'Gesamt-JSON von „' + jobName(S.parsed.fam.root) + '“' + (S.parsed.fam.subs.length ? ' inkl. ' + S.parsed.fam.subs.map(jobName).join(', ') : '') + '.';
   $('#jsonSize').textContent = (txt.length / 1024).toFixed(1) + ' KB · ' + txt.split('\n').length + ' Zeilen';
   var frag = document.createDocumentFragment();
   var re = /("(?:[^"\\]|\\.)*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|true|false|null)/g, last = 0, m;
@@ -1629,17 +1687,18 @@ function renderCheck() {
   if (!S.parsed) return;
   var iss = S.parsed.issues.slice().sort(function (a, b) { var r = { error: 0, warn: 1, info: 2 }; return r[a.level] - r[b.level] || (a.ln || 0) - (b.ln || 0); });
   if (!iss.some(function (i) { return i.level !== 'info'; })) {
-    host.appendChild(el('div', { cls: 'okbox' }, [el('b', { text: 'Keine Fehler.' }), el('span', { text: 'Das Schema (Pflichtfelder, Typen, @-Parameter) und die Blockverweise sind erfüllt. Der Job kann exportiert werden.' })]));
+    host.appendChild(el('div', { cls: 'okbox' }, [el('b', { text: 'Keine Fehler.' }), el('span', { text: S.parsed.fam && S.parsed.fam.subs.length ? 'Masterjob und ' + S.parsed.fam.subs.length + (S.parsed.fam.subs.length === 1 ? ' Subjob' : ' Subjobs') + ' erfüllen Schema und Blockverweise. Der Gesamtjob kann als ein JSON exportiert werden.' : 'Das Schema (Pflichtfelder, Typen, @-Parameter) und die Blockverweise sind erfüllt. Der Job kann exportiert werden.' })]));
   }
   var ul = el('ul', { cls: 'issues' });
   var lbl = { error: 'Fehler', warn: 'Warnung', info: 'Hinweis' };
   iss.forEach(function (i) {
     var li = el('li', { cls: 'issue ' + i.level, tabindex: '0' }, [
       el('span', { cls: 'lv', text: lbl[i.level] }),
-      el('div', null, [el('div', { text: i.msg }), i.ln != null ? el('span', { cls: 'lnno', text: 'Zeile ' + (i.ln + 1) }) : null])
+      el('div', null, [el('div', { text: i.msg }), i.other ? el('span', { cls: 'lnno', text: 'in ' + (isSub(i.other) ? 'Subjob' : 'Masterjob') + ' „' + jobName(i.other) + '“ – öffnen' }) : i.ln != null ? el('span', { cls: 'lnno', text: 'Zeile ' + (i.ln + 1) }) : null])
     ]);
-    li.addEventListener('click', function () { jumpTo(i.ln); });
-    li.addEventListener('keydown', function (e) { if (e.key === 'Enter') jumpTo(i.ln); });
+    var go = function () { if (i.other) { selectJob(i.other); setTimeout(function () { activateTab('check'); }, 50); } else jumpTo(i.ln); };
+    li.addEventListener('click', go);
+    li.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     ul.appendChild(li);
   });
   host.appendChild(ul);
@@ -1806,20 +1865,34 @@ function requireValid() {
   if (!S.parsed || !S.parsed.ok) { toast('Export gesperrt: zuerst die Fehler beheben.'); activateTab('check'); return false; }
   return true;
 }
-function zipFor(ids) {
-  var zip = new JSZip(), skipped = [], used = {};
-  ids.forEach(function (id) {
-    var j = S.jobs[id], nm = safeName(jobName(id));
-    if (used[nm]) nm += '_' + id.slice(-4); used[nm] = 1;
-    var r = C.yamlToJob(j.yaml);
-    var ok = r.job && !r.issues.some(function (i) { return i.level === 'error'; });
-    var folder = (S.tenants[j.tenant] ? safeName(S.tenants[j.tenant].name) + '/' : '') + (j.master && S.jobs[j.master] ? safeName(jobName(j.master)) + '/' : '');
-    zip.file(folder + 'yaml/' + nm + '.yaml', j.yaml);
-    if (ok) zip.file(folder + nm + '.json', JSON.stringify(r.job, null, 2)); else skipped.push(jobName(id));
-    if (j.doc) zip.file(folder + 'doku/' + nm + '.md', j.doc);
+/** Dateien für den Export: pro Gesamtjob ein JSON (Master + Subjobs), YAML je Dokument. */
+function buildExport(ids, withTenantFolder) {
+  var files = [], skipped = [], jsons = [], used = {}, roots = [], done = {};
+  ids.forEach(function (id) { var r = comboRoot(id); if (roots.indexOf(r) < 0) roots.push(r); });
+  function uniq(nm, id) { if (used[nm] && used[nm] !== id) nm += '_' + id.slice(-4); used[nm] = id; return nm; }
+  roots.forEach(function (root) {
+    var j = S.jobs[root], tf = withTenantFolder && S.tenants[j.tenant] ? safeName(S.tenants[j.tenant].name) + '/' : '';
+    var nm = uniq(safeName(jobName(root)), root);
+    var e = exportOf(root);
+    var members = e.orphan ? [root] : [root].concat(e.subs);
+    var yf = members.length > 1 ? 'yaml/' + nm + '/' : 'yaml/';
+    members.forEach(function (k) {
+      if (done[k]) return; done[k] = 1;
+      var kn = k === root ? nm : safeName(jobName(k));
+      files.push({ path: tf + yf + kn + '.yaml', data: S.jobs[k].yaml });
+      if (S.jobs[k].doc) files.push({ path: tf + 'doku/' + (k === root ? nm : nm + ' - ' + kn) + '.md', data: S.jobs[k].doc });
+    });
+    if (e.orphan) { skipped.push(jobName(root) + ' (Subjob ohne Masterjob)'); return; }
+    if (e.ok) { files.push({ path: tf + nm + '.json', data: JSON.stringify(e.job, null, 2) }); jsons.push(tf + nm + '.json'); }
+    else skipped.push(jobName(root));
   });
-  if (skipped.length) zip.file('NICHT_EXPORTIERT.txt', 'Diese Jobs enthalten Fehler und wurden nur als YAML exportiert:\n- ' + skipped.join('\n- ') + '\n');
-  return zip.generateAsync({ type: 'blob' }).then(function (b) { return { blob: b, skipped: skipped }; });
+  return { files: files, skipped: skipped, jsons: jsons };
+}
+function zipFor(ids) {
+  var zip = new JSZip(), b = buildExport(ids, true);
+  b.files.forEach(function (f) { zip.file(f.path, f.data); });
+  if (b.skipped.length) zip.file('NICHT_EXPORTIERT.txt', 'Diese Jobs enthalten Fehler und wurden nur als YAML exportiert:\n- ' + b.skipped.join('\n- ') + '\n');
+  return zip.generateAsync({ type: 'blob' }).then(function (blob) { return { blob: blob, skipped: b.skipped }; });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1828,6 +1901,7 @@ function zipFor(ids) {
 var NOTATION = [
   'Studio-Notation (YAML) → PSLink-JSON:',
   '- job: id/name/description = metadata. blocks: Liste; der ERSTE Block ist der Einstieg.',
+  '- Ein PSLink-Job = EIN JSON. Er kann im Studio auf einen Masterjob (mit job:/blocks:) und Subjobs verteilt sein. Ein Subjob-Dokument enthält NUR Blöcke ("  - block: …" mit actions), ohne job:/blocks:, Kopfkommentar "# Subjob: Name". Beim Export werden die Blöcke der Subjobs an die Blöcke des Masterjobs angehängt. Block-IDs gelten im ganzen Job und müssen eindeutig sein; der Master ruft Subjob-Blöcke mit ExecuteBlock/If/For auf.',
   '- Jede Aktion beginnt mit "<Typ>: <Aktions-ID>". into: "@X" = output.result.targetParameter.',
   '- Query: query (NQuery – ältere, SQL-verwandte Abfragesyntax über In-Memory-Parameter, kein Standard-SQL; .NET-Methodenaufrufe wie .PadLeft möglich). QueryOData: system=systemLink, entity, select, filter, expand.',
   '- ExecuteBlock: run=blockId (Subjob-Aufruf). If: condition, then, else. For: from, to, step, var, do.',
@@ -1855,7 +1929,8 @@ function analysisSummary(an) {
 function contextFor(id, withSubs, question) {
   var j = S.jobs[id];
   var parts = [];
-  var r = C.yamlToJob(j.yaml);
+  var root = comboRoot(id), orphanSub = isSub(root);
+  var r = orphanSub ? { job: null, issues: C.yamlToBlocks(j.yaml).issues } : (function () { var c = buildCombined(root); return { job: c.job, issues: c.issues }; })();
   var t = S.tenants[j.tenant];
   var refs = Object.keys(S.jobs).filter(function (k) { return k !== id && S.jobs[k].ref; });
   if (refs.length) {
@@ -1870,15 +1945,17 @@ function contextFor(id, withSubs, question) {
     Object.keys(mb).forEach(function (ln) { parts.push(D.aiContext(mb[ln], ln, r.job, question || '', 50000)); });
   }
   var an = r.job ? C.analyzeJob(r.job) : null;
-  var master = j.master && S.jobs[j.master] ? jobName(j.master) : null;
-  parts.push('=== Job: ' + jobName(id) + (master ? ' (Subjob von Masterjob "' + master + '")' : '') + ' ===');
-  parts.push('Statische Analyse:\n' + analysisSummary(an));
+  var subsR = orphanSub ? [] : subsOf(root);
+  var master = isSub(id) && !orphanSub ? jobName(root) : null;
+  parts.push('=== ' + (isSub(id) ? 'Subjob' : 'Job') + ': ' + jobName(id) + (master ? ' (Subjob von Masterjob "' + master + '"; nur Blöcke)' : orphanSub ? ' (Subjob ohne Masterjob)' : '') + (subsR.length && root === id ? ' – mit Subjobs: ' + subsR.map(jobName).join(', ') : '') + ' ===');
+  parts.push('Statische Analyse des Gesamtjobs (Master + Subjobs):\n' + analysisSummary(an));
   var errs = r.issues.filter(function (i) { return i.level === 'error'; });
   if (errs.length) parts.push('Validierungsfehler im YAML:\n- ' + errs.map(function (e) { return e.msg; }).join('\n- '));
   parts.push('YAML:\n```yaml\n' + j.yaml + '\n```');
   var budget = 160000 - parts.join('\n').length;
-  if (withSubs) {
-    Object.keys(S.jobs).filter(function (k) { return S.jobs[k].master === id; }).forEach(function (k) {
+  if (master && S.jobs[root].yaml.length < budget) { parts.push('=== Masterjob: ' + jobName(root) + ' ===\n```yaml\n' + S.jobs[root].yaml + '\n```'); budget -= S.jobs[root].yaml.length; }
+  if (withSubs || master) {
+    subsR.filter(function (k) { return k !== id; }).forEach(function (k) {
       var y = S.jobs[k].yaml;
       if (y.length < budget) { parts.push('=== Subjob: ' + jobName(k) + ' ===\n```yaml\n' + y + '\n```'); budget -= y.length; }
       else parts.push('=== Subjob: ' + jobName(k) + ' (zu groß, nur Name) ===');
@@ -1888,7 +1965,7 @@ function contextFor(id, withSubs, question) {
 }
 function preamble() {
   return 'Du bist Experte für TPG PSLink, ein Integrationswerkzeug, das Daten zwischen SAP und Microsoft Dataverse (Projekt-Portfolio „PPP“) synchronisiert. Ein PSLink-Job besteht aus Blöcken mit Aktionen, die der Reihe nach laufen; Parameter (@Name) sind In-Memory-Tabellen oder Werte.\n\n' + NOTATION +
-    '\n\nWenn Dataverse-Metadaten mitgegeben sind, verwendest du für Entitäten, Spalten, Lookups und Schlüssel ausschließlich Namen daraus (z. B. die Primärname-Spalte für „Name“). Fehlt etwas in den Metadaten, sag es. Schlägst du Aktionen oder Blöcke vor, gib sie als ```yaml-Codeblock in Studio-Notation aus (Aktionen mit 6 Leerzeichen vor „-“; einen vollständigen Job mit job: und blocks:).';
+    '\n\nWenn Dataverse-Metadaten mitgegeben sind, verwendest du für Entitäten, Spalten, Lookups und Schlüssel ausschließlich Namen daraus (z. B. die Primärname-Spalte für „Name“). Fehlt etwas in den Metadaten, sag es. Schlägst du Aktionen oder Blöcke vor, gib sie als ```yaml-Codeblock in Studio-Notation aus (Aktionen mit 6 Leerzeichen vor „-“; einen vollständigen Job mit job: und blocks:; einen Subjob nur als Blockliste ohne job:/blocks:).';
 }
 function askPrompt(question, withSubs) {
   return preamble() + '\n\n' + contextFor(S.current, withSubs, question) +
@@ -2145,7 +2222,7 @@ $('#menuExport').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var act = b.getAttribute('data-act');
   if (!S.current && act !== 'zip-all') { toast('Kein Job ausgewählt'); return; }
-  if (act === 'json-save') { if (requireValid()) save(safeName(jobName(S.current)) + '.json', jobJson()); }
+  if (act === 'json-save') { if (requireValid()) save(exportName() + '.json', jobJson()); }
   if (act === 'json-copy') { if (requireValid()) copyText(jobJson(), 'JSON'); }
   if (act === 'yaml-copy') copyText(editor.getValue(), 'YAML');
   if (act === 'dir-one') { if (requireValid()) exportToFolder([S.current]); return; }
@@ -2155,12 +2232,12 @@ $('#menuExport').addEventListener('click', function (e) {
     if (!ids.length) { toast('Keine Jobs vorhanden'); return; }
     zipFor(ids).then(function (r) {
       if (r.skipped.length) toast(r.skipped.length + ' Job(s) mit Fehlern nur als YAML enthalten');
-      save(act === 'zip-all' ? 'PSLink-Jobs.zip' : safeName(jobName(S.current)) + '.zip', r.blob);
+      save(act === 'zip-all' ? 'PSLink-Jobs.zip' : safeName(jobName(comboRoot(S.current))) + '.zip', r.blob);
     });
   }
 });
 $('#jsonCopy').addEventListener('click', function () { if (requireValid()) copyText(jobJson(), 'JSON'); });
-$('#jsonSave').addEventListener('click', function () { if (requireValid()) save(safeName(jobName(S.current)) + '.json', jobJson()); });
+$('#jsonSave').addEventListener('click', function () { if (requireValid()) save(exportName() + '.json', jobJson()); });
 
 var insMenu = $('#menuInsert');
 C.TYPES.forEach(function (t) {
@@ -2199,11 +2276,32 @@ $('#chkRefJob').addEventListener('change', function (e) {
 $('#btnTenants').addEventListener('click', function () { showTenants(curTenant() || null); });
 $('#selMaster').addEventListener('change', function (e) {
   if (!S.current) return;
-  S.jobs[S.current].master = e.target.value; saveJob(S.current); renderJobs();
+  S.jobs[S.current].master = e.target.value; saveJob(S.current); renderJobs(); reparse();
+});
+$('#btnSub').addEventListener('click', function () {
+  if (!S.current) return;
+  var used = {}; familyOf(S.current).forEach(function (k) { blocksOf(k).forEach(function (b) { used[b.id] = 1; }); });
+  var n = 1, bid = 'subjob1'; while (used[bid]) bid = 'subjob' + (++n);
+  var id = createJob(C.newSubjobYaml('Neuer Subjob', bid), S.current, S.jobs[S.current].tenant);
+  selectJob(id); renderJobs();
+  editor.focus(); editor.setSelection({ line: 0, ch: 10 }, { line: 0, ch: editor.getLine(0).length });
+  toast('Subjob angelegt – Block „' + bid + '“ im Master mit ExecuteBlock (run: ' + bid + ') aufrufen');
+});
+$('#btnToSub').addEventListener('click', function () {
+  if (!S.current || isSub(S.current)) return;
+  var y = C.toSubjobYaml(editor.getValue(), jobName(S.current));
+  editor.setValue(y); S.jobs[S.current].yaml = y; saveJob(S.current);
+  renderJobs(); reparse();
+  toast('Umgewandelt – die Blöcke sind jetzt Teil des JSON von „' + jobName(comboRoot(S.current)) + '“');
 });
 $('#btnDup').addEventListener('click', function () {
   if (!S.current) return;
   var src = S.jobs[S.current];
+  if (isSub(S.current)) {
+    var ys = src.yaml.replace(/^(#\s*Subjob\s*:\s*)(.+)$/m, '$1$2 (Kopie)');
+    selectJob(createJob(ys, src.master, src.tenant));
+    toast('Kopie angelegt – Block-IDs müssen im Job eindeutig sein, bitte umbenennen'); return;
+  }
   var y = src.yaml.replace(/^(\s{2}name:\s*)(.*)$/m, function (m, a, b) { var v = b.replace(/^["']|["']$/g, ''); return a + '"' + (v + ' (Kopie)').replace(/"/g, '\\"') + '"'; });
   var nid = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : null;
   if (nid) y = y.replace(/^(\s{2}id:\s*).*$/m, '$1' + nid);
@@ -2244,6 +2342,7 @@ $('#btnInstall').addEventListener('click', function () {
     else if (r === 'failed' || r === 'unavailable') toast('Installation ist hier nicht möglich (nur in der Claude-Desktop-App).');
   }, function () { toast('Installation nicht gestartet'); });
 });
+window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder };
 initDesktop();
 initStore();
 })();
