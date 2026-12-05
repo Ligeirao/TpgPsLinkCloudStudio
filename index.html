@@ -622,7 +622,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-05 09:54 UTC">v1.9.0</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-05 10:08 UTC">v1.9.1</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -964,8 +964,27 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     });
     while (out.length && /^\s*$/.test(out[0])) out.shift();
     var head = ['# Subjob: ' + (name || 'Subjob'), '# Enthält nur Blöcke. Beim Export werden sie in das JSON des Masterjobs eingefügt.', ''];
-    out = out.filter(function (l, i) { return !(i < 3 && /^#\s*Subjob\s*:/.test(l)); });
+    var STD = /^#\s*(PSLink Job · bearbeitet im PSLink Job Studio|Kommentare mit # stehen nur hier im Studio|Subjobs \(links|Subjob\s*:|Enthält nur Blöcke)/;
+    out = out.filter(function (l) { return !STD.test(l); });
+    while (out.length && /^\s*$/.test(out[0])) out.shift();
     return head.concat(out).join('\n');
+  }
+  /** Subjob-Dokument wieder zu einem eigenständigen Job machen. */
+  function toJobYaml(text, name) {
+    var uuid = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+    var lines = String(text).split('\n').filter(function (l, i) {
+      return !(/^#\s*Subjob\s*:/.test(l) || /^#\s*Enthält nur Blöcke/.test(l) || (i < 4 && /^#\s*Aufruf aus dem Master/.test(l)));
+    });
+    while (lines.length && /^\s*$/.test(lines[0])) lines.shift();
+    var col0 = lines.some(function (l) { return /^-\s/.test(l); });
+    if (col0) lines = lines.map(function (l) { return l && !/^#/.test(l) ? '  ' + l : l; });
+    return ['# PSLink Job · bearbeitet im PSLink Job Studio', '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.', '', 'job:', '  id: ' + uuid,
+      '  name: "' + String(name || 'Neuer Job').replace(/"/g, '\\"') + '"', '  description: ""', '', 'blocks:'].concat(lines).join('\n');
+  }
+  /** Unveränderte Vorlage eines neuen Jobs? */
+  function isUntouchedNewJob(text, name) {
+    var strip = function (t) { return String(t).replace(/^\s{2}id:.*$/m, '').replace(/^\s{2}name:.*$/m, ''); };
+    return strip(text) === strip(newJobYaml(name));
   }
   function newSubjobYaml(name, blockId) {
     return [
@@ -1533,6 +1552,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     return [
       '# PSLink Job · bearbeitet im PSLink Job Studio',
       '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.',
+      '# Subjobs (links „+ Subjob“) enthalten nur Blöcke und gehen beim Export in dieses JSON ein.',
       '',
       'job:',
       '  id: ' + uuid,
@@ -1726,7 +1746,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
     analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml,
-    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, newSubjobYaml: newSubjobYaml
+    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSCore = api;
@@ -2825,7 +2845,7 @@ function renderJobs() {
       sel.appendChild(o);
     });
     sel.value = S.jobs[S.current].master && S.jobs[S.jobs[S.current].master] ? S.jobs[S.current].master : '';
-    sel.options[0].text = isSub(S.current) ? '– keiner (Subjob braucht einen Master) –' : '– keiner (eigenständig / Master) –';
+    sel.options[0].text = isSub(S.current) ? '– keiner (wird eigenständiger Job) –' : '– keiner (eigenständig / Master) –';
     $('#btnToSub').hidden = isSub(S.current) || !validMaster(S.current);
   }
   updateJobRowState();
@@ -4126,9 +4146,26 @@ $('#chkRefJob').addEventListener('change', function (e) {
   toast(e.target.checked ? 'Als Referenzjob markiert' : 'Kein Referenzjob mehr');
 });
 $('#btnTenants').addEventListener('click', function () { showTenants(curTenant() || null); });
+function freeBlockId(id, base) {
+  var used = {}; familyOf(id).forEach(function (k) { if (k !== id) blocksOf(k).forEach(function (b) { used[b.id] = 1; }); });
+  var n = 1, bid = base + '1'; while (used[bid]) bid = base + (++n);
+  return bid;
+}
+function setDocText(y) { editor.setValue(y); S.jobs[S.current].yaml = y; saveJob(S.current); }
 $('#selMaster').addEventListener('change', function (e) {
   if (!S.current) return;
-  S.jobs[S.current].master = e.target.value; saveJob(S.current); renderJobs(); reparse();
+  var id = S.current, nm = jobName(id), msg = '';
+  S.jobs[id].master = e.target.value;
+  var text = editor.getValue();
+  if (e.target.value && C.docKind(text) !== 'sub') {
+    // Mit Masterjob = Subjob: nur Blöcke, geht im Master-JSON auf
+    if (C.isUntouchedNewJob(text, nm)) { setDocText(C.newSubjobYaml(nm === 'Neuer Job' ? 'Neuer Subjob' : nm, freeBlockId(id, 'subjob'))); msg = 'Als Subjob angelegt – Block im Master mit ExecuteBlock aufrufen'; }
+    else { setDocText(C.toSubjobYaml(text, nm)); msg = 'In Subjob umgewandelt (job:/blocks: entfernt) – rückgängig mit Strg+Z'; }
+  } else if (!e.target.value && C.docKind(text) === 'sub') {
+    setDocText(C.toJobYaml(text, nm)); msg = 'Wieder eigenständiger Job mit job:/blocks: – rückgängig mit Strg+Z';
+  } else saveJob(id);
+  renderJobs(); reparse();
+  if (msg) toast(msg);
 });
 $('#btnSub').addEventListener('click', function () {
   if (!S.current) return;

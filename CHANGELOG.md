@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.9.1 – 2026-12-05
+
+- Masterjob wählen macht einen Job automatisch zum Subjob: Eine unveränderte Vorlage wird durch eine Subjob-Vorlage mit freier Block-ID ersetzt, ein bearbeiteter Job wird umgewandelt (job:/blocks: entfernt, Kommentare bleiben, Strg+Z macht es rückgängig).
+- Masterjob auf „keiner“ setzen macht aus einem Subjob wieder einen eigenständigen Job mit job:/blocks: und neuer Job-ID.
+- Vorlage für neue Jobs weist auf Subjobs hin.
+
 ## 1.9.0 – 2026-12-05
 
 - **Ein Job = ein JSON, auch mit Subjobs.** Ein Subjob ist jetzt ein eigenes Dokument, das nur Blöcke enthält (`  - block: …`), ohne `job:` und `blocks:`, Name im Kopfkommentar `# Subjob: …`. Beim Export werden die Blöcke aller Subjobs an die des Masterjobs angehängt: ein JSON für den gesamten Job.

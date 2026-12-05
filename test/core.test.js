@@ -103,3 +103,14 @@ test('Subjob-Dokumente werden zu einem Job zusammengeführt', () => {
   assert.equal(C.docKind(conv), 'sub');
   assert.deepEqual(C.yamlToBlocks(conv).issues, []);
 });
+
+test('Subjob und eigenständiger Job lassen sich ineinander umwandeln', () => {
+  const sub = C.newSubjobYaml('S', 'sub1');
+  const job = C.toJobYaml(sub, 'S');
+  assert.equal(C.docKind(job), 'job');
+  const r = C.yamlToJob(job);
+  assert.equal(r.job.metadata.name, 'S');
+  assert.deepEqual(r.job.blocks.map(b => b.id), ['sub1']);
+  assert.ok(C.isUntouchedNewJob(C.newJobYaml('X'), 'X'));
+  assert.ok(!C.isUntouchedNewJob(C.newJobYaml('X').replace('tpg_name', 'tpg_subject'), 'X'));
+});

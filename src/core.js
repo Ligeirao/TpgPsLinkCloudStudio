@@ -156,8 +156,27 @@
     });
     while (out.length && /^\s*$/.test(out[0])) out.shift();
     var head = ['# Subjob: ' + (name || 'Subjob'), '# Enthält nur Blöcke. Beim Export werden sie in das JSON des Masterjobs eingefügt.', ''];
-    out = out.filter(function (l, i) { return !(i < 3 && /^#\s*Subjob\s*:/.test(l)); });
+    var STD = /^#\s*(PSLink Job · bearbeitet im PSLink Job Studio|Kommentare mit # stehen nur hier im Studio|Subjobs \(links|Subjob\s*:|Enthält nur Blöcke)/;
+    out = out.filter(function (l) { return !STD.test(l); });
+    while (out.length && /^\s*$/.test(out[0])) out.shift();
     return head.concat(out).join('\n');
+  }
+  /** Subjob-Dokument wieder zu einem eigenständigen Job machen. */
+  function toJobYaml(text, name) {
+    var uuid = (root.crypto && root.crypto.randomUUID) ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+    var lines = String(text).split('\n').filter(function (l, i) {
+      return !(/^#\s*Subjob\s*:/.test(l) || /^#\s*Enthält nur Blöcke/.test(l) || (i < 4 && /^#\s*Aufruf aus dem Master/.test(l)));
+    });
+    while (lines.length && /^\s*$/.test(lines[0])) lines.shift();
+    var col0 = lines.some(function (l) { return /^-\s/.test(l); });
+    if (col0) lines = lines.map(function (l) { return l && !/^#/.test(l) ? '  ' + l : l; });
+    return ['# PSLink Job · bearbeitet im PSLink Job Studio', '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.', '', 'job:', '  id: ' + uuid,
+      '  name: "' + String(name || 'Neuer Job').replace(/"/g, '\\"') + '"', '  description: ""', '', 'blocks:'].concat(lines).join('\n');
+  }
+  /** Unveränderte Vorlage eines neuen Jobs? */
+  function isUntouchedNewJob(text, name) {
+    var strip = function (t) { return String(t).replace(/^\s{2}id:.*$/m, '').replace(/^\s{2}name:.*$/m, ''); };
+    return strip(text) === strip(newJobYaml(name));
   }
   function newSubjobYaml(name, blockId) {
     return [
@@ -725,6 +744,7 @@
     return [
       '# PSLink Job · bearbeitet im PSLink Job Studio',
       '# Kommentare mit # stehen nur hier im Studio, nicht im JSON-Export.',
+      '# Subjobs (links „+ Subjob“) enthalten nur Blöcke und gehen beim Export in dieses JSON ein.',
       '',
       'job:',
       '  id: ' + uuid,
@@ -918,7 +938,7 @@
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
     analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml,
-    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, newSubjobYaml: newSubjobYaml
+    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSCore = api;

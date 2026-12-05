@@ -973,7 +973,7 @@ function renderJobs() {
       sel.appendChild(o);
     });
     sel.value = S.jobs[S.current].master && S.jobs[S.jobs[S.current].master] ? S.jobs[S.current].master : '';
-    sel.options[0].text = isSub(S.current) ? '– keiner (Subjob braucht einen Master) –' : '– keiner (eigenständig / Master) –';
+    sel.options[0].text = isSub(S.current) ? '– keiner (wird eigenständiger Job) –' : '– keiner (eigenständig / Master) –';
     $('#btnToSub').hidden = isSub(S.current) || !validMaster(S.current);
   }
   updateJobRowState();
@@ -2274,9 +2274,26 @@ $('#chkRefJob').addEventListener('change', function (e) {
   toast(e.target.checked ? 'Als Referenzjob markiert' : 'Kein Referenzjob mehr');
 });
 $('#btnTenants').addEventListener('click', function () { showTenants(curTenant() || null); });
+function freeBlockId(id, base) {
+  var used = {}; familyOf(id).forEach(function (k) { if (k !== id) blocksOf(k).forEach(function (b) { used[b.id] = 1; }); });
+  var n = 1, bid = base + '1'; while (used[bid]) bid = base + (++n);
+  return bid;
+}
+function setDocText(y) { editor.setValue(y); S.jobs[S.current].yaml = y; saveJob(S.current); }
 $('#selMaster').addEventListener('change', function (e) {
   if (!S.current) return;
-  S.jobs[S.current].master = e.target.value; saveJob(S.current); renderJobs(); reparse();
+  var id = S.current, nm = jobName(id), msg = '';
+  S.jobs[id].master = e.target.value;
+  var text = editor.getValue();
+  if (e.target.value && C.docKind(text) !== 'sub') {
+    // Mit Masterjob = Subjob: nur Blöcke, geht im Master-JSON auf
+    if (C.isUntouchedNewJob(text, nm)) { setDocText(C.newSubjobYaml(nm === 'Neuer Job' ? 'Neuer Subjob' : nm, freeBlockId(id, 'subjob'))); msg = 'Als Subjob angelegt – Block im Master mit ExecuteBlock aufrufen'; }
+    else { setDocText(C.toSubjobYaml(text, nm)); msg = 'In Subjob umgewandelt (job:/blocks: entfernt) – rückgängig mit Strg+Z'; }
+  } else if (!e.target.value && C.docKind(text) === 'sub') {
+    setDocText(C.toJobYaml(text, nm)); msg = 'Wieder eigenständiger Job mit job:/blocks: – rückgängig mit Strg+Z';
+  } else saveJob(id);
+  renderJobs(); reparse();
+  if (msg) toast(msg);
 });
 $('#btnSub').addEventListener('click', function () {
   if (!S.current) return;
