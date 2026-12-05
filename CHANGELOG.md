@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.7.3 – 2026-12-05
+
+- **Systemlinks prüfen**: `system:` in QueryOData, MaintainOData und ExecuteSapRfc muss ein Systemlink des Mandanten sein, sonst Fehler mit Vorschlag. Passt der Typ nicht (z. B. QueryOData auf einen SAP-Link), gibt es eine Warnung.
+- Vorschläge bei `system:` zeigen die Systemlinks des Mandanten.
+- Umbenennen eines Dataverse-Systemlinks übernimmt dessen Metadaten-Snapshot.
+
 ## 1.7.2 – 2026-12-04
 
 - **+ Job** je Mandant (und bei „Ohne Mandant“) in der Jobliste: legt den neuen Job direkt im richtigen Mandanten an.

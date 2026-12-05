@@ -681,9 +681,12 @@ function hintContext(text) {
   var m, re = /@([A-Za-z_]\w*)/g;
   while ((m = re.exec(text))) add(ctx.params, m[1]);
   ctx.params.sort(function (a, b) { return a.localeCompare(b); });
+  var tidH = curTenant();
+  if (tidH) S.tenants[tidH].links.forEach(function (l) { if (l.name) add(ctx.systems, l.name); });
   Object.keys(S.jobs).forEach(function (id) {
+    if (tidH && tenantOf(id) !== tidH) return;
     var y = id === S.current ? text : S.jobs[id].yaml, r1 = /^\s*(?:-\s+)?system:\s*["']?([\w-]+)/gm, r2 = /^\s*(?:-\s+)?entity:\s*["']?([\w-]+)/gm;
-    while ((m = r1.exec(y))) add(ctx.systems, m[1]);
+    while ((m = r1.exec(y))) { if (!tidH) add(ctx.systems, m[1]); }
     while ((m = r2.exec(y))) add(ctx.entities, m[1]);
   });
   ctx.entities.sort();
@@ -767,6 +770,7 @@ function reparse() {
   var index = C.indexLines(text);
   issues.forEach(function (i) { i.ln = C.lineOf(index, i); });
   var dv = r.job ? dataverseIssues(r.job) : { issues: [], status: null };
+  if (r.job) dv.issues = systemLinkIssues(r.job).concat(dv.issues);
   var lines = text.split('\n');
   dv.issues.forEach(function (i) { i.ln = C.lineOf(index, i); if (i.ln != null && i.token) i.ln = tokenLine(lines, i.ln, i.token); });
   issues = issues.concat(dv.issues);
@@ -1023,6 +1027,30 @@ function ensureSnaps(tid) {
     }, function () { S.snapLoading[key] = false; toast('Metadaten ' + l.name + ' konnten nicht geladen werden'); });
   });
 }
+// Systemlinks der Aktionen gegen die Systemlinks des Mandanten prüfen
+var LINK_TYPES = { QueryOData: 'Dataverse', MaintainOData: 'Dataverse', ExecuteSapRfc: 'SAP' };
+function systemLinkIssues(job) {
+  var tid = curTenant(), out = [];
+  if (!tid || (S.jobs[S.current] && S.jobs[S.current].ref)) return out;
+  var links = S.tenants[tid].links, names = links.map(function (l) { return l.name; });
+  var seen = {};
+  (job.blocks || []).forEach(function (b) {
+    for (var i = 0; i + 1 < (b.actions || []).length; i += 2) {
+      var type = b.actions[i], d = b.actions[i + 1] || {}, link = d.input && d.input.systemLink;
+      if (!LINK_TYPES[type] || typeof link !== 'string') continue;
+      var l = links.filter(function (x) { return x.name === link; })[0];
+      if (!l) {
+        var same = links.filter(function (x) { return x.type === LINK_TYPES[type]; }).map(function (x) { return x.name; });
+        var cand = same.length ? same : names;
+        out.push({ level: 'error', msg: type + ' „' + d.id + '“: Systemlink „' + link + '“ gibt es im Mandanten ' + S.tenants[tid].name + ' nicht.' + (cand.length ? ' Meintest du ' + cand.map(function (n) { return '„' + n + '“'; }).join(' oder ') + '?' : ' Im Mandanten ist kein Systemlink angelegt.'), block: b.id, action: d.id, token: link });
+      } else if (l.type !== LINK_TYPES[type] && !seen[type + link]) {
+        seen[type + link] = 1;
+        out.push({ level: 'warn', msg: type + ' „' + d.id + '“ erwartet einen ' + LINK_TYPES[type] + '-Systemlink, „' + link + '“ ist im Mandanten als ' + l.type + ' angelegt.', block: b.id, action: d.id, token: link });
+      }
+    }
+  });
+  return out;
+}
 function dataverseIssues(job) {
   if (S.current && S.jobs[S.current] && S.jobs[S.current].ref) return { issues: [], status: { text: 'Referenzjob – keine Dataverse-Prüfung', ok: false } };
   var uses = false;
@@ -1249,7 +1277,7 @@ function showTenants(tid) {
   renderTenantForm();
 }
 function draftOf(tid) {
-  if (!tenantDraft || tenantDraft.id !== tid) { var t = S.tenants[tid]; tenantDraft = { id: tid, name: t.name, links: JSON.parse(JSON.stringify(t.links)) }; }
+  if (!tenantDraft || tenantDraft.id !== tid) { var t = S.tenants[tid]; tenantDraft = { id: tid, name: t.name, links: JSON.parse(JSON.stringify(t.links)) }; tenantDraft.links.forEach(function (l) { l._orig = l.name; }); }
   return tenantDraft;
 }
 function renderTenantForm() {
@@ -1333,8 +1361,22 @@ function saveDraft(silent) {
   var d = tenantDraft; if (!d || !S.tenants[d.id]) return Promise.resolve();
   var names = d.links.map(function (l) { return l.name; }).filter(Boolean);
   if (names.length !== new Set(names).size) { toast('Systemlink-Namen müssen eindeutig sein'); return Promise.reject(new Error('dup')); }
-  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', links: d.links.filter(function (l) { return l.name; }) };
-  return saveTenant(d.id).then(function () { renderJobs(); if (!silent) { toast('Mandant gespeichert'); renderTenantForm(); } reparse(); });
+  // Umbenannte Dataverse-Links: Snapshot unter neuem Namen weiterführen
+  var moves = d.links.filter(function (l) { return l.name && l._orig && l._orig !== l.name && S.snapInfo[snapKey(d.id, l._orig)]; }).map(function (l) { return { from: l._orig, to: l.name }; });
+  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', links: d.links.filter(function (l) { return l.name; }).map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { if (k !== '_orig') c[k] = l[k]; }); return c; }) };
+  d.links.forEach(function (l) { l._orig = l.name; });
+  var mv = Promise.resolve();
+  moves.forEach(function (m) {
+    mv = mv.then(function () {
+      var kFrom = snapKey(d.id, m.from);
+      return (S.snaps[kFrom] ? Promise.resolve(S.snaps[kFrom]) : loadSnapshot(kFrom)).then(function (snap) {
+        if (!snap) return;
+        return storeSnapshot(d.id, m.to, snap).then(function () { return deleteSnapshot(d.id, m.from); });
+      });
+    }).catch(function () { toast('Metadaten von „' + m.from + '“ konnten nicht übernommen werden'); });
+  });
+  return mv.then(function () { return saveTenant(d.id); }).then(function () {
+    if (moves.length) toast('Systemlink umbenannt – Metadaten übernommen. Jobs mit dem alten Namen werden als Fehler markiert.'); renderJobs(); if (!silent) { toast('Mandant gespeichert'); renderTenantForm(); } reparse(); });
 }
 function deleteTenant(tid) {
   dvLinks(tid).forEach(function (l) { deleteSnapshot(tid, l.name); });
