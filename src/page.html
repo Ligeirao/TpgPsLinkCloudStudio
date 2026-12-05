@@ -407,10 +407,20 @@ table.t td.link { cursor: pointer; color: var(--accent); }
             <button type="button" data-mode="ask" aria-pressed="true">Fragen</button>
             <button type="button" data-mode="doc" aria-pressed="false">Dokumentation</button>
           </div>
+          <label class="check" for="aiProvider">KI
+            <select id="aiProvider" title="Welches Sprachmodell der Assistent verwendet">
+              <option value="">Automatisch</option>
+              <option value="claude">Claude</option>
+              <option value="azure">Azure OpenAI</option>
+              <option value="vscode">VS Code (Copilot)</option>
+              <option value="manual">Manuell – Prompt kopieren</option>
+            </select>
+          </label>
+          <button class="btn sm ghost" type="button" id="btnAiSettings" hidden>Einrichten</button>
           <span class="spacer"></span>
           <label class="check"><input type="checkbox" id="chkSubs" checked> Subjobs einbeziehen</label>
         </div>
-        <div class="aihint" id="aiUnavailable" hidden>Claude ist in dieser Ansicht nicht verfügbar. Mit „Prompt für Copilot kopieren“ kannst du denselben Kontext in Microsoft 365 Copilot oder claude.ai einfügen.</div>
+        <div class="aihint" id="aiUnavailable" hidden></div>
 
         <div class="panel" data-aimode="ask">
           <div class="scroll"><div class="chat" id="chat"></div></div>
@@ -420,7 +430,8 @@ table.t td.link { cursor: pointer; color: var(--accent); }
             <div class="row">
               <button class="btn primary" type="button" id="btnAsk">Claude fragen</button>
               <button class="btn" type="button" id="btnStop" hidden>Stopp</button>
-              <button class="btn ghost" type="button" id="btnCopilotAsk">Prompt für Copilot kopieren</button>
+              <button class="btn ghost" type="button" id="btnCopilotAsk" title="Frage und Job-Kontext in die Zwischenablage, z. B. für Microsoft 365 Copilot">Prompt kopieren</button>
+              <button class="btn ghost" type="button" id="btnPasteAnswer" title="Antwort aus Copilot o. Ä. als Antwort in den Verlauf übernehmen">Antwort einfügen</button>
               <span class="spacer"></span>
               <button class="btn sm ghost" type="button" id="btnClearChat">Verlauf leeren</button>
             </div>
@@ -435,7 +446,8 @@ table.t td.link { cursor: pointer; color: var(--accent); }
             <button class="btn primary sm" type="button" id="btnDoc">Dokumentation erstellen</button>
             <button class="btn sm" type="button" id="btnDocCopy">Markdown kopieren</button>
             <button class="btn sm" type="button" id="btnDocSave">.md speichern</button>
-            <button class="btn sm ghost" type="button" id="btnCopilotDoc">Prompt für Copilot kopieren</button>
+            <button class="btn sm ghost" type="button" id="btnCopilotDoc">Prompt kopieren</button>
+            <button class="btn sm ghost" type="button" id="btnPasteDoc" title="Dokumentation aus Copilot o. Ä. einfügen und speichern">Doku einfügen</button>
           </div>
           <div class="scroll"><div class="docwrap"><div class="md" id="docOut"></div></div></div>
         </div>
@@ -473,6 +485,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 </script>
 <script>
 /*@inline src/dataverse.js*/
+</script>
+<script>
+/*@inline src/ai.js*/
 </script>
 <script>
 (function () {
@@ -516,7 +531,7 @@ var S = {
   writing: {}, pending: {},
   parsed: null,        // {job, issues, analysis, index}
   chat: [], aiBusy: null,
-  sample: undefined, downloads: undefined,
+  aiProv: null, downloads: undefined,
   tenants: {},         // id -> {name, links:[{name,type,url}]}
   snapInfo: {},        // key -> {chunks, loadedAt, sets, types, defs, enc}
   snaps: {},           // key -> snapshot (geladen)
@@ -2033,10 +2048,66 @@ function docPrompt(lang, withSubs) {
     'Erstelle eine technische Dokumentation dieses Jobs auf Deutsch in Markdown für Entwickler und Betrieb. Gliederung mit ##-Überschriften:\n1. Zweck (2–4 Sätze)\n2. Einordnung (Master/Subjobs, Einstieg)\n3. Ablauf: Tabelle mit Spalten Schritt | Block › Aktion | Was passiert\n4. Datenquellen (gelesene Entitäten, Filter)\n5. Transformationen und Abgleichslogik (Match-Bedingung, Create/Update/Delete-Regeln)\n6. Schreiboperationen (Entität, Schlüssel, Relationen)\n7. Benachrichtigungen (Mails, Empfänger, Zweck; Debug-Mails kennzeichnen)\n8. Parameter (wichtigste Zwischentabellen)\n9. Auffälligkeiten und Risiken (z. B. Debug-Code, harte Werte, doppelte Abfragen, mögliche Fehlerquellen)\nNutze die Kommentare im YAML als Hinweise auf Absicht. Erfinde nichts, was nicht im Job steht. Beginne direkt mit einer #-Überschrift mit dem Jobnamen.'
     : 'Write technical documentation for this job in English Markdown for developers and operations. Use ## headings:\n1. Purpose (2–4 sentences)\n2. Context (master/sub jobs, entry block)\n3. Flow: table with columns Step | Block › Action | What happens\n4. Data sources (entities read, filters)\n5. Transformations and matching logic (match condition, create/update/delete rules)\n6. Write operations (entity, keys, relations)\n7. Notifications (mails, recipients, purpose; flag debug mails)\n8. Parameters (key intermediate tables)\n9. Observations and risks (debug code, hard-coded values, duplicate queries, likely failure points)\nUse the YAML comments as hints about intent. Do not invent anything not in the job. Start directly with a # heading containing the job name.');
 }
-function getSample() {
-  if (S.sample !== undefined) return Promise.resolve(S.sample);
-  var p = window.claude && window.claude.use ? window.claude.use('sample') : Promise.resolve(null);
-  return p.then(function (s) { S.sample = s; $('#aiUnavailable').hidden = !!s; return s; }, function () { S.sample = null; $('#aiUnavailable').hidden = false; return null; });
+/* KI-Anbieter (Claude, Azure OpenAI, VS Code/Copilot, manuell) */
+var AI = window.PSAI;
+function inClaudeView() { return !!(window.claude && window.claude.use); }
+function currentProvider() {
+  return AI.resolve().then(function (p) { S.aiProv = p; return p.available().then(function (ok) { updateAiUi(p, ok); return p; }); });
+}
+function updateAiUi(p, ok) {
+  $('#aiProvider').value = AI.getMode();
+  $('#btnAsk').textContent = p.manual ? 'Prompt kopieren …' : p.label + ' fragen';
+  $('#btnDoc').textContent = p.manual ? 'Prompt kopieren …' : 'Dokumentation erstellen';
+  $('#btnAiSettings').hidden = p.id !== 'azure';
+  var h = $('#aiUnavailable'), msg = '';
+  if (p.manual) msg = 'Manueller Modus: „Prompt kopieren …“ legt Frage und Job-Kontext in die Zwischenablage. In Microsoft 365 Copilot (oder einem anderen Chat) einfügen, die Antwort kopieren und hier einfügen.';
+  else if (!ok && p.id === 'claude') msg = 'Claude ist in dieser Ansicht nicht verfügbar. Wähle oben einen anderen Anbieter oder „Manuell – Prompt kopieren“.';
+  else if (!ok && p.id === 'azure') msg = 'Azure OpenAI ist noch nicht eingerichtet – „Einrichten“.' + (inClaudeView() ? ' Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an Azure; nutze dafür die lokale index.html oder VS Code.' : '');
+  else if (!ok && p.id === 'vscode') msg = 'VS Code (Copilot) steht nur in der VS-Code-Erweiterung des Studios zur Verfügung.';
+  else if (ok && p.id === 'azure' && inClaudeView()) msg = 'Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an Azure. Azure OpenAI funktioniert in der lokalen index.html, als eigene Webseite oder in VS Code.';
+  h.textContent = msg; h.hidden = !msg;
+}
+function aiErrText(e, p) {
+  var c = e && e.code;
+  return c === 'not_granted' ? 'Zugriff auf ' + p.label + ' wurde nicht erlaubt.'
+    : c === 'rate_limited' ? 'Zu viele Anfragen – bitte kurz warten.'
+    : c === 'aborted' ? 'Abgebrochen.'
+    : c === 'not_available' ? (e.message || p.label + ' ist hier nicht verfügbar.')
+    : c === 'blocked' ? e.message
+    : c === 'auth' ? 'Anmeldung abgelehnt – Schlüssel bzw. Berechtigung prüfen. ' + (e.message || '')
+    : 'Anfrage fehlgeschlagen' + (e && e.message ? ': ' + e.message : ' (' + (c || 'Fehler') + ')') + '.';
+}
+/** Antwort aus einem externen Chat einfügen (manueller Modus). */
+function pasteDialog(title, text, onOk) {
+  var ta = el('textarea', { id: 'pasteAnswer', rows: '12', placeholder: 'Antwort hier einfügen (Strg+V)…', style: 'width:100%;min-height:220px;font:12.5px/1.45 var(--f-mono);' });
+  showModal(title, text, el('div', { cls: 'tform' }, [ta]), [['Abbrechen', closeModal], ['Übernehmen', function () {
+    var v = ta.value.trim(); if (!v) { ta.focus(); return; }
+    closeModal(); onOk(v);
+  }]]);
+  setTimeout(function () { ta.focus(); }, 30);
+}
+function azureSettings() {
+  var p = AI.providers.azure, c = p.config();
+  function inp(id, label, val, type, ph) { var x = el('input', { type: type || 'text', id: id, value: val || '', placeholder: ph || '', autocomplete: 'off', spellcheck: 'false' }); return [el('label', { for: id }, [label, x]), x]; }
+  var ep = inp('azEndpoint', 'Endpunkt (Basis-URL oder vollständige …/chat/completions-URL)', c.endpoint, 'text', 'https://<ressource>.openai.azure.com');
+  var dp = inp('azDeployment', 'Deployment bzw. Modellname', c.deployment, 'text', 'z. B. gpt-4.1');
+  var av = inp('azVersion', 'API-Version (nur bei …/deployments/…-URLs)', c.apiVersion, 'text', '2024-10-21');
+  var ky = inp('azKey', 'API-Schlüssel', c.apiKey, 'password', '');
+  var nk = el('input', { type: 'checkbox', id: 'azNoKey' }); nk.checked = !!c.noKey;
+  var out = el('div', { cls: 'note' });
+  function read() { return { endpoint: ep[1].value.trim(), deployment: dp[1].value.trim(), apiVersion: av[1].value.trim(), apiKey: ky[1].value.trim(), noKey: nk.checked }; }
+  var form = el('div', { cls: 'tform' }, [ep[0], dp[0], av[0], ky[0],
+    el('label', { cls: 'check', for: 'azNoKey', style: 'display:flex;gap:6px;align-items:center' }, [nk, 'Ohne Schlüssel (Zugriff über ein Gateway/Proxy mit eigener Anmeldung)']),
+    el('div', { cls: 'note', text: 'Der Schlüssel bleibt nur in diesem Browser bzw. dieser App (lokaler Speicher) – nicht im gemeinsamen Speicher, nicht im Repo. Für den Test eine eigene Azure-Ressource mit Kostenlimit verwenden; für den Betrieb besser Anmeldung über Entra ID statt Schlüssel.' }),
+    out]);
+  showModal('Azure OpenAI einrichten', 'Azure OpenAI bzw. Azure AI Foundry im eigenen Tenant – oder jeder OpenAI-kompatible Endpunkt.', form, [
+    ['Abbrechen', closeModal],
+    ['Verbindung testen', function () {
+      p.saveConfig(read()); out.textContent = 'Teste ' + (AI.azureUrl(read()) || '–') + ' …';
+      p.chat('Antworte nur mit: OK', {}).then(function (r) { out.textContent = '✓ Antwort erhalten: „' + String(r.text).trim().slice(0, 80) + '“'; }, function (e) { out.textContent = '✗ ' + aiErrText(e, p); });
+    }],
+    ['Speichern', function () { p.saveConfig(read()); closeModal(); currentProvider(); toast('Azure OpenAI gespeichert (nur lokal)'); }]
+  ]);
 }
 function mdRender(target, text) {
   var html = window.marked ? marked.parse(text || '') : '';
@@ -2049,7 +2120,7 @@ var SUGGEST = ['Was macht dieser Job in 5 Sätzen?', 'Welche Entitäten werden g
 function renderChat() {
   var host = $('#chat'); host.textContent = '';
   if (!S.chat.length) {
-    host.appendChild(el('p', { cls: 'note', text: S.current ? 'Claude bekommt das YAML inklusive Kommentaren, die statische Analyse und auf Wunsch die Subjobs. Vorschläge:' : 'Wähle zuerst einen Job.' }));
+    host.appendChild(el('p', { cls: 'note', text: S.current ? 'Die KI bekommt das YAML inklusive Kommentaren, die statische Analyse, Dataverse-Metadaten und auf Wunsch die Subjobs. Vorschläge:' : 'Wähle zuerst einen Job.' }));
     if (S.current) {
       var sg = el('div', { cls: 'suggest' });
       (tenantOf(S.current) && dvLinks(tenantOf(S.current)).length ? SUGGEST_DV.concat(SUGGEST.slice(0, 3)) : SUGGEST).forEach(function (q) { sg.appendChild(el('button', { type: 'button', text: q, onclick: function () { $('#askInput').value = q; ask(); } })); });
@@ -2062,7 +2133,7 @@ function renderChat() {
     if (m.role === 'assistant') { mdRender(body, m.content || '…'); addYamlBars(body); } else body.textContent = m.content;
     var stepsEl = null;
     if (m.role === 'assistant') { stepsEl = el('ul', { cls: 'steps' }); (m.steps || []).forEach(function (t) { stepsEl.appendChild(el('li', { text: t })); }); m.stepsEl = stepsEl; }
-    host.appendChild(el('div', { cls: 'msg ' + m.role }, [el('span', { cls: 'who', text: m.role === 'user' ? 'Du' : 'Claude' }), stepsEl, body]));
+    host.appendChild(el('div', { cls: 'msg ' + m.role }, [el('span', { cls: 'who', text: m.role === 'user' ? 'Du' : (m.who || 'KI') }), stepsEl, body]));
     m.el = body;
   });
   host.parentElement.scrollTop = host.parentElement.scrollHeight;
@@ -2070,46 +2141,48 @@ function renderChat() {
 function aiBusy(on) {
   $('#btnAsk').disabled = on; $('#btnDoc').disabled = on; $('#btnStop').hidden = !on;
 }
+function chatInput(q, withSubs) {
+  var history = S.chat.filter(function (m) { return m.content; }).map(function (m) { return { role: m.role, content: m.content }; });
+  if (!history.length) return askPrompt(q, withSubs);
+  history[0] = { role: 'user', content: askPrompt(history[0].content, withSubs) };
+  return history.concat([{ role: 'user', content: q }]);
+}
 function ask() {
   var q = $('#askInput').value.trim();
   if (!q || !S.current || S.aiBusy) return;
   var withSubs = $('#chkSubs').checked;
-  getSample().then(function (sample) {
-    if (!sample) { toast('Claude ist hier nicht verfügbar – Prompt für Copilot kopieren.'); return; }
-    var history = S.chat.filter(function (m) { return m.content; }).map(function (m) { return { role: m.role, content: m.content }; });
-    var input;
-    if (!history.length) input = askPrompt(q, withSubs);
-    else {
-      history[0] = { role: 'user', content: askPrompt(history[0].content, withSubs) };
-      input = history.concat([{ role: 'user', content: q }]);
+  currentProvider().then(function (p) {
+    if (p.manual) {
+      copyText(p.prompt(chatInput(q, withSubs)), 'Prompt');
+      pasteDialog('Antwort einfügen', 'Der Prompt ist in der Zwischenablage. In Microsoft 365 Copilot (oder einem anderen Chat) einfügen und die Antwort hierher kopieren.', function (v) {
+        S.chat.push({ role: 'user', content: q }); S.chat.push({ role: 'assistant', content: v, who: 'Extern (manuell)' });
+        $('#askInput').value = ''; renderChat();
+      });
+      return;
     }
+    var input = chatInput(q, withSubs);
     S.chat.push({ role: 'user', content: q });
-    var am = { role: 'assistant', content: '' }; S.chat.push(am);
+    var am = { role: 'assistant', content: '', who: p.label }; S.chat.push(am);
     $('#askInput').value = '';
     renderChat();
     var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
-    var dv = dvToolsFor(S.current, am);
-    var toolsP = dv ? (sample.limits ? sample.limits().catch(function () { return {}; }) : Promise.resolve({})) : Promise.resolve({});
-    toolsP.then(function (lim) {
+    getMcp().then(function (mcp) {
+      var dv = mcp && p.supportsTools ? dvToolsFor(S.current, am) : null;
       var opts = { signal: ctl.signal, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } };
-      if (dv && lim && lim.tools) {
-        opts.tools = dv.tools.slice(0, lim.tools.maxCount || 3);
-        var hint = dv.hint;
-        if (typeof input === 'string') input = input + '\n\n' + hint;
-        else input[input.length - 1] = { role: 'user', content: input[input.length - 1].content + '\n\n' + hint };
-      } else {
-        opts.cache = false;
-        if (dv) am.steps = ['Werkzeuge für Dataverse sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten.'];
+      if (dv) {
+        opts.tools = dv.tools;
+        if (typeof input === 'string') input = input + '\n\n' + dv.hint;
+        else input[input.length - 1] = { role: 'user', content: input[input.length - 1].content + '\n\n' + dv.hint };
       }
-      return sample(input, opts);
-    })
-      .then(function (r) { am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : ''); if (dv) dv.finish(); renderChat(); },
-        function (e) {
-          am.content = (e && e.text ? e.text + '\n\n' : '') + '_' + (e && e.code === 'not_granted' ? 'Zugriff auf Claude wurde nicht erlaubt.' : e && e.code === 'rate_limited' ? 'Zu viele Anfragen – bitte kurz warten.' : e && (e.code === 'aborted' || e.code === 'cancelled') ? 'Abgebrochen.' : e && e.code === 'tools_unavailable' ? 'Werkzeuge sind in dieser Ansicht nicht verfügbar.' : 'Anfrage fehlgeschlagen (' + (e && e.code || 'Fehler') + ').') + '_';
-          if (e && e.code === 'not_granted') $('#aiUnavailable').hidden = false;
-          renderChat();
-        })
-      .then(function () { S.aiBusy = null; aiBusy(false); });
+      return p.chat(input, opts).then(function (r) {
+        am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : '');
+        if (dv) { if (r.usedTools === false) am.steps = (am.steps || []).concat('Werkzeuge für Dataverse sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten.'); dv.finish(); }
+        renderChat();
+      });
+    }).catch(function (e) {
+      am.content = (e && e.text ? e.text + '\n\n' : (am.content ? am.content + '\n\n' : '')) + '_' + aiErrText(e, p) + '_';
+      renderChat();
+    }).then(function () { S.aiBusy = null; aiBusy(false); });
   });
 }
 /* Dataverse-Werkzeuge für den KI-Assistenten (nur lesend) */
@@ -2180,18 +2253,24 @@ function renderDoc() {
   var host = $('#docOut');
   var d = S.current && S.jobs[S.current] ? S.jobs[S.current].doc : '';
   if (d) mdRender(host, d);
-  else { host.textContent = ''; host.appendChild(el('p', { cls: 'note', text: S.current ? 'Noch keine Dokumentation. „Dokumentation erstellen“ lässt Claude eine Beschreibung aus YAML, Kommentaren und Analyse schreiben. Sie wird mit dem Job gespeichert und im ZIP-Export mitgeliefert.' : '' })); }
+  else { host.textContent = ''; host.appendChild(el('p', { cls: 'note', text: S.current ? 'Noch keine Dokumentation. „Dokumentation erstellen“ lässt die KI eine Beschreibung aus YAML, Kommentaren und Analyse schreiben. Sie wird mit dem Job gespeichert und im ZIP-Export mitgeliefert.' : '' })); }
 }
 function makeDoc() {
   if (!S.current || S.aiBusy) return;
   var id = S.current, lang = $('#docLang').value, withSubs = $('#chkSubs').checked;
-  getSample().then(function (sample) {
-    if (!sample) { toast('Claude ist hier nicht verfügbar – Prompt für Copilot kopieren.'); return; }
+  currentProvider().then(function (p) {
+    if (p.manual) {
+      copyText(docPrompt(lang, withSubs), 'Prompt');
+      pasteDialog('Dokumentation einfügen', 'Der Prompt ist in der Zwischenablage. Die Antwort (Markdown) hier einfügen – sie wird mit dem Job gespeichert.', function (v) {
+        if (S.jobs[id]) { S.jobs[id].doc = v; saveJob(id); } if (S.current === id) renderDoc(); toast('Dokumentation gespeichert');
+      });
+      return;
+    }
     var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
-    var host = $('#docOut'); host.textContent = 'Claude schreibt die Dokumentation…';
-    sample(docPrompt(lang, withSubs), { signal: ctl.signal, modelTier: 'complex', cache: false, onText: function (u) { if (S.current === id) mdRender(host, u.text || 'Denkt nach…'); } })
+    var host = $('#docOut'); host.textContent = p.label + ' schreibt die Dokumentation…';
+    p.chat(docPrompt(lang, withSubs), { signal: ctl.signal, quality: 'complex', onText: function (u) { if (S.current === id) mdRender(host, u.text || 'Denkt nach…'); } })
       .then(function (r) { if (S.jobs[id]) { S.jobs[id].doc = r.text; saveJob(id); } if (S.current === id) renderDoc(); toast('Dokumentation gespeichert'); },
-        function (e) { if (S.current === id) { renderDoc(); toast(e && e.code === 'aborted' ? 'Abgebrochen' : 'Dokumentation fehlgeschlagen (' + (e && e.code || 'Fehler') + ')'); } })
+        function (e) { if (S.current === id) { renderDoc(); toast(aiErrText(e, p)); } })
       .then(function () { S.aiBusy = null; aiBusy(false); });
   });
 }
@@ -2220,7 +2299,7 @@ bindMenu('#btnImport', '#menuImport'); bindMenu('#btnExport', '#menuExport'); bi
 function activateTab(name) {
   $$('.tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-tab') === name)); });
   $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
-  if (name === 'ai') getSample();
+  if (name === 'ai') currentProvider();
 }
 $$('.tab').forEach(function (t) { t.addEventListener('click', function () { activateTab(t.getAttribute('data-tab')); }); });
 $$('.seg button').forEach(function (b) {
@@ -2440,6 +2519,21 @@ $('#btnCopilotAsk').addEventListener('click', function () {
   copyText(askPrompt(q, $('#chkSubs').checked), 'Prompt');
 });
 $('#btnDoc').addEventListener('click', makeDoc);
+$('#aiProvider').addEventListener('change', function (e) { AI.setMode(e.target.value); currentProvider().then(function (p) { if (p.id === 'azure' && !AI.azureUrl(p.config())) azureSettings(); }); });
+$('#btnAiSettings').addEventListener('click', azureSettings);
+$('#btnPasteAnswer').addEventListener('click', function () {
+  if (!S.current) return;
+  var q = $('#askInput').value.trim();
+  pasteDialog('Antwort einfügen', 'Antwort aus Microsoft 365 Copilot o. Ä. – YAML darin lässt sich anschließend wie gewohnt übernehmen.', function (v) {
+    if (q) S.chat.push({ role: 'user', content: q });
+    S.chat.push({ role: 'assistant', content: v, who: 'Extern (manuell)' }); $('#askInput').value = ''; renderChat();
+  });
+});
+$('#btnPasteDoc').addEventListener('click', function () {
+  if (!S.current) return; var id = S.current;
+  pasteDialog('Dokumentation einfügen', 'Markdown einfügen – wird mit dem Job gespeichert.', function (v) { S.jobs[id].doc = v; saveJob(id); renderDoc(); toast('Dokumentation gespeichert'); });
+});
+currentProvider();
 $('#btnCopilotDoc').addEventListener('click', function () { if (S.current) copyText(docPrompt($('#docLang').value, $('#chkSubs').checked), 'Prompt'); });
 $('#btnDocCopy').addEventListener('click', function () { var d = S.current && S.jobs[S.current].doc; if (d) copyText(d, 'Markdown'); else toast('Noch keine Dokumentation'); });
 $('#btnDocSave').addEventListener('click', function () { var d = S.current && S.jobs[S.current].doc; if (d) save(safeName(jobName(S.current)) + '.md', d); else toast('Noch keine Dokumentation'); });

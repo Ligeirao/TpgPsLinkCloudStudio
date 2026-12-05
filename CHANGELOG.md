@@ -2,6 +2,16 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.12.0 – 2026-12-05
+
+- **KI-Anbieter austauschbar** (neue Schicht `src/ai.js`): Im KI-Tab wählbar zwischen
+  - **Claude** (wie bisher, in der Claude-Ansicht),
+  - **Azure OpenAI / Azure AI Foundry** im eigenen Tenant oder einem anderen OpenAI-kompatiblen Endpunkt (mit Streaming und Werkzeugaufrufen; Einrichtung mit Verbindungstest, Schlüssel nur lokal gespeichert; funktioniert in der lokalen index.html bzw. außerhalb der Claude-Ansicht),
+  - **VS Code (Copilot)** über eine Webview-Brücke für die geplante VS-Code-Erweiterung (Protokoll in `src/ai.js` beschrieben),
+  - **Manuell**: Prompt mit Job-Kontext kopieren (z. B. für Microsoft 365 Copilot) und die Antwort bzw. Dokumentation wieder einfügen.
+- „Automatisch“ wählt VS Code → Claude → Azure (falls eingerichtet) → manuell.
+- Chat zeigt, welches Modell geantwortet hat.
+
 ## 1.11.0 – 2026-12-05
 
 - **Subjobs nur vom Masterjob**: „+ Subjob“ gibt es nur bei einem Masterjob (eigenständiger Job ohne eigenen Master). Im Feld „Masterjob“ stehen nur noch Masterjobs zur Auswahl; ein Job mit eigenen Subjobs kann selbst kein Subjob werden.

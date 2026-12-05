@@ -1,0 +1,253 @@
+/* PSLink Job Studio – austauschbare KI-Anbieter
+ *
+ * Einheitliche Schnittstelle, damit das Studio unabhängig vom Modell bleibt:
+ *   provider.chat(input, opts) -> Promise<{ text, truncated }>
+ *     input: string | [{ role: 'user'|'assistant', content: string }]  (endet mit user)
+ *     opts:  { system?, tools?: [{ name, description, inputSchema, execute(input) }],
+ *              onText?({ text }), onStep?(text), signal?, quality?: 'default'|'complex' }
+ *   Fehler werden als { code, message, text? } geworfen
+ *   (code: not_available | not_granted | rate_limited | aborted | blocked | auth | http | failed).
+ *
+ * Anbieter:
+ *   claude  – Claude über die Artefakt-Laufzeit (claude.use('sample'))
+ *   azure   – Azure OpenAI / Azure AI Foundry (oder jeder OpenAI-kompatible Endpunkt) per fetch
+ *   vscode  – Sprachmodell von VS Code (GitHub Copilot) über die Webview-Brücke der Erweiterung
+ *   manual  – kein Modell: Prompt kopieren (z. B. für Microsoft 365 Copilot), Antwort einfügen
+ */
+(function (root) {
+  'use strict';
+
+  function err(code, message, text) { var e = new Error(message || code); e.code = code; if (text) e.text = text; return e; }
+  function toMessages(input, system) {
+    var msgs = typeof input === 'string' ? [{ role: 'user', content: input }] : input.map(function (m) { return { role: m.role, content: m.content }; });
+    if (system) msgs.unshift({ role: 'system', content: system });
+    return msgs;
+  }
+  function flatten(input, system) {
+    if (typeof input === 'string') return (system ? system + '\n\n' : '') + input;
+    return (system ? system + '\n\n' : '') + input.map(function (m) { return (m.role === 'user' ? '### Frage\n' : '### Antwort\n') + m.content; }).join('\n\n');
+  }
+
+  /* ---------- Claude (Artefakt-Laufzeit) ---------- */
+  function claudeProvider() {
+    var cached;
+    function get() {
+      if (cached !== undefined) return Promise.resolve(cached);
+      var p = root.claude && root.claude.use ? root.claude.use('sample') : Promise.resolve(null);
+      return p.then(function (s) { cached = s; return s; }, function () { cached = null; return null; });
+    }
+    return {
+      id: 'claude', label: 'Claude', supportsTools: true,
+      available: function () { return get().then(function (s) { return !!s; }); },
+      chat: function (input, opts) {
+        opts = opts || {};
+        return get().then(function (sample) {
+          if (!sample) throw err('not_available', 'Claude ist in dieser Ansicht nicht verfügbar.');
+          var o = { signal: opts.signal, onText: opts.onText, cache: false };
+          if (opts.quality === 'complex') o.modelTier = 'complex';
+          var inp = input;
+          if (opts.system) inp = typeof input === 'string' ? opts.system + '\n\n' + input : [{ role: 'user', content: opts.system + '\n\n' + input[0].content }].concat(input.slice(1));
+          var lim = opts.tools && opts.tools.length && sample.limits ? sample.limits().catch(function () { return {}; }) : Promise.resolve({});
+          return lim.then(function (l) {
+            if (opts.tools && opts.tools.length && l && l.tools) {
+              o.tools = opts.tools.slice(0, l.tools.maxCount || opts.tools.length).map(function (t) { return { name: t.name, description: t.description, inputSchema: t.inputSchema, execute: t.execute }; });
+            }
+            return sample(inp, o);
+          }).then(function (r) { return { text: r.text, truncated: !!r.truncated, usedTools: !!o.tools }; }, function (e) {
+            var c = e && e.code;
+            throw err(c === 'not_granted' ? 'not_granted' : c === 'rate_limited' ? 'rate_limited' : (c === 'aborted' || c === 'cancelled') ? 'aborted' : 'failed', e && e.message, e && e.text);
+          });
+        });
+      }
+    };
+  }
+
+  /* ---------- Azure OpenAI / OpenAI-kompatibel ---------- */
+  var AZ_KEY = 'pslink-studio-ai-azure';
+  function loadAzure() { try { return JSON.parse(localStorage.getItem(AZ_KEY) || '{}') || {}; } catch (e) { return {}; } }
+  function saveAzure(c) { try { localStorage.setItem(AZ_KEY, JSON.stringify(c || {})); return true; } catch (e) { return false; } }
+  /** Endpunkt-URL normalisieren: Basis-URL oder vollständige chat/completions-URL. */
+  function azureUrl(c) {
+    var u = String(c.endpoint || '').trim().replace(/\/+$/, '');
+    if (!u) return '';
+    if (/\/chat\/completions(\?|$)/.test(u)) return u;
+    if (/\/openai\/v1$/.test(u)) return u + '/chat/completions';
+    if (/\.openai\.azure\.com$|\.cognitiveservices\.azure\.com$|\.services\.ai\.azure\.com$/.test(u.replace(/^https:\/\//, '').split('/')[0]) && c.deployment) {
+      return u.split('/openai')[0] + '/openai/deployments/' + encodeURIComponent(c.deployment) + '/chat/completions?api-version=' + encodeURIComponent(c.apiVersion || '2024-10-21');
+    }
+    return u + '/chat/completions';
+  }
+  function azureHeaders(c, url) {
+    var h = { 'Content-Type': 'application/json' };
+    if (!c.apiKey) return h;
+    if (/^https:\/\/[^/]+\.azure\.com\//.test(url)) h['api-key'] = c.apiKey; else h.Authorization = 'Bearer ' + c.apiKey;
+    return h;
+  }
+  /** Server-Sent-Events eines Chat-Completions-Streams lesen. */
+  function readStream(res, onDelta) {
+    var reader = res.body.getReader(), dec = new TextDecoder(), buf = '';
+    function pump() {
+      return reader.read().then(function (r) {
+        if (r.done) return;
+        buf += dec.decode(r.value, { stream: true });
+        var parts = buf.split(/\r?\n/); buf = parts.pop();
+        parts.forEach(function (line) {
+          line = line.trim();
+          if (!/^data:/.test(line)) return;
+          var data = line.slice(5).trim();
+          if (!data || data === '[DONE]') return;
+          try { onDelta(JSON.parse(data)); } catch (e) { /* unvollständige Zeile ignorieren */ }
+        });
+        return pump();
+      });
+    }
+    return pump();
+  }
+  function azureProvider() {
+    return {
+      id: 'azure', label: 'Azure OpenAI', supportsTools: true,
+      config: loadAzure, saveConfig: saveAzure, url: function () { return azureUrl(loadAzure()); },
+      available: function () { var c = loadAzure(); return Promise.resolve(!!(azureUrl(c) && (c.apiKey || c.noKey))); },
+      chat: function (input, opts) {
+        opts = opts || {};
+        var c = loadAzure(), url = azureUrl(c);
+        if (!url) return Promise.reject(err('not_available', 'Azure OpenAI ist nicht eingerichtet (Endpunkt fehlt).'));
+        var msgs = toMessages(input, opts.system);
+        var tools = (opts.tools || []).map(function (t) { return { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }; });
+        var byName = {}; (opts.tools || []).forEach(function (t) { byName[t.name] = t; });
+        var text = '', rounds = 0;
+        function round() {
+          rounds++;
+          var body = { messages: msgs, stream: true };
+          if (c.model || (!/\/deployments\//.test(url) && c.deployment)) body.model = c.model || c.deployment;
+          if (tools.length) { body.tools = tools; body.tool_choice = 'auto'; }
+          if (c.maxTokens) body.max_tokens = Number(c.maxTokens) || undefined;
+          var calls = {}, finish = null, roundText = '';
+          return fetch(url, { method: 'POST', headers: azureHeaders(c, url), body: JSON.stringify(body), signal: opts.signal })
+            .then(function (res) {
+              if (!res.ok) return res.text().then(function (t) {
+                var m = t; try { var j = JSON.parse(t); m = (j.error && (j.error.message || j.error.code)) || t; } catch (e) {}
+                throw err(res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 ? 'rate_limited' : 'http', 'HTTP ' + res.status + ': ' + String(m).slice(0, 300));
+              });
+              if (!res.body || !res.body.getReader) return res.json().then(function (j) { var ch = j.choices && j.choices[0]; roundText = ch && ch.message && ch.message.content || ''; (ch && ch.message && ch.message.tool_calls || []).forEach(function (tc, i) { calls[i] = { id: tc.id, name: tc.function.name, args: tc.function.arguments || '' }; }); finish = ch && ch.finish_reason; });
+              return readStream(res, function (j) {
+                var ch = j.choices && j.choices[0]; if (!ch) return;
+                var d = ch.delta || {};
+                if (d.content) { roundText += d.content; if (opts.onText) opts.onText({ text: text + roundText }); }
+                (d.tool_calls || []).forEach(function (tc) {
+                  var k = tc.index != null ? tc.index : 0, cc = calls[k] || (calls[k] = { id: '', name: '', args: '' });
+                  if (tc.id) cc.id = tc.id; if (tc.function && tc.function.name) cc.name += tc.function.name; if (tc.function && tc.function.arguments) cc.args += tc.function.arguments;
+                });
+                if (ch.finish_reason) finish = ch.finish_reason;
+              });
+            }, function (e) {
+              if (e && e.name === 'AbortError') throw err('aborted', 'Abgebrochen.');
+              if (e && e.code) throw e;
+              throw err('blocked', 'Der Endpunkt ist von hier aus nicht erreichbar. In der Claude-Ansicht sind Aufrufe an fremde Server gesperrt – öffne das Studio lokal (index.html), als eigene Webseite oder in VS Code. Sonst: URL, Netzwerk und CORS-Freigabe prüfen.');
+            })
+            .then(function () {
+              text += roundText;
+              var list = Object.keys(calls).map(function (k) { return calls[k]; }).filter(function (x) { return x.name; });
+              if (!list.length || rounds > 8) return { text: text, truncated: finish === 'length' };
+              msgs.push({ role: 'assistant', content: roundText || null, tool_calls: list.map(function (x, i) { return { id: x.id || ('call_' + rounds + '_' + i), type: 'function', function: { name: x.name, arguments: x.args || '{}' } }; }) });
+              var seq = Promise.resolve();
+              list.forEach(function (x, i) {
+                seq = seq.then(function () {
+                  var t = byName[x.name], args = {};
+                  try { args = x.args ? JSON.parse(x.args) : {}; } catch (e) { args = {}; }
+                  var run = t ? Promise.resolve().then(function () { return t.execute(args); }) : Promise.reject(new Error('Unbekanntes Werkzeug ' + x.name));
+                  return run.then(function (out) { return typeof out === 'string' ? out : JSON.stringify(out); }, function (e) { return 'Fehler: ' + (e && e.message || e); })
+                    .then(function (s) { msgs.push({ role: 'tool', tool_call_id: x.id || ('call_' + rounds + '_' + i), content: String(s).slice(0, 60000) }); });
+                });
+              });
+              return seq.then(function () { if (text && !/\n$/.test(text)) text += '\n\n'; return round(); });
+            });
+        }
+        return round();
+      }
+    };
+  }
+
+  /* ---------- VS Code (GitHub Copilot) über Webview-Brücke ----------
+   * Protokoll (Webview <-> Erweiterung):
+   *   -> { type: 'lm.request', id, messages, tools: [{name, description, inputSchema}], quality }
+   *   <- { type: 'lm.delta', id, text }            (gesamter bisheriger Text)
+   *   <- { type: 'lm.tool', id, callId, name, input }
+   *   -> { type: 'lm.toolResult', id, callId, result }   (String; bei Fehler 'Fehler: …')
+   *   <- { type: 'lm.done', id, text } | { type: 'lm.error', id, code, message }
+   *   -> { type: 'lm.cancel', id }
+   *   <- { type: 'lm.info', available, model }       (Antwort auf { type: 'lm.ping' })
+   */
+  function vscodeProvider() {
+    var api = null, pending = {}, seq = 0, info = null, infoWait = [];
+    try { if (typeof root.acquireVsCodeApi === 'function') api = root.__vscodeApi || (root.__vscodeApi = root.acquireVsCodeApi()); } catch (e) { api = root.__vscodeApi || null; }
+    if (api) root.addEventListener('message', function (ev) {
+      var m = ev.data || {};
+      if (m.type === 'lm.info') { info = m; infoWait.splice(0).forEach(function (f) { f(m); }); return; }
+      var p = pending[m.id]; if (!p) return;
+      if (m.type === 'lm.delta') { p.text = m.text; if (p.onText) p.onText({ text: m.text }); }
+      else if (m.type === 'lm.tool') {
+        var t = p.tools[m.name];
+        var run = t ? Promise.resolve().then(function () { return t.execute(m.input || {}); }) : Promise.reject(new Error('Unbekanntes Werkzeug ' + m.name));
+        run.then(function (out) { return typeof out === 'string' ? out : JSON.stringify(out); }, function (e) { return 'Fehler: ' + (e && e.message || e); })
+          .then(function (s) { api.postMessage({ type: 'lm.toolResult', id: m.id, callId: m.callId, result: s }); });
+      }
+      else if (m.type === 'lm.done') { delete pending[m.id]; p.resolve({ text: m.text != null ? m.text : p.text, truncated: false }); }
+      else if (m.type === 'lm.error') { delete pending[m.id]; p.reject(err(m.code || 'failed', m.message, p.text)); }
+    });
+    return {
+      id: 'vscode', label: 'VS Code (Copilot)', supportsTools: true,
+      inVsCode: !!api,
+      available: function () {
+        if (!api) return Promise.resolve(false);
+        if (info) return Promise.resolve(!!info.available);
+        return new Promise(function (res) { infoWait.push(function (m) { res(!!m.available); }); api.postMessage({ type: 'lm.ping' }); setTimeout(function () { res(!!(info && info.available)); }, 3000); });
+      },
+      model: function () { return info && info.model || ''; },
+      chat: function (input, opts) {
+        opts = opts || {};
+        if (!api) return Promise.reject(err('not_available', 'Nur in der VS-Code-Erweiterung verfügbar.'));
+        var id = 'r' + (++seq), tools = {};
+        (opts.tools || []).forEach(function (t) { tools[t.name] = t; });
+        return new Promise(function (resolve, reject) {
+          pending[id] = { resolve: resolve, reject: reject, onText: opts.onText, tools: tools, text: '' };
+          if (opts.signal) opts.signal.addEventListener('abort', function () { if (pending[id]) { api.postMessage({ type: 'lm.cancel', id: id }); delete pending[id]; reject(err('aborted', 'Abgebrochen.')); } });
+          api.postMessage({ type: 'lm.request', id: id, messages: toMessages(input, opts.system), quality: opts.quality || 'default',
+            tools: (opts.tools || []).map(function (t) { return { name: t.name, description: t.description, inputSchema: t.inputSchema }; }) });
+        });
+      }
+    };
+  }
+
+  /* ---------- Manuell (Prompt kopieren, Antwort einfügen) ---------- */
+  function manualProvider() {
+    return {
+      id: 'manual', label: 'Manuell (Prompt kopieren)', supportsTools: false, manual: true,
+      available: function () { return Promise.resolve(true); },
+      prompt: function (input, opts) { return flatten(input, opts && opts.system); },
+      chat: function () { return Promise.reject(err('manual', 'Manueller Modus: Prompt kopieren und Antwort einfügen.')); }
+    };
+  }
+
+  var MODE_KEY = 'pslink-studio-ai-provider';
+  var providers = { claude: claudeProvider(), azure: azureProvider(), vscode: vscodeProvider(), manual: manualProvider() };
+  function getMode() { try { return localStorage.getItem(MODE_KEY) || ''; } catch (e) { return ''; } }
+  function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
+  /** Gewählten Anbieter liefern; ohne Wahl: VS Code > Claude > Azure (eingerichtet) > manuell. */
+  function resolve() {
+    var m = getMode();
+    if (m && providers[m]) return Promise.resolve(providers[m]);
+    var order = ['vscode', 'claude', 'azure'];
+    var i = 0;
+    function next() {
+      if (i >= order.length) return Promise.resolve(providers.manual);
+      var p = providers[order[i++]];
+      return p.available().then(function (ok) { return ok ? p : next(); }, next);
+    }
+    return next();
+  }
+
+  var api = { providers: providers, resolve: resolve, getMode: getMode, setMode: setMode, azureUrl: azureUrl, flatten: flatten, toMessages: toMessages };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PSAI = api;
+})(typeof window !== 'undefined' ? window : globalThis);
