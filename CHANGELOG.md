@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.8.0 – 2026-12-05
+
+- **Desktop-App**: In der Claude-Desktop-App erscheint oben „Als App installieren“. Das Studio läuft dann in einem eigenen Fenster mit eigenem Icon und voller Funktion (gemeinsamer Speicher, KI, Connectors).
+- **Export in lokalen Ordner** (nur in der Desktop-App): „In lokalen Ordner speichern“ und „Mandant in Ordner exportieren“ schreiben JSON direkt auf die Festplatte, YAML in `yaml/`, Dokumentation in `doku/`, Subjobs im Ordner ihres Masterjobs. Ordner je Mandant einstellbar, Standard `~/PSLink/<Mandant>`.
+
 ## 1.7.3 – 2026-12-05
 
 - **Systemlinks prüfen**: `system:` in QueryOData, MaintainOData und ExecuteSapRfc muss ein Systemlink des Mandanten sein, sonst Fehler mit Vorschlag. Passt der Typ nicht (z. B. QueryOData auf einen SAP-Link), gibt es eine Warnung.

@@ -1,4 +1,5 @@
 <title>PSLink Job Studio</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -278,6 +279,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
+    <button class="btn" id="btnInstall" type="button" hidden title="Studio als eigene App mit Fenster und Icon installieren">Als App installieren</button>
     <button class="btn" id="btnNew" type="button">Neuer Job</button>
     <div class="menu">
       <button class="btn" id="btnImport" type="button" aria-haspopup="true">Importieren ▾</button>
@@ -294,6 +296,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
         <hr>
         <button type="button" data-act="zip-one">Job als ZIP <small>JSON + YAML + Doku</small></button>
         <button type="button" data-act="zip-all">Alle Jobs als ZIP</button>
+        <hr class="dk" hidden>
+        <button type="button" data-act="dir-one" class="dk" hidden>In lokalen Ordner speichern <small>Desktop-App</small></button>
+        <button type="button" data-act="dir-tenant" class="dk" hidden>Mandant in Ordner exportieren <small>Desktop-App</small></button>
         <hr>
         <button type="button" data-act="yaml-copy">YAML kopieren <small>mit Kommentaren</small></button>
       </div>
@@ -522,7 +527,7 @@ function initStore() {
     S.db = db; S.col = db.collection('jobs');
     db.collection('tenants').onSnapshot(function (qs) {
       var t = {};
-      qs.docs.forEach(function (d) { var x = d.data() || {}; t[d.id] = { name: x.name || 'Mandant', links: Array.isArray(x.links) ? x.links : [] }; });
+      qs.docs.forEach(function (d) { var x = d.data() || {}; t[d.id] = { name: x.name || 'Mandant', folder: x.folder || '', links: Array.isArray(x.links) ? x.links : [] }; });
       S.tenants = t; renderJobs(); if (S.current) { ensureSnaps(curTenant()); reparse(); }
     }, function () {});
     db.collection('snapmeta').onSnapshot(function (qs) {
@@ -947,7 +952,7 @@ function metaByLink(tid) {
 function persistTenantsLocal() { lsSet(LS_TEN, JSON.stringify(S.tenants)); lsSet(LS_SNAP, JSON.stringify(S.snapInfo)); }
 function saveTenant(tid) {
   var t = S.tenants[tid]; if (!t) return Promise.resolve();
-  if (S.mode === 'db') return S.db.collection('tenants').doc(tid).set({ name: t.name, links: t.links }).catch(function (e) { toast('Mandant nicht gespeichert: ' + (e && e.code || 'Fehler')); });
+  if (S.mode === 'db') return S.db.collection('tenants').doc(tid).set({ name: t.name, folder: t.folder || '', links: t.links }).catch(function (e) { toast('Mandant nicht gespeichert: ' + (e && e.code || 'Fehler')); });
   persistTenantsLocal(); return Promise.resolve();
 }
 
@@ -1079,6 +1084,91 @@ function tokenLine(lines, from, token) {
     if (!/^\s*#/.test(lines[i]) && re.test(lines[i])) return i;
   }
   return from;
+}
+
+/* Desktop-App (Install, Icon, lokaler Ordner) */
+var DESK = {};
+function initDesktop() {
+  var p = window.claude && window.claude.use ? window.claude.use('desktop') : Promise.resolve(null);
+  p.then(function (d) {
+    if (!d) return;
+    DESK = d;
+    if (d.fs) {
+      $$('.dk').forEach(function (x) { x.hidden = false; });
+      if (d.app && d.app.dock) d.app.dock.setIcon(drawAppIcon()).catch(function () {});
+      return;
+    }
+    if (d.install) d.install.state().then(function (st) { $('#btnInstall').hidden = st !== 'available'; }, function () {});
+  }).catch(function () {});
+}
+function drawAppIcon() {
+  var c = document.createElement('canvas'); c.width = c.height = 256;
+  var g = c.getContext('2d');
+  var grd = g.createLinearGradient(0, 0, 256, 256); grd.addColorStop(0, '#0F7A92'); grd.addColorStop(1, '#0A4E5E');
+  g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+  // Ablauf: drei Blöcke, verbunden
+  g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 8; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(70, 92); g.lineTo(70, 164); g.lineTo(118, 164); g.moveTo(70, 92); g.lineTo(118, 92); g.stroke();
+  g.fillStyle = '#FFFFFF';
+  [[46, 70, 48, 44], [118, 70, 92, 44], [118, 142, 92, 44]].forEach(function (r, i) {
+    g.globalAlpha = i === 0 ? 1 : .92; g.beginPath();
+    var x = r[0], y = r[1], w = r[2], h = r[3], k = 9;
+    g.moveTo(x + k, y); g.arcTo(x + w, y, x + w, y + h, k); g.arcTo(x + w, y + h, x, y + h, k); g.arcTo(x, y + h, x, y, k); g.arcTo(x, y, x + w, y, k); g.fill();
+  });
+  g.globalAlpha = 1; g.fillStyle = '#0A4E5E'; g.font = '600 26px "IBM Plex Mono", Consolas, monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('{ }', 164, 93); g.fillText('@', 164, 165);
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.font = '600 30px "IBM Plex Sans Condensed", "Arial Narrow", sans-serif'; g.textAlign = 'left';
+  g.fillText('PSLINK', 46, 222);
+  return c.toDataURL('image/png');
+}
+function defaultFolder(name) { return '~/PSLink/' + safeName(name || 'Ohne Mandant'); }
+function deskErr(e) {
+  var m = String(e && e.message || e || '');
+  if (/^EPERM/.test(m)) return 'Der Dateizugriff wurde nicht erlaubt.';
+  if (/^ENOTSUP/.test(m)) return 'Dateizugriff gibt es nur in der installierten Desktop-App.';
+  if (/^EACCES/.test(m)) return 'Keine Schreibrechte für diesen Ordner.';
+  return m.slice(0, 200) || 'Unbekannter Fehler';
+}
+function exportToFolder(ids) {
+  if (!DESK.fs) { toast('Nur in der installierten Desktop-App verfügbar'); return; }
+  if (!ids.length) { toast('Keine Jobs zum Exportieren'); return; }
+  var tid = tenantOf(ids[0]), t = S.tenants[tid];
+  var base = (t && t.folder) || defaultFolder(t ? t.name : '');
+  base = base.replace(/[\\/]+$/, '');
+  var written = [], skipped = [], used = {}, first = null;
+  var p = DESK.fs.mkdir(base, { recursive: true });
+  ids.forEach(function (id) {
+    p = p.then(function () {
+      var j = S.jobs[id], nm = safeName(jobName(id));
+      if (used[nm]) nm += '_' + id.slice(-4); used[nm] = 1;
+      var sub = j.master && S.jobs[j.master] && tenantOf(j.master) === tid ? '/' + safeName(jobName(j.master)) : '';
+      var dir = base + sub, r = C.yamlToJob(j.yaml);
+      var ok = r.job && !r.issues.some(function (i) { return i.level === 'error'; });
+      return DESK.fs.mkdir(dir + '/yaml', { recursive: true })
+        .then(function () { return DESK.fs.writeFile(dir + '/yaml/' + nm + '.yaml', j.yaml, 'utf8'); })
+        .then(function () {
+          if (!ok) { skipped.push(jobName(id)); return; }
+          var file = dir + '/' + nm + '.json';
+          return DESK.fs.writeFile(file, JSON.stringify(r.job, null, 2), 'utf8').then(function () { written.push(file); if (!first) first = file; });
+        })
+        .then(function () { if (j.doc) return DESK.fs.mkdir(dir + '/doku', { recursive: true }).then(function () { return DESK.fs.writeFile(dir + '/doku/' + nm + '.md', j.doc, 'utf8'); }); });
+    });
+  });
+  p.then(function () {
+    var body = el('div', { cls: 'tform' });
+    body.appendChild(el('div', null, [el('b', { text: written.length + (written.length === 1 ? ' JSON-Datei' : ' JSON-Dateien') }), ' gespeichert in ', el('code', { text: base })]));
+    written.slice(0, 12).forEach(function (f) { body.appendChild(el('div', { cls: 'note', text: f.replace(base, '…') })); });
+    if (skipped.length) body.appendChild(el('div', { cls: 'err', text: 'Wegen Fehlern nur als YAML gespeichert: ' + skipped.join(', ') }));
+    showModal('Export in lokalen Ordner', 'YAML (mit Kommentaren) liegt jeweils im Unterordner „yaml“, Dokumentationen in „doku“.', body, [['Schließen', closeModal], ['Im Ordner zeigen', function () {
+      DESK.shell.showItemInFolder(first || base).catch(function (e) { toast(deskErr(e)); });
+    }]]);
+  }, function (e) {
+    var msg = deskErr(e);
+    var body = el('div', { cls: 'tform' }, [el('div', { cls: 'err', text: msg })]);
+    var btns = [['Schließen', closeModal]];
+    if (/nicht erlaubt/.test(msg) && DESK.permissions) btns.push(['Berechtigungen öffnen', function () { DESK.permissions.manage().catch(function () {}); }]);
+    showModal('Export fehlgeschlagen', 'Ordner: ' + base, body, btns);
+  });
 }
 
 /* Dataverse-Connector (MCP) */
@@ -1277,7 +1367,7 @@ function showTenants(tid) {
   renderTenantForm();
 }
 function draftOf(tid) {
-  if (!tenantDraft || tenantDraft.id !== tid) { var t = S.tenants[tid]; tenantDraft = { id: tid, name: t.name, links: JSON.parse(JSON.stringify(t.links)) }; tenantDraft.links.forEach(function (l) { l._orig = l.name; }); }
+  if (!tenantDraft || tenantDraft.id !== tid) { var t = S.tenants[tid]; tenantDraft = { id: tid, name: t.name, folder: t.folder || '', links: JSON.parse(JSON.stringify(t.links)) }; tenantDraft.links.forEach(function (l) { l._orig = l.name; }); }
   return tenantDraft;
 }
 function renderTenantForm() {
@@ -1298,8 +1388,13 @@ function renderTenantForm() {
   if (!tenantSel || !S.tenants[tenantSel]) { host.appendChild(f); return; }
   var d = draftOf(tenantSel);
   var name = el('input', { type: 'text', id: 'tenantName', value: d.name });
-  name.addEventListener('input', function () { d.name = name.value; });
+  name.addEventListener('input', function () { d.name = name.value; var fo = $('#tenantFolder'); if (fo) fo.placeholder = defaultFolder(d.name); });
   f.appendChild(el('div', { cls: 'row' }, [el('label', { for: 'tenantName', style: 'flex:1' }, ['Name', name])]));
+  if (DESK.fs) {
+    var folder = el('input', { type: 'text', id: 'tenantFolder', value: d.folder || '', placeholder: defaultFolder(d.name) });
+    folder.addEventListener('input', function () { d.folder = folder.value.trim(); });
+    f.appendChild(el('div', { cls: 'row' }, [el('label', { for: 'tenantFolder', style: 'flex:1' }, ['Lokaler Exportordner (Desktop-App)', folder])]));
+  }
   var links = el('div', { cls: 'links' });
   d.links.forEach(function (l, i) {
     var nm = el('input', { type: 'text', value: l.name, 'aria-label': 'Systemlink-Name', placeholder: 'PPP' });
@@ -1363,7 +1458,7 @@ function saveDraft(silent) {
   if (names.length !== new Set(names).size) { toast('Systemlink-Namen müssen eindeutig sein'); return Promise.reject(new Error('dup')); }
   // Umbenannte Dataverse-Links: Snapshot unter neuem Namen weiterführen
   var moves = d.links.filter(function (l) { return l.name && l._orig && l._orig !== l.name && S.snapInfo[snapKey(d.id, l._orig)]; }).map(function (l) { return { from: l._orig, to: l.name }; });
-  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', links: d.links.filter(function (l) { return l.name; }).map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { if (k !== '_orig') c[k] = l[k]; }); return c; }) };
+  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', folder: d.folder || '', links: d.links.filter(function (l) { return l.name; }).map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { if (k !== '_orig') c[k] = l[k]; }); return c; }) };
   d.links.forEach(function (l) { l._orig = l.name; });
   var mv = Promise.resolve();
   moves.forEach(function (m) {
@@ -2053,6 +2148,8 @@ $('#menuExport').addEventListener('click', function (e) {
   if (act === 'json-save') { if (requireValid()) save(safeName(jobName(S.current)) + '.json', jobJson()); }
   if (act === 'json-copy') { if (requireValid()) copyText(jobJson(), 'JSON'); }
   if (act === 'yaml-copy') copyText(editor.getValue(), 'YAML');
+  if (act === 'dir-one') { if (requireValid()) exportToFolder([S.current]); return; }
+  if (act === 'dir-tenant') { var tdir = curTenant(); exportToFolder(sortedIds().filter(function (id) { return tenantOf(id) === tdir && !S.jobs[id].ref; })); return; }
   if (act === 'zip-one' || act === 'zip-all') {
     var ids = act === 'zip-all' ? sortedIds() : [S.current];
     if (!ids.length) { toast('Keine Jobs vorhanden'); return; }
@@ -2140,6 +2237,14 @@ initEditor();
 renderLegend();
 renderJobs();
 renderChat();
+$('#btnInstall').addEventListener('click', function () {
+  if (!DESK.install) return;
+  DESK.install.request().then(function (r) {
+    if (r === 'installed') { toast('Wird als App installiert – danach im Startmenü bzw. Programme-Ordner'); $('#btnInstall').hidden = true; }
+    else if (r === 'failed' || r === 'unavailable') toast('Installation ist hier nicht möglich (nur in der Claude-Desktop-App).');
+  }, function () { toast('Installation nicht gestartet'); });
+});
+initDesktop();
 initStore();
 })();
 </script>
