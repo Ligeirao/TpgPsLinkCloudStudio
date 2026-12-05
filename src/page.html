@@ -203,6 +203,9 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .issue.error .lv { color: var(--err); } .issue.warn .lv { color: var(--warn); } .issue.info .lv { color: var(--muted); }
 .issue .lnno { color: var(--faint); font: 11px var(--f-mono); }
 .blocked.fam { background: var(--info-soft); color: var(--ink); font-weight: 400; }
+.issue .fixbtn { margin-top: 6px; display: inline-flex; }
+.cm-s-pslink .cm-indent-guide { box-shadow: inset 1px 0 0 var(--line); }
+.cm-s-pslink .cm-indent-odd { background: var(--err-soft); box-shadow: inset 0 -2px 0 var(--err); }
 .okbox { margin: 14px; padding: 14px; border-radius: var(--r); background: var(--info-soft); display: grid; gap: 4px; }
 .okbox b { color: var(--ok); }
 
@@ -668,8 +671,20 @@ function sortedIds() { return Object.keys(S.jobs).sort(function (a, b) { return 
 /* ------------------------------------------------------------------ */
 var editor = null, suppress = false, saveTimer = null, parseTimer = null, marks = [];
 var typeRe = new RegExp('^(' + C.TYPES.join('|') + ')(?=:)');
+var indentGuides = {
+  startState: function () { return { ws: false }; },
+  token: function (stream, state) {
+    if (stream.sol()) state.ws = true;
+    if (state.ws) {
+      if (stream.match(/^ {2}(?= )/) || stream.match(/^ {2}(?=\S)/)) return 'indent-guide';
+      if (stream.match(/^ (?=-\s|-$|[A-Za-z_@][\w.@-]*\s*:(\s|$))/)) { state.ws = false; return 'indent-odd'; }
+      if (stream.match(/^\t/)) { state.ws = false; return 'indent-odd'; }
+    }
+    state.ws = false; stream.skipToEnd(); return null;
+  }
+};
 CodeMirror.defineMode('pslink', function (cfg) {
-  return CodeMirror.overlayMode(CodeMirror.getMode(cfg, 'yaml'), {
+  return CodeMirror.overlayMode(CodeMirror.overlayMode(CodeMirror.getMode(cfg, 'yaml'), indentGuides, true), {
     startState: function () { return { afterDash: false }; },
     token: function (stream, state) {
       if (stream.sol() && stream.match(/^\s*-\s+/)) { state.afterDash = true; return null; }
@@ -707,6 +722,22 @@ function initEditor() {
     if (change.origin !== '+input' || cm.state.completionActive) return;
     var t = change.text.join('\n');
     if (/^[-\w@ "]$/.test(t)) openHints(cm, 'typing');
+  });
+  // Eingefügte YAML-Zeilen an die Einrückung der Cursorzeile anpassen
+  editor.on('beforeChange', function (cm, ch) {
+    if (ch.origin !== 'paste' || !ch.text || ch.text.length < 2) return;
+    var lineTxt = cm.getLine(ch.from.line), prefix = lineTxt.slice(0, ch.from.ch);
+    if (/\S/.test(prefix)) return;                       // nur am Zeilenanfang / in Einrückung
+    var t = ch.text.map(function (l) { return l.replace(/\t/g, '  '); });
+    var inds = t.filter(function (l) { return /\S/.test(l); }).map(function (l) { return /^ */.exec(l)[0].length; });
+    if (!inds.length) return;
+    var min = Math.min.apply(null, inds), base = ch.from.ch;
+    var out = t.map(function (l, k) {
+      if (!/\S/.test(l)) return '';
+      var rest = l.slice(min);
+      return k === 0 ? rest : new Array(base + 1).join(' ') + rest;
+    });
+    if (out.join('\n') !== ch.text.join('\n')) { ch.update(ch.from, ch.to, out); setTimeout(function () { toast('Einrückung der eingefügten Zeilen angepasst'); }, 0); }
   });
   editor.on('change', function () {
     if (suppress || !S.current) return;
@@ -1697,11 +1728,24 @@ function renderCheck() {
       el('div', null, [el('div', { text: i.msg }), i.other ? el('span', { cls: 'lnno', text: 'in ' + (isSub(i.other) ? 'Subjob' : 'Masterjob') + ' „' + jobName(i.other) + '“ – öffnen' }) : i.ln != null ? el('span', { cls: 'lnno', text: 'Zeile ' + (i.ln + 1) }) : null])
     ]);
     var go = function () { if (i.other) { selectJob(i.other); setTimeout(function () { activateTab('check'); }, 50); } else jumpTo(i.ln); };
+    if (i.fix && !i.other) {
+      li.lastChild.appendChild(el('button', { type: 'button', cls: 'btn sm fixbtn', text: 'Beheben: ' + i.fix.label, onclick: function (ev) { ev.stopPropagation(); applyFix(i.fix); } }));
+    }
     li.addEventListener('click', go);
     li.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     ul.appendChild(li);
   });
   host.appendChild(ul);
+}
+
+function applyFix(fix) {
+  var before = editor.getValue().split('\n'), after = C.applyYamlFix(editor.getValue(), fix).split('\n');
+  if (before.length !== after.length) { editor.setValue(after.join('\n')); }
+  else editor.operation(function () {
+    for (var k = 0; k < before.length; k++) if (before[k] !== after[k]) editor.replaceRange(after[k], { line: k, ch: 0 }, { line: k, ch: before[k].length }, '+fix');
+  });
+  editor.focus(); if (fix.line) jumpTo(fix.line - 1);
+  toast('Korrigiert – rückgängig mit Strg+Z');
 }
 
 /* Data flow */

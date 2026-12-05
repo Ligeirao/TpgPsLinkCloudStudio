@@ -114,3 +114,13 @@ test('Subjob und eigenständiger Job lassen sich ineinander umwandeln', () => {
   assert.ok(C.isUntouchedNewJob(C.newJobYaml('X'), 'X'));
   assert.ok(!C.isUntouchedNewJob(C.newJobYaml('X').replace('tpg_name', 'tpg_subject'), 'X'));
 });
+
+test('YAML-Fehler werden verständlich erklärt und lassen sich beheben', () => {
+  const y = 'job:\n  id: x\n  name: "n"\n  description: ""\nblocks:\n  - block: start\n    actions:\n      - QueryOData: A\n        system: x\n        entity: e\n        into: "@P"\n\n      - QueryOData: B\n         system: x\n         entity: f\n         into: "@T"\n';
+  const i = C.yamlToJob(y).issues[0];
+  assert.match(i.msg, /Zeile 14 beginnt nach 9 Leerzeichen, erwartet 8/);
+  assert.equal(i.line, 14);
+  assert.deepEqual(C.yamlToJob(C.applyYamlFix(y, i.fix)).issues.filter(x => x.level === 'error'), []);
+  const c = C.yamlToJob(y.replace('         system: x', '        system: x').replace('         entity: f', '        entity f').replace('         into: "@T"', '        into: "@T"')).issues[0];
+  assert.match(c.msg, /Doppelpunkt fehlt/);
+});

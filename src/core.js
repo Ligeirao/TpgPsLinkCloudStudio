@@ -413,9 +413,163 @@
       var model = yaml.load(text, { schema: yaml.CORE_SCHEMA });
       return { model: model };
     } catch (e) {
-      var line = e.mark ? e.mark.line + 1 : null;
-      return { error: { level: 'error', msg: 'YAML-Syntax: ' + (e.reason || e.message), line: line } };
+      return { error: explainYamlError(text, e) };
     }
+  }
+
+  /* Verständliche Meldungen für YAML-Syntaxfehler, mit Korrekturvorschlag */
+  function indentOfLine(l) { return /^ */.exec(l)[0].length; }
+  function isBlank(l) { return /^\s*(#.*)?$/.test(l); }
+  /** Erwartete Einrückung für Zeile i aus den Zeilen darüber; want === eigene Einrückung = in Ordnung. */
+  function expectedIndent(lines, i) {
+    var cur = indentOfLine(lines[i]), curDash = /^\s*-(\s|$)/.test(lines[i]), deeperDash = null;
+    for (var p = i - 1; p >= 0; p--) {
+      if (isBlank(lines[p])) continue;
+      var pl = lines[p], pi = indentOfLine(pl), plDash = /^\s*-(\s|$)/.test(pl);
+      var body = plDash ? pl.replace(/^\s*-\s*/, '') : pl.trim();
+      var keyOnly = /^[^\s#'"][^:#]*:\s*(#.*)?$/.test(body), scalar = /^[^\s#'"][^:#]*:\s*[|>][-+]?\s*(#.*)?$/.test(body);
+      if (pi > cur) {
+        if (plDash && (deeperDash === null || pi < deeperDash)) deeperDash = pi;
+        continue;
+      }
+      if (pi === cur) {
+        if (curDash === plDash || (curDash && keyOnly)) return { want: cur, ref: p, kind: 'sibling' };
+        return { want: pi + 2, ref: p, kind: 'item' };          // Feld gehört unter den Listeneintrag
+      }
+      // pi < cur
+      if (scalar) return { want: cur, ref: p, kind: 'text' };    // Inhalt von | oder >-
+      if (plDash) {
+        var col = pi + 2;
+        if (curDash) return { want: pi, ref: p, kind: 'sibling' };
+        if (cur === col || (keyOnly && cur === col + 2) || (scalar)) return { want: cur, ref: p, kind: 'item' };
+        return { want: col, ref: p, kind: 'item' };
+      }
+      if (keyOnly && curDash && deeperDash !== null && deeperDash !== cur) return { want: deeperDash, ref: p, kind: 'list' };
+      if (keyOnly) return { want: cur === pi + 2 || (curDash && cur > pi) ? cur : pi + 2, ref: p, kind: 'child' };
+      // "feld: wert" darüber und diese Zeile tiefer: Fortsetzung eines mehrzeiligen Werts ist erlaubt, ein neues Feld nicht
+      if (/^[A-Za-z_@][\w.@-]*\s*:(\s|$)/.test(lines[i].trim())) return { want: pi, ref: p, kind: 'sibling' };
+      return { want: cur, ref: p, kind: 'text' };
+    }
+    return null;
+  }
+  function openQuoteLine(lines, from, to) {
+    for (var j = Math.max(0, from); j <= Math.min(lines.length - 1, to); j++) {
+      var l = lines[j].replace(/\\"/g, ''); if (/^\s*#/.test(l)) continue;
+      var v = l.replace(/#.*$/, function (m) { return (l.split('"').length - 1) % 2 ? m : ''; });
+      if ((v.split('"').length - 1) % 2 === 1 && /:\s*"/.test(v) && !/"\s*(#.*)?$/.test(v.replace(/:\s*"/, ''))) return j;
+    }
+    return -1;
+  }
+  function explainYamlError(text, e) {
+    var lines = String(text).split('\n');
+    var reason = String(e.reason || e.message || '');
+    var ln = e.mark ? e.mark.line : null;               // 0-basiert
+    var src = ln != null && lines[ln] != null ? lines[ln] : '';
+    var show = src.trim() ? ' Zeile ' + (ln + 1) + ': „' + src.trim().slice(0, 60) + '“' : '';
+    var out = { level: 'error', line: ln != null ? ln + 1 : null, msg: '' };
+    // Tab
+    if (/tab characters/.test(reason)) {
+      var tl = lines.findIndex(function (l) { return /^ *\t/.test(l); });
+      out.line = (tl >= 0 ? tl : ln) + 1;
+      out.msg = 'Tabulator in der Einrückung (Zeile ' + out.line + '). YAML erlaubt nur Leerzeichen.';
+      out.fix = { kind: 'tabs', label: 'Tabs durch Leerzeichen ersetzen' };
+      return out;
+    }
+    // Einrückung: Zeile finden, deren Einrückung nicht ins Raster passt
+    if (/bad indentation|cannot read a block mapping entry|end of the stream or a document separator|did not find expected key|a multiline key may not be an implicit key/.test(reason)) {
+      var start = ln != null ? ln : 0, bad = -1, exp = null;
+      var oq = openQuoteLine(lines, start - 8, start);
+      if (oq >= 0) {
+        out.line = oq + 1;
+        out.msg = 'Anführungszeichen " wird nicht geschlossen (Zeile ' + (oq + 1) + ': „' + lines[oq].trim().slice(0, 60) + '“). Am Ende des Werts fehlt vermutlich das schließende ".';
+        return out;
+      }
+      for (var c = Math.max(0, start - 4); c <= Math.min(lines.length - 1, start + 1); c++) {
+        var lc = lines[c];
+        if (isBlank(lc) || /^\s*-(\s|$)/.test(lc) || /:(\s|$)/.test(lc) || !/^\s*[A-Za-z_@][\w.@-]*\s+\S/.test(lc)) continue;
+        var pc = c - 1; while (pc >= 0 && isBlank(lines[pc])) pc--;
+        if (pc < 0) continue;
+        var pbody = lines[pc].replace(/^\s*-\s*/, '');
+        var sameLevel = indentOfLine(lines[pc]) + (/^\s*-\s/.test(lines[pc]) ? 2 : 0) === indentOfLine(lc);
+        if (sameLevel && /^[A-Za-z_@][\w.@-]*:\s+[^|>\s]/.test(pbody.trim())) {
+          out.line = c + 1;
+          var w = /^\s*(\S+)/.exec(lc)[1];
+          out.msg = 'Doppelpunkt fehlt: Zeile ' + (c + 1) + ' „' + lc.trim().slice(0, 50) + '“ steht auf Feld-Ebene, hat aber kein „feld: wert“. Gemeint ist vermutlich „' + w + ': …“.';
+          out.fix = { kind: 'colon', line: c + 1, label: 'Doppelpunkt nach „' + w + '“ einfügen' };
+          return out;
+        }
+      }
+      for (var i = Math.max(0, start - 4); i <= Math.min(lines.length - 1, start + 1); i++) {
+        if (isBlank(lines[i])) continue;
+        var x = expectedIndent(lines, i);
+        if (x && x.want !== indentOfLine(lines[i])) { bad = i; exp = x; break; }
+      }
+      if (bad >= 0) {
+        var have = indentOfLine(lines[bad]), refTxt = lines[exp.ref].trim().replace(/:.*$/, ':').slice(0, 40);
+        var n = 0; for (var k = bad; k < lines.length; k++) { if (isBlank(lines[k])) { n++; continue; } if (indentOfLine(lines[k]) < have) break; n++; }
+        while (n > 1 && isBlank(lines[bad + n - 1])) n--;
+        out.line = bad + 1;
+        out.msg = 'Einrückung stimmt nicht: Zeile ' + (bad + 1) + ' beginnt nach ' + have + ' Leerzeichen, erwartet ' + exp.want +
+          (exp.kind === 'list' ? ' – gleiche Ebene wie die anderen Einträge der Liste unter „' + refTxt + '“ (Zeile ' + (exp.ref + 1) + ')' : exp.kind === 'item' ? ' – die Felder eines Eintrags „' + refTxt + '“ (Zeile ' + (exp.ref + 1) + ') stehen genau unter dessen erstem Buchstaben' : exp.kind === 'child' ? ' (eine Stufe, 2 Leerzeichen, unter „' + refTxt + '“ in Zeile ' + (exp.ref + 1) + ')' : ' (gleiche Ebene wie Zeile ' + (exp.ref + 1) + ')') + '.';
+        out.fix = { kind: 'indent', line: bad + 1, count: n, delta: exp.want - have, label: (exp.want - have > 0 ? (exp.want - have) + ' Leerzeichen einfügen' : (have - exp.want) + ' Leerzeichen entfernen') + (n > 1 ? ' (Zeilen ' + (bad + 1) + '–' + (bad + n) + ')' : '') };
+        return out;
+      }
+      if (/bad indentation/.test(reason)) { out.msg = 'Einrückung stimmt nicht.' + show + ' Felder auf derselben Ebene müssen genau gleich weit eingerückt sein (Schritte von 2 Leerzeichen).'; return out; }
+      out.msg = 'YAML versteht diese Stelle nicht.' + show + ' Häufige Ursachen: fehlender Doppelpunkt nach dem Feldnamen, falsche Einrückung oder ein Wert mit „: “ oder „#“, der in Anführungszeichen gehört.';
+      return out;
+    }
+    if (/duplicated mapping key/.test(reason)) {
+      var key = (/^\s*(?:-\s+)?([^:#]+):/.exec(src) || [])[1];
+      out.msg = 'Feld „' + (key ? key.trim() : '?') + '“ kommt im selben Abschnitt doppelt vor (Zeile ' + (ln + 1) + '). Ein Feld darf je Aktion bzw. Abschnitt nur einmal stehen.';
+      return out;
+    }
+    if (/double quoted scalar|single quoted scalar/.test(reason)) {
+      var q = /double/.test(reason) ? '"' : "'", from = ln;
+      for (var j = ln; j >= 0; j--) { var c = (lines[j].replace(/''/g, '').split(q).length - 1); if (c % 2 === 1) { from = j; break; } }
+      out.line = from + 1;
+      out.msg = 'Anführungszeichen ' + q + ' wird nicht geschlossen (ab Zeile ' + (from + 1) + '). Prüfe, ob am Ende des Werts das passende ' + q + ' fehlt.' + (q === '"' ? ' Für PSLink-Texte gilt: außen "…", innen \'…\'.' : '');
+      return out;
+    }
+    if (/flow collection|flow mapping|flow sequence/.test(reason)) {
+      out.msg = 'Eine Klammer [ … ] oder { … } wird nicht geschlossen.' + show + ' Enthält der Wert Klammern als Text, setze ihn in Anführungszeichen.';
+      return out;
+    }
+    if (/block scalar/.test(reason) || /end of the stream within a/.test(reason)) {
+      out.msg = 'Mehrzeiliger Text ist nicht korrekt eingerückt.' + show + ' Nach „|“ oder „>-“ muss jede Folgezeile tiefer eingerückt sein als das Feld.';
+      return out;
+    }
+    if (/unknown tag|unidentified alias|anchor/.test(reason)) {
+      out.msg = 'Ein Wert beginnt mit „!“, „&“ oder „*“ und wird von YAML als Sonderzeichen gelesen.' + show + ' Setze den Wert in Anführungszeichen.';
+      return out;
+    }
+    out.msg = 'YAML-Syntaxfehler.' + show + ' (Parser: ' + reason + ')';
+    return out;
+  }
+  /** Korrektur aus explainYamlError anwenden (für Tests und den „Beheben“-Knopf). */
+  function applyYamlFix(text, fix) {
+    var lines = String(text).split('\n');
+    if (fix.kind === 'tabs') {
+      lines = lines.map(function (l) { var m = /^[ \t]*/.exec(l)[0]; return /\t/.test(m) ? '\u0000' + l.slice(m.length) : l; });
+      lines.forEach(function (l, i) {
+        if (l[0] !== '\u0000') return;
+        lines[i] = l.slice(1);
+        var x = expectedIndent(lines.map(function (y, k) { return k === i ? y : y.replace(/^\u0000/, ''); }), i);
+        var prev = i - 1; while (prev >= 0 && isBlank(lines[prev])) prev--;
+        var want = prev < 0 ? 0 : indentOfLine(lines[prev]) + (/^\s*-\s/.test(lines[prev]) ? 2 : 0);
+        if (x && x.kind === 'child') want = x.want;
+        lines[i] = new Array(want + 1).join(' ') + lines[i];
+      });
+      return lines.join('\n');
+    }
+    if (fix.kind === 'colon') { var l0 = lines[fix.line - 1]; lines[fix.line - 1] = l0.replace(/^(\s*[A-Za-z_@][\w.@-]*)\s+/, '$1: '); return lines.join('\n'); }
+    if (fix.kind === 'indent') {
+      for (var i = fix.line - 1; i < fix.line - 1 + fix.count && i < lines.length; i++) {
+        if (!lines[i].trim()) continue;
+        lines[i] = fix.delta > 0 ? new Array(fix.delta + 1).join(' ') + lines[i] : lines[i].slice(Math.min(-fix.delta, indentOfLine(lines[i])));
+      }
+      return lines.join('\n');
+    }
+    return text;
   }
 
   function yamlToJob(text) {
@@ -938,7 +1092,7 @@
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
     analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml,
-    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml
+    docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml, applyYamlFix: applyYamlFix, explainYamlError: explainYamlError
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSCore = api;

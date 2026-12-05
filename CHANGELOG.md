@@ -2,6 +2,13 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.10.0 – 2026-12-05
+
+- **Verständliche YAML-Fehler** statt der englischen Parser-Meldung: Einrückung mit Ist/Soll und Bezugszeile („Zeile 17 beginnt nach 9 Leerzeichen, erwartet 8 …“), Tabulatoren, fehlender Doppelpunkt, nicht geschlossene Anführungszeichen und Klammern, doppelte Felder.
+- **„Beheben“-Knopf** in der Prüfung für Einrückung, Tabs und fehlenden Doppelpunkt (rückgängig mit Strg+Z).
+- **Einrückungslinien** im Editor (alle 2 Leerzeichen); Felder und Listeneinträge mit ungerader Einrückung werden rot markiert, sobald man sie tippt.
+- **Einfügen passt die Einrückung an**: Mehrzeilig eingefügtes YAML wird an die Spalte des Cursors ausgerichtet, Tabs werden zu Leerzeichen.
+
 ## 1.9.1 – 2026-12-05
 
 - Masterjob wählen macht einen Job automatisch zum Subjob: Eine unveränderte Vorlage wird durch eine Subjob-Vorlage mit freier Block-ID ersetzt, ein bearbeiteter Job wird umgewandelt (job:/blocks: entfernt, Kommentare bleiben, Strg+Z macht es rückgängig).
