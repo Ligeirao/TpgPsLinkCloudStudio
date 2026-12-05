@@ -111,3 +111,19 @@ Der KI-Assistent ist nicht an ein Modell gebunden (`src/ai.js`). Im KI-Tab wähl
 | VS Code (Copilot) | geplante VS-Code-Erweiterung | Webview-Brücke `lm.request`/`lm.delta`/`lm.tool`/`lm.done`, Protokoll in `src/ai.js` |
 | Manuell | überall | Prompt mit Job-Kontext kopieren (z. B. für Microsoft 365 Copilot), Antwort bzw. Dokumentation wieder einfügen |
 
+## Lokal starten und Dataverse direkt anbinden (ohne Claude)
+
+```bash
+npm start            # http://localhost:5173
+```
+
+**App-Registrierung in Entra** (einmal pro Tenant der Dataverse-Umgebung):
+
+1. *App registrations → New registration*, Plattform **Single-page application**, Redirect-URI `http://localhost:5173/redirect.html`.
+2. *API permissions → Add → Dynamics CRM → Delegated → user_impersonation*; ggf. Admin-Zustimmung erteilen.
+3. Kein Client Secret nötig.
+
+**Im Studio:** Mandanten-Dialog → Dataverse-Systemlink → „Direkter Zugang“: Tenant-ID (oder Domäne) und Client-ID eintragen → „Anmelden & testen“ → „Metadaten direkt laden…“. Der Schalter „KI darf Daten abfragen“ legt fest, ob die KI Datensätze lesen darf oder nur Metadaten bekommt.
+
+Daten aus Claude übernehmen: in der Claude-Version „Alle Jobs als ZIP“ exportieren, lokal „Studio-ZIP importieren“.
+

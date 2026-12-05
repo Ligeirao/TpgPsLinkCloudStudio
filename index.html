@@ -553,6 +553,8 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .issue .fixbtn { margin-top: 6px; display: inline-flex; }
 .cm-s-pslink .cm-indent-guide { box-shadow: inset 1px 0 0 var(--line); }
 .cm-s-pslink .cm-indent-odd { background: var(--err-soft); box-shadow: inset 0 -2px 0 var(--err); }
+.link details.direct { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.link details.direct summary { cursor: pointer; font-size: 12px; color: var(--muted); }
 .okbox { margin: 14px; padding: 14px; border-radius: var(--r); background: var(--info-soft); display: grid; gap: 4px; }
 .okbox b { color: var(--ok); }
 
@@ -600,7 +602,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 .toast { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: var(--panel); padding: 8px 14px; border-radius: var(--r); z-index: 90; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,.25); max-width: calc(100vw - 40px); }
 .modal-back { position: fixed; inset: 0; background: rgba(8, 14, 20, .45); z-index: 80; display: grid; place-items: center; padding: 16px; }
-.modal { background: var(--panel); border-radius: 8px; border: 1px solid var(--line-strong); width: min(760px, 100%); max-height: calc(100% - 32px); display: flex; flex-direction: column; }
+.modal { background: var(--panel); border-radius: 8px; border: 1px solid var(--line-strong); width: min(760px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); display: flex; flex-direction: column; min-height: 0; }
 #modalBody { overflow: auto; min-height: 0; flex: 1 1 auto; }
 .modal header { padding: 14px 16px 8px; display: grid; gap: 4px; }
 .modal header h2 { margin: 0; font: 600 17px var(--f-head); }
@@ -627,7 +629,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-05 14:51 UTC">v1.12.0</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-05 19:53 UTC">v1.13.0</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -638,6 +640,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
       <div class="menu-pop" id="menuImport" hidden>
         <button type="button" data-act="file">Dateien wählen <small>.json, .yaml</small></button>
         <button type="button" data-act="paste">JSON oder YAML einfügen</button>
+        <button type="button" data-act="zip-import">Studio-ZIP importieren <small>Jobs + Mandanten</small></button>
       </div>
     </div>
     <div class="menu">
@@ -2029,7 +2032,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
       var c = d.cols[n];
       if (c.lookup !== undefined) {
         t.props['_' + n + '_value'] = 'Guid';
-        t.navs[n] = [c.lookup || '', 0, '_' + n + '_value'];
+        t.navs[c.nav || n] = [c.lookup || '', 0, '_' + n + '_value'];
       } else t.props[n] = c.t;
       if (c.opts) t.opts[n] = c.opts;
     });
@@ -2044,9 +2047,28 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     snap.mcpLoadedAt = new Date().toISOString();
     return t;
   }
-  // Entitätsmenge → logischer Name (geladene Sets, sonst Plural-Regeln gegen den Katalog)
+  /* Direkter Web-API-Zugang: Verzeichnis und Tabellenbeschreibung übernehmen */
+  function mergeWebCatalog(snap, list) {
+    snap.catalog = list.map(function (x) { return x.logical; });
+    snap.catSets = {}; snap.catInfo = {};
+    list.forEach(function (x) { snap.catSets[x.set] = x.logical; snap.catInfo[x.logical] = { set: x.set, key: x.key, pname: x.pname, label: x.label, plural: x.plural }; });
+    snap.webCatalogAt = new Date().toISOString();
+  }
+  function mergeWeb(snap, d) {
+    var prevMcp = snap.mcpLoadedAt;
+    var t = mergeDescribe(snap, d);
+    if (prevMcp) snap.mcpLoadedAt = prevMcp; else delete snap.mcpLoadedAt;
+    if (d.key) t.key = d.key;
+    if (d.pname) { t.pname = d.pname; delete t.pnameGuess; }
+    if (d.label) t.label = d.label;
+    if (d.plural) t.plural = d.plural;
+    snap.webLoadedAt = new Date().toISOString();
+    return t;
+  }
+  // Entitätsmenge → logischer Name (geladene Sets, Web-Verzeichnis, sonst Plural-Regeln gegen den Katalog)
   function logicalOf(snap, set) {
     if (snap.sets[set]) return snap.sets[set];
+    if (snap.catSets && snap.catSets[set]) return snap.catSets[set];
     var cat = snap.catalog || [], c = [];
     if (/ies$/.test(set)) c.push(set.replace(/ies$/, 'y'));
     if (/es$/.test(set)) c.push(set.replace(/es$/, ''));
@@ -2226,7 +2248,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
       if (!snap.partial) return false;
       var lg = logicalOf(snap, set);
       if (!lg) return false;
-      if (!noted[set]) { noted[set] = 1; add('info', 'Tabelle „' + lg + '“ (' + set + ') ist noch nicht im Snapshot – Mandant → „Über Connector aktualisieren“, dann wird sie geprüft.', b, a, set); }
+      if (!noted[set]) { noted[set] = 1; add('info', 'Tabelle „' + lg + '“ (' + set + ') ist noch nicht im Snapshot – im Mandanten-Dialog die Metadaten aktualisieren, dann wird sie geprüft.', b, a, set); }
       return true;
     }
     job.blocks.forEach(function (blk) {
@@ -2504,7 +2526,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
   var api = {
     parseCsdl: parseCsdl, mergeDefinitions: mergeDefinitions, typeOfSet: typeOfSet, members: members, setsOfType: setsOfType,
-    parseCatalog: parseCatalog, parseDescribe: parseDescribe, mergeDescribe: mergeDescribe, emptySnapshot: emptySnapshot, logicalOf: logicalOf, odataToSql: odataToSql, filterToSql: filterToSql, plural: plural,
+    parseCatalog: parseCatalog, parseDescribe: parseDescribe, mergeDescribe: mergeDescribe, mergeWeb: mergeWeb, mergeWebCatalog: mergeWebCatalog, emptySnapshot: emptySnapshot, logicalOf: logicalOf, odataToSql: odataToSql, filterToSql: filterToSql, plural: plural,
     complete: complete, similar: similar, suggestCol: suggestCol, checkJob: checkJob, aiContext: aiContext, describeSet: describeSet, stats: stats, prefixesOf: prefixesOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
@@ -2765,6 +2787,207 @@ table.t td.link { cursor: pointer; color: var(--accent); }
   var api = { providers: providers, resolve: resolve, getMode: getMode, setMode: setMode, azureUrl: azureUrl, flatten: flatten, toMessages: toMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSAI = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* PSLink Job Studio – direkter Dataverse-Zugang über die Web-API (nur lesend)
+ *
+ * Für den Betrieb außerhalb von Claude (lokale index.html, eigene Webseite, VS Code).
+ * Anmeldung mit dem eigenen Microsoft-Konto (delegiert, Dynamics CRM user_impersonation):
+ *   - im Browser über MSAL (Popup), App-Registrierung als Single-Page-App ohne Secret
+ *   - in VS Code über die Webview-Brücke: { type: 'auth.token', id, resource, tenantId }
+ *       <- { type: 'auth.token.result', id, token } | { type: 'auth.token.result', id, error }
+ * Es werden ausschließlich GET-Anfragen gestellt.
+ *
+ * Systemlink-Felder: url (Umgebung), aadTenant (Tenant-ID oder Domäne), clientId (App-Registrierung)
+ */
+(function (root) {
+  'use strict';
+  var MSAL_URL = 'https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js';
+  var API = '/api/data/v9.2/';
+
+  function err(code, message) { var e = new Error(message || code); e.code = code; return e; }
+  function envUrl(link) { return String(link && link.url || '').trim().replace(/\/+$/, ''); }
+
+  /* ---------- Anmeldung ---------- */
+  var msalP = null, apps = {}, vs = null, vsPending = {}, vsSeq = 0;
+  function vscodeApi() {
+    if (vs !== null) return vs;
+    try { vs = root.__vscodeApi || (typeof root.acquireVsCodeApi === 'function' ? (root.__vscodeApi = root.acquireVsCodeApi()) : false); } catch (e) { vs = root.__vscodeApi || false; }
+    if (vs) root.addEventListener('message', function (ev) {
+      var m = ev.data || {}; if (m.type !== 'auth.token.result') return;
+      var p = vsPending[m.id]; if (!p) return; delete vsPending[m.id];
+      if (m.token) p.res(m.token); else p.rej(err('auth', m.error || 'Anmeldung in VS Code fehlgeschlagen.'));
+    });
+    return vs;
+  }
+  function loadMsal() {
+    if (root.msal && root.msal.PublicClientApplication) return Promise.resolve(root.msal);
+    if (msalP) return msalP;
+    msalP = new Promise(function (res, rej) {
+      var s = document.createElement('script'); s.src = MSAL_URL; s.async = true;
+      s.onload = function () { root.msal ? res(root.msal) : rej(err('blocked', 'MSAL konnte nicht geladen werden.')); };
+      s.onerror = function () { msalP = null; rej(err('blocked', 'Die Anmeldebibliothek (MSAL) konnte nicht geladen werden.')); };
+      document.head.appendChild(s);
+    });
+    return msalP;
+  }
+  function redirectUri() {
+    var l = root.location;
+    if (!l || !/^https?:$/.test(l.protocol)) return '';
+    return l.origin + l.pathname.replace(/[^/]*$/, '') + 'redirect.html';
+  }
+  function canBrowserLogin() { return !!redirectUri(); }
+  function appFor(link) {
+    var k = link.aadTenant + '|' + link.clientId;
+    if (apps[k]) return apps[k];
+    apps[k] = loadMsal().then(function (msal) {
+      var pca = new msal.PublicClientApplication({
+        auth: { clientId: link.clientId, authority: 'https://login.microsoftonline.com/' + link.aadTenant, redirectUri: redirectUri() },
+        cache: { cacheLocation: 'localStorage' }
+      });
+      return pca.initialize().then(function () { return pca; });
+    });
+    apps[k].catch(function () { delete apps[k]; });
+    return apps[k];
+  }
+  function scopesFor(link) { return [envUrl(link) + '/user_impersonation']; }
+  function accountFor(pca, link) {
+    var acc = pca.getAllAccounts();
+    if (link.account) { var w = acc.filter(function (a) { return (a.username || '').toLowerCase() === String(link.account).toLowerCase(); })[0]; if (w) return w; }
+    var t = String(link.aadTenant || '').toLowerCase();
+    return acc.filter(function (a) { return (a.tenantId || '').toLowerCase() === t || (a.username || '').toLowerCase().split('@')[1] === t; })[0] || acc[0] || null;
+  }
+  function configured(link) { return !!(envUrl(link) && link.aadTenant && link.clientId); }
+  /** Token holen. interactive=true darf ein Anmeldefenster öffnen (nur aus einem Klick heraus). */
+  function getToken(link, interactive) {
+    var url = envUrl(link);
+    if (!url) return Promise.reject(err('config', 'Für „' + (link.name || '?') + '“ ist keine Umgebungs-URL hinterlegt.'));
+    var api = vscodeApi();
+    if (api) {
+      return new Promise(function (res, rej) {
+        var id = 't' + (++vsSeq);
+        var tm = setTimeout(function () { if (vsPending[id]) { delete vsPending[id]; rej(err('auth', 'Keine Antwort von VS Code auf die Anmeldung.')); } }, 120000);
+        vsPending[id] = { res: function (t) { clearTimeout(tm); res(t); }, rej: function (e) { clearTimeout(tm); rej(e); } };
+        api.postMessage({ type: 'auth.token', id: id, resource: url, tenantId: link.aadTenant || '', interactive: !!interactive });
+      });
+    }
+    if (!configured(link)) return Promise.reject(err('config', 'Für „' + (link.name || '?') + '“ fehlen Tenant-ID und Client-ID (Mandanten-Dialog).'));
+    if (!canBrowserLogin()) return Promise.reject(err('config', 'Die Anmeldung braucht eine http(s)-Adresse. Studio mit „npm start“ starten (http://localhost:5173) statt die Datei direkt zu öffnen.'));
+    return appFor(link).then(function (pca) {
+      var acc = accountFor(pca, link), req = { scopes: scopesFor(link), account: acc || undefined };
+      var silent = acc ? pca.acquireTokenSilent(req) : Promise.reject(err('login_required'));
+      return silent.then(function (r) { return r.accessToken; }, function (e) {
+        if (!interactive) throw err('login_required', 'Für „' + link.name + '“ bitte im Mandanten-Dialog anmelden („Anmelden & testen“).');
+        return pca.acquireTokenPopup({ scopes: scopesFor(link), prompt: acc ? undefined : 'select_account', loginHint: link.account || undefined }).then(function (r) { return r.accessToken; });
+      });
+    }).catch(function (e) {
+      if (e && e.code && /^(config|login_required|blocked|auth)$/.test(e.code)) throw e;
+      var m = String(e && (e.errorMessage || e.message) || e);
+      if (/AADSTS50011/.test(m)) throw err('auth', 'Redirect-URI fehlt in der App-Registrierung: „' + redirectUri() + '“ als Single-Page-Application eintragen.');
+      if (/AADSTS65001|consent/i.test(m)) throw err('auth', 'Zustimmung fehlt: Ein Admin muss der App die Berechtigung „Dynamics CRM – user_impersonation“ erteilen.');
+      if (/AADSTS700016/.test(m)) throw err('auth', 'Client-ID im Tenant nicht gefunden – Tenant-ID und Client-ID prüfen.');
+      if (/popup_window_error|user_cancelled|empty_window/i.test(m)) throw err('auth', 'Anmeldefenster wurde blockiert oder geschlossen. Popups für diese Seite erlauben und erneut versuchen.');
+      throw err('auth', 'Anmeldung fehlgeschlagen: ' + m.slice(0, 240));
+    });
+  }
+  function signedInAs(link) {
+    if (vscodeApi()) return Promise.resolve('VS Code');
+    if (!configured(link) || !canBrowserLogin()) return Promise.resolve('');
+    return appFor(link).then(function (pca) { var a = accountFor(pca, link); return a ? a.username : ''; }, function () { return ''; });
+  }
+  function signOut(link) {
+    if (!configured(link) || vscodeApi()) return Promise.resolve();
+    return appFor(link).then(function (pca) { var a = accountFor(pca, link); return a ? pca.clearCache({ account: a }) : null; });
+  }
+
+  /* ---------- Web-API (nur GET) ---------- */
+  function get(link, path, opts) {
+    opts = opts || {};
+    return getToken(link, opts.interactive).then(function (tok) {
+      var h = { Authorization: 'Bearer ' + tok, Accept: 'application/json', 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' };
+      var pref = ['odata.include-annotations="OData.Community.Display.V1.FormattedValue"'];
+      if (opts.pageSize) pref.push('odata.maxpagesize=' + opts.pageSize);
+      h.Prefer = pref.join(',');
+      return root.fetch(envUrl(link) + API + path, { method: 'GET', headers: h, signal: opts.signal });
+    }).then(function (res) {
+      if (res.ok) return res.json();
+      return res.text().then(function (t) {
+        var m = t; try { var j = JSON.parse(t); m = j.error && j.error.message || t; } catch (e) {}
+        throw err(res.status === 401 ? 'login_required' : res.status === 403 ? 'forbidden' : 'http', 'Dataverse ' + res.status + ': ' + String(m).slice(0, 400));
+      });
+    }, function (e) {
+      if (e && e.code) throw e;
+      throw err('blocked', 'Dataverse ist von hier aus nicht erreichbar (' + (e && e.message || 'Netzwerk') + '). In der Claude-Ansicht sind direkte Aufrufe gesperrt – dort den Connector verwenden.');
+    });
+  }
+  function whoAmI(link, interactive) { return get(link, 'WhoAmI', { interactive: interactive }); }
+
+  function label(l) { return l && (l.UserLocalizedLabel ? l.UserLocalizedLabel.Label : (l.LocalizedLabels && l.LocalizedLabels[0] && l.LocalizedLabels[0].Label)) || ''; }
+  /** Tabellenverzeichnis: [{ logical, set, key, pname, label, plural }] */
+  function catalog(link) {
+    return get(link, 'EntityDefinitions?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName,DisplayCollectionName,IsPrivate').then(function (j) {
+      return (j.value || []).filter(function (d) { return !d.IsPrivate && d.EntitySetName; }).map(function (d) {
+        return { logical: d.LogicalName, set: d.EntitySetName, key: d.PrimaryIdAttribute, pname: d.PrimaryNameAttribute, label: label(d.DisplayName), plural: label(d.DisplayCollectionName) };
+      });
+    });
+  }
+  var TYPE = { Uniqueidentifier: 'Guid', String: 'String', Memo: 'String', Integer: 'Int32', BigInt: 'Int64', Decimal: 'Decimal', Money: 'Decimal', Double: 'Double', Boolean: 'Boolean', DateTime: 'DateTimeOffset', Picklist: 'Int32', State: 'Int32', Status: 'Int32', EntityName: 'String', Virtual: 'String', ManagedProperty: 'Boolean' };
+  /** Tabelle beschreiben → { logical, set, key, pname, label, plural, cols } (Format wie dataverse.parseDescribe + nav) */
+  function describe(link, logical) {
+    var q = "EntityDefinitions(LogicalName='" + encodeURIComponent(logical) + "')?$select=LogicalName,EntitySetName,PrimaryIdAttribute,PrimaryNameAttribute,DisplayName,DisplayCollectionName" +
+      '&$expand=Attributes($select=LogicalName,AttributeType,AttributeOf,RequiredLevel,IsValidODataAttribute),ManyToOneRelationships($select=ReferencingAttribute,ReferencedEntity,ReferencingEntityNavigationPropertyName)';
+    return get(link, q).then(function (d) {
+      var rel = {};
+      (d.ManyToOneRelationships || []).forEach(function (r) { if (!rel[r.ReferencingAttribute]) rel[r.ReferencingAttribute] = r; });
+      var cols = {};
+      (d.Attributes || []).forEach(function (a) {
+        if (a.AttributeOf || a.IsValidODataAttribute === false) return;
+        var c;
+        if (a.AttributeType === 'Lookup' || a.AttributeType === 'Customer' || a.AttributeType === 'Owner') {
+          var r = rel[a.LogicalName];
+          c = { lookup: a.AttributeType === 'Owner' ? 'principal' : (r ? r.ReferencedEntity : ''), nav: r && r.ReferencingEntityNavigationPropertyName || a.LogicalName };
+        } else if (TYPE[a.AttributeType]) c = { t: TYPE[a.AttributeType] };
+        else return;
+        if (a.RequiredLevel && /Required/.test(a.RequiredLevel.Value || '')) c.req = 1;
+        cols[a.LogicalName] = c;
+      });
+      var out = { logical: d.LogicalName, set: d.EntitySetName, key: d.PrimaryIdAttribute, pname: d.PrimaryNameAttribute, label: label(d.DisplayName), plural: label(d.DisplayCollectionName), cols: cols };
+      // Auswahlwerte (optional; Fehler hier sind nicht schlimm)
+      var base = "EntityDefinitions(LogicalName='" + encodeURIComponent(logical) + "')/Attributes/";
+      var kinds = ['Microsoft.Dynamics.CRM.PicklistAttributeMetadata', 'Microsoft.Dynamics.CRM.StateAttributeMetadata', 'Microsoft.Dynamics.CRM.StatusAttributeMetadata'];
+      return Promise.all(kinds.map(function (k) {
+        return get(link, base + k + '?$select=LogicalName&$expand=OptionSet($select=Options)').then(function (j) {
+          (j.value || []).forEach(function (a) {
+            var o = a.OptionSet && a.OptionSet.Options || [];
+            if (cols[a.LogicalName] && o.length) cols[a.LogicalName].opts = o.slice(0, 40).map(function (x) { return label(x.Label) + ' (' + x.Value + ')'; }).join(', ');
+          });
+        }, function () {});
+      })).then(function () { return out; });
+    });
+  }
+  /** OData-Abfrage (wie QueryOData): { entity, select, filter, expand, orderby, top } → { rows, more } */
+  function query(link, q, opts) {
+    var ent = String(q.entity || '').trim();
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(ent)) return Promise.reject(err('input', 'Ungültige Entitätsmenge „' + ent + '“.'));
+    var top = Math.max(1, Math.min(Number(q.top) || 20, 100));
+    var parts = [];
+    function clean(v) { return String(v || '').trim().replace(/^'(.*)'$/s, '$1').replace(/''/g, "'"); }
+    if (q.select) parts.push('$select=' + encodeURIComponent(clean(q.select).replace(/\s+/g, '')));
+    if (q.filter) parts.push('$filter=' + encodeURIComponent(clean(q.filter)));
+    if (q.expand) parts.push('$expand=' + encodeURIComponent(clean(q.expand)));
+    if (q.orderby) parts.push('$orderby=' + encodeURIComponent(clean(q.orderby)));
+    parts.push('$top=' + top);
+    return get(link, ent + '?' + parts.join('&'), { signal: opts && opts.signal }).then(function (j) {
+      return { rows: j.value || [], more: !!j['@odata.nextLink'] };
+    });
+  }
+
+  var api = { configured: configured, getToken: getToken, signedInAs: signedInAs, signOut: signOut, whoAmI: whoAmI, catalog: catalog, describe: describe, query: query,
+    redirectUri: redirectUri, canBrowserLogin: canBrowserLogin, inVsCode: function () { return !!vscodeApi(); } };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.PSDvWeb = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -3383,8 +3606,8 @@ function gunzipText(enc, data) {
 var CHUNK = 180000;
 function storeSnapshot(tid, link, snap) {
   var key = snapKey(tid, link), json = JSON.stringify(snap), st = D.stats(snap);
-  var stamp = [snap.loadedAt, snap.defsLoadedAt, snap.mcpLoadedAt].filter(Boolean).sort().pop();
-  var info = { loadedAt: stamp, sets: st.sets, types: st.types, defs: st.defs, url: snap.url || '', partial: !!snap.partial, catalog: (snap.catalog || []).length };
+  var stamp = [snap.loadedAt, snap.defsLoadedAt, snap.mcpLoadedAt, snap.webLoadedAt].filter(Boolean).sort().pop();
+  var info = { loadedAt: stamp, sets: st.sets, types: st.types, defs: st.defs, url: snap.url || '', partial: !!snap.partial, catalog: (snap.catalog || []).length, src: snap.webLoadedAt && (!snap.mcpLoadedAt || snap.webLoadedAt > snap.mcpLoadedAt) ? 'web' : snap.mcpLoadedAt ? 'mcp' : 'file' };
   if (S.mode !== 'db') {
     return idb('put', key, json).then(function () { S.snaps[key] = snap; S.snapInfo[key] = info; persistTenantsLocal(); });
   }
@@ -3528,6 +3751,68 @@ function deskErr(e) {
   if (/^EACCES/.test(m)) return 'Keine Schreibrechte für diesen Ordner.';
   return m.slice(0, 200) || 'Unbekannter Fehler';
 }
+/* Studio-ZIP importieren (studio.json; sonst YAML-Dateien) */
+function pickStudioZip() {
+  var inp = el('input', { type: 'file', accept: '.zip', hidden: 'hidden' });
+  document.body.appendChild(inp);
+  inp.addEventListener('change', function () { var f = inp.files[0]; inp.remove(); if (f) importStudioZip(f); });
+  inp.click();
+}
+function manifestFromYamlFiles(zip) {
+  var files = Object.keys(zip.files).filter(function (n) { return /\.ya?ml$/i.test(n) && !zip.files[n].dir; });
+  return Promise.all(files.map(function (n) { return zip.file(n).async('string').then(function (t) { return { path: n, text: t }; }); })).then(function (list) {
+    var jobs = {}, byFolder = {};
+    list.forEach(function (f) {
+      var id = rid(), parts = f.path.split('/'), file = parts.pop().replace(/\.ya?ml$/i, ''), folder = parts[parts.length - 1] || '';
+      jobs[id] = { yaml: f.text, master: '', tenant: '', ref: false, doc: '', _file: file, _folder: folder };
+      (byFolder[parts.join('/')] = byFolder[parts.join('/')] || []).push(id);
+    });
+    Object.keys(byFolder).forEach(function (k) {
+      var ids = byFolder[k], folder = k.split('/').pop();
+      var root = ids.filter(function (id) { return jobs[id]._file === folder && C.docKind(jobs[id].yaml) !== 'sub'; })[0];
+      if (root) ids.forEach(function (id) { if (id !== root && C.docKind(jobs[id].yaml) === 'sub') jobs[id].master = root; });
+    });
+    Object.keys(jobs).forEach(function (id) { delete jobs[id]._file; delete jobs[id]._folder; });
+    return { format: 'pslink-studio', tenants: {}, jobs: jobs, fromYaml: true };
+  });
+}
+function importStudioZip(file) {
+  if (!window.JSZip) { toast('ZIP-Bibliothek nicht geladen'); return; }
+  JSZip.loadAsync(file).then(function (zip) {
+    var mf = zip.file('studio.json');
+    return mf ? mf.async('string').then(function (t) { var m = JSON.parse(t); if (m.format !== 'pslink-studio') throw new Error('Unbekanntes Format'); return m; }) : manifestFromYamlFiles(zip);
+  }).then(function (m) {
+    var ids = Object.keys(m.jobs || {}), tids = Object.keys(m.tenants || {});
+    if (!ids.length) { toast('Keine Jobs im ZIP gefunden'); return; }
+    var exist = ids.filter(function (id) { return S.jobs[id]; }), changedEx = exist.filter(function (id) { return S.jobs[id].yaml !== m.jobs[id].yaml || (S.jobs[id].doc || '') !== (m.jobs[id].doc || ''); });
+    var texist = tids.filter(function (t) { return S.tenants[t]; });
+    var over = el('input', { type: 'checkbox', id: 'zipOver' });
+    var body = el('div', { cls: 'tform' }, [
+      el('div', null, [el('b', { text: ids.length + ' Jobs' }), ' · ' + (ids.length - exist.length) + ' neu · ' + exist.length + ' schon vorhanden' + (changedEx.length ? ' (' + changedEx.length + ' mit Unterschieden)' : ' (identisch)')]),
+      tids.length ? el('div', null, [el('b', { text: tids.length + ' Mandanten' }), ' · ' + (tids.length - texist.length) + ' neu' + (texist.length ? ' · ' + texist.length + ' vorhanden (Systemlinks werden ergänzt, nicht überschrieben)' : '')]) : el('div', { cls: 'note', text: m.fromYaml ? 'Kein studio.json im ZIP: Jobs werden aus den YAML-Dateien angelegt, Subjobs anhand der Ordner ihrem Master zugeordnet. Mandanten danach selbst zuordnen.' : 'Keine Mandanten im ZIP.' }),
+      changedEx.length ? el('label', { cls: 'check', for: 'zipOver', style: 'display:flex;gap:6px;align-items:center' }, [over, 'Vorhandene Jobs mit Unterschieden überschreiben (sonst bleiben sie unverändert)']) : null,
+      el('div', { cls: 'note', text: 'Metadaten-Snapshots sind nicht im ZIP – sie werden pro Umgebung neu geladen.' })
+    ]);
+    showModal('Studio-ZIP importieren', file.name, body, [['Abbrechen', closeModal], ['Importieren', function () {
+      closeModal();
+      tids.forEach(function (t) {
+        var src = m.tenants[t];
+        if (!S.tenants[t]) S.tenants[t] = { name: src.name, folder: src.folder || '', links: src.links || [] };
+        else { var have = S.tenants[t].links.map(function (l) { return l.name; }); (src.links || []).forEach(function (l) { if (have.indexOf(l.name) < 0) S.tenants[t].links.push(l); }); }
+        saveTenant(t);
+      });
+      var n = 0;
+      ids.forEach(function (id) {
+        if (S.jobs[id] && !(over.checked && changedEx.indexOf(id) >= 0)) return;
+        var j = m.jobs[id];
+        S.jobs[id] = { yaml: j.yaml, master: j.master || '', tenant: j.tenant || '', ref: !!j.ref, doc: j.doc || '', updatedAt: '' };
+        saveJob(id); n++;
+      });
+      renderJobs(); if (!S.current) pickInitial(); reparse();
+      toast(n + (n === 1 ? ' Job' : ' Jobs') + ' importiert');
+    }]]);
+  }).catch(function (e) { toast('ZIP konnte nicht gelesen werden: ' + (e && e.message || e)); });
+}
 function exportToFolder(ids) {
   if (!DESK.fs) { toast('Nur in der installierten Desktop-App verfügbar'); return; }
   if (!ids.length) { toast('Keine Jobs zum Exportieren'); return; }
@@ -3621,12 +3906,31 @@ function jobEntitySets(tid, linkName) {
   });
   return Object.keys(sets);
 }
-function planConnectorRefresh(tid, link, host) {
+/* Quellen für Metadaten: Claude-Connector (MCP) oder direkt über die Web-API */
+var W = window.PSDvWeb;
+function mcpSource(link) {
   var server = link.connector || DV_CONNECTORS[0];
+  return { label: '„' + server + '“', kind: 'mcp',
+    catalog: function () { return mcpCall(server, 'describe', { path: 'tables/' }).then(function (p) { return D.parseCatalog(payloadText(p)); }); },
+    load: function (snap, t) { return mcpCall(server, 'describe', { path: 'tables/' + t }).then(function (p) { D.mergeDescribe(snap, D.parseDescribe(payloadText(p))); }); },
+    errText: function (e) { return mcpErrText(e, server); },
+    fatal: function (e) { return e && /^(server_not_connected|needs_reauth|not_in_manifest|approval_required|consent_required|not_granted|blocked_by_policy)$/.test(e.code); } };
+}
+function webSource(link) {
+  var list = null;
+  return { label: 'direkten Zugang', kind: 'web',
+    catalog: function () { return W.catalog(link).then(function (l) { list = l; return l.map(function (x) { return x.logical; }); }); },
+    prepare: function (snap) { if (list) D.mergeWebCatalog(snap, list); },
+    load: function (snap, t) { return W.describe(link, t).then(function (d) { D.mergeWeb(snap, d); }); },
+    errText: function (e) { return e && e.message || 'Fehler'; },
+    fatal: function (e) { return e && /^(login_required|config|blocked|auth|forbidden)$/.test(e.code); } };
+}
+function planConnectorRefresh(tid, link, host) { return planRefresh(tid, link, host, mcpSource(link)); }
+function planRefresh(tid, link, host, src) {
+  var server = src.label;
   host.textContent = '';
-  host.appendChild(el('div', { cls: 'note', text: 'Lade Tabellenverzeichnis über „' + server + '“ …' }));
-  mcpCall(server, 'describe', { path: 'tables/' }).then(function (p) {
-    var catalog = D.parseCatalog(payloadText(p));
+  host.appendChild(el('div', { cls: 'note', text: 'Lade Tabellenverzeichnis über ' + src.label + ' …' }));
+  src.catalog().then(function (catalog) {
     if (!catalog.length) throw { code: 'tool_error', message: 'Leeres Tabellenverzeichnis' };
     var key = snapKey(tid, link.name);
     var baseP = S.snaps[key] ? Promise.resolve(S.snaps[key]) : (S.snapInfo[key] ? loadSnapshot(key) : Promise.resolve(null));
@@ -3659,13 +3963,14 @@ function planConnectorRefresh(tid, link, host) {
       var cancel = el('button', { type: 'button', cls: 'btn sm ghost', text: 'Abbrechen', onclick: function () { host.textContent = ''; } });
       host.appendChild(el('div', { cls: 'row' }, ['Geplant: ', count, el('span', { cls: 'spacer' }), cancel, go]));
       plan();
-      go.addEventListener('click', function () { runConnectorRefresh(tid, link, server, base, catalog, plan(), host); });
+      go.addEventListener('click', function () { runRefresh(tid, link, src, base, catalog, plan(), host); });
     });
-  }).catch(function (e) { host.textContent = ''; host.appendChild(el('div', { cls: 'err', text: mcpErrText(e, server) })); });
+  }).catch(function (e) { host.textContent = ''; host.appendChild(el('div', { cls: 'err', text: src.errText(e) })); });
 }
-function runConnectorRefresh(tid, link, server, base, catalog, list, host) {
-  var snap = base ? JSON.parse(JSON.stringify(base)) : D.emptySnapshot('mcp');
+function runRefresh(tid, link, src, base, catalog, list, host) {
+  var snap = base ? JSON.parse(JSON.stringify(base)) : D.emptySnapshot(src.kind);
   snap.catalog = catalog; if (!base) snap.partial = true;
+  if (src.prepare) src.prepare(snap);
   snap.url = link.url || snap.url || '';
   host.textContent = '';
   var prog = el('div', { cls: 'note' }), errs = [];
@@ -3677,11 +3982,9 @@ function runConnectorRefresh(tid, link, server, base, catalog, list, host) {
     if (stop || i >= list.length) return finish();
     var t = list[i++];
     prog.textContent = 'Lade ' + t + ' (' + i + ' von ' + list.length + ') …';
-    return mcpCall(server, 'describe', { path: 'tables/' + t }).then(function (p) {
-      try { D.mergeDescribe(snap, D.parseDescribe(payloadText(p))); } catch (ex) { errs.push(t + ': ' + ex.message); }
-    }, function (e) {
-      errs.push(t + ': ' + mcpErrText(e, server));
-      if (e && /^(server_not_connected|needs_reauth|not_in_manifest|approval_required|consent_required|not_granted|blocked_by_policy)$/.test(e.code)) stop = true;
+    return src.load(snap, t).catch(function (e) {
+      errs.push(t + ': ' + (e && e.code ? src.errText(e) : (e && e.message || 'Fehler')));
+      if (src.fatal(e)) stop = true;
     }).then(next);
   }
   function finish() {
@@ -3689,7 +3992,7 @@ function runConnectorRefresh(tid, link, server, base, catalog, list, host) {
       var ok = i - errs.length;
       connResult = { key: snapKey(tid, link.name), head: ok + (ok === 1 ? ' Tabelle' : ' Tabellen') + ' geladen' + (stop && i < list.length ? ' (abgebrochen)' : ''), errs: errs.slice(0, 8) };
       renderJobs(); reparse(); renderTenantForm();
-      toast(link.name + ': Metadaten über Connector aktualisiert');
+      toast(link.name + ': Metadaten über ' + src.label + ' aktualisiert');
     }).catch(function (e) { host.appendChild(el('div', { cls: 'err', text: 'Speichern fehlgeschlagen: ' + (e && e.message || e && e.code || 'Fehler') })); });
   }
   next();
@@ -3716,6 +4019,7 @@ function openProbe(blockId, actionId) {
   var inp = act.def.input || {}, tid = curTenant();
   var link = tid ? S.tenants[tid].links.filter(function (l) { return l.name === inp.systemLink; })[0] : null;
   if (!link || link.type !== 'Dataverse') { toast(tid ? 'Systemlink „' + inp.systemLink + '“ ist im Mandanten nicht als Dataverse eingerichtet' : 'Job zuerst einem Mandanten zuordnen'); return; }
+  if (!inClaudeView() && (W.configured(link) || W.inVsCode())) return openDirectProbe(inp, link, act, actionId);
   var server = link.connector || DV_CONNECTORS[0];
   var snap = S.snaps[snapKey(tid, link.name)] || null;
   var q = D.odataToSql(inp, snap, 10);
@@ -3742,6 +4046,27 @@ function openProbe(blockId, actionId) {
   }
   showModal('Probelauf · ' + actionId, inp.entity + ' über Systemlink ' + inp.systemLink + (snap ? '' : ' · ohne Metadaten-Snapshot, Tabellenname geschätzt'), wrap, [['Schließen', closeModal], ['Ausführen', run]]);
   setTimeout(function () { sql.focus(); }, 30);
+}
+
+function openDirectProbe(inp, link, act, actionId) {
+  function strip(v) { return String(v || '').trim().replace(/^'(.*)'$/s, '$1').replace(/''/g, "'"); }
+  var wrap = el('div', { cls: 'probe tform' });
+  function f(id, lab, val) { var x = el('input', { type: 'text', id: id, value: val || '', spellcheck: 'false' }); wrap.appendChild(el('label', { for: id }, [lab, x])); return x; }
+  var e = f('prEntity', 'Entitätsmenge', inp.entity), se = f('prSelect', '$select', strip(inp.select)), fi = f('prFilter', '$filter', strip(inp.filter)), ex = f('prExpand', '$expand', strip(inp.expand)), tp = f('prTop', '$top', '10');
+  var stat = el('div', { cls: 'note', text: 'Nur lesend, direkt über die Web-API mit deiner Anmeldung. Dieselbe OData-Syntax wie in QueryOData – das Ergebnis entspricht dem, was der Job lesen würde (ohne PSLink-Ausdrücke).' });
+  var res = el('div', { cls: 'res' });
+  wrap.appendChild(stat); wrap.appendChild(res);
+  function run() {
+    stat.className = 'note'; stat.textContent = 'Läuft …'; res.textContent = ''; var t0 = Date.now();
+    W.query(link, { entity: e.value, select: se.value, filter: fi.value, expand: ex.value, top: tp.value }).then(function (r) {
+      var rows = r.rows;
+      stat.textContent = rows.length + (rows.length === 1 ? ' Zeile' : ' Zeilen') + (r.more ? ' (weitere vorhanden)' : '') + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s';
+      if (!rows.length) { res.appendChild(el('p', { cls: 'note', text: 'Keine Zeilen – Filter prüfen.', style: 'padding:8px' })); return; }
+      var cols = []; rows.forEach(function (x) { Object.keys(x || {}).forEach(function (k) { if (!/^@odata\./.test(k) && !/@OData\.Community/.test(k) && cols.indexOf(k) < 0) cols.push(k); }); });
+      res.appendChild(table(cols, rows.map(function (x) { return cols.map(function (c) { var v = x[c + '@OData.Community.Display.V1.FormattedValue'] != null ? x[c + '@OData.Community.Display.V1.FormattedValue'] : x[c]; return v == null ? '–' : typeof v === 'object' ? JSON.stringify(v) : String(v); }); })));
+    }, function (er) { stat.className = 'err'; stat.textContent = er.message; });
+  }
+  showModal('Probelauf · ' + actionId, inp.entity + ' über Systemlink ' + link.name + ' (direkt)', wrap, [['Schließen', closeModal], ['Ausführen', run]]);
 }
 
 /* Mandanten-Dialog */
@@ -3797,15 +4122,46 @@ function renderTenantForm() {
     if (l.type === 'Dataverse') {
       var key = snapKey(tenantSel, l.name), inf = S.snapInfo[key];
       var meta = el('div', { cls: 'meta' });
-      meta.appendChild(el('div', null, inf ? [el('b', { text: inf.sets + (inf.sets === 1 ? ' Tabelle' : ' Tabellen') }), ' geladen am ' + new Date(inf.loadedAt).toLocaleString('de-CH') + (inf.partial ? ' · über Connector (Auswahl, Verzeichnis: ' + (inf.catalog || 0) + ' Tabellen)' : inf.defs ? ' · mit Primärnamen und Anzeigenamen' : ' · ohne EntityDefinitions (Primärnamen fehlen)')] : ['Noch keine Metadaten geladen.']));
+      meta.appendChild(el('div', null, inf ? [el('b', { text: inf.sets + (inf.sets === 1 ? ' Tabelle' : ' Tabellen') }), ' geladen am ' + new Date(inf.loadedAt).toLocaleString('de-CH') + (inf.partial ? ' · ' + (inf.src === 'web' ? 'direkt' : 'über Connector') + ' (Auswahl, Verzeichnis: ' + (inf.catalog || 0) + ' Tabellen)' : inf.defs ? ' · mit Primärnamen und Anzeigenamen' : ' · ohne EntityDefinitions (Primärnamen fehlen)')] : ['Noch keine Metadaten geladen.']));
       var conn = el('select', { 'aria-label': 'Dataverse-Connector' }, DV_CONNECTORS.map(function (c) { return el('option', { value: c, text: connLabel(c) }); }));
       conn.value = l.connector && DV_CONNECTORS.indexOf(l.connector) >= 0 ? l.connector : DV_CONNECTORS[0];
       l.connector = conn.value;
       conn.addEventListener('change', function () { l.connector = conn.value; });
       var cbox = el('div', { cls: 'cbox' });
+      meta.appendChild(el('div', { cls: 'label', text: 'Über Claude-Connector', style: 'margin-top:4px' }));
       meta.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:1 1 220px' }, ['Connector in Claude', conn]),
         el('button', { type: 'button', cls: 'btn sm primary', text: 'Über Connector aktualisieren…', onclick: function () { if (!l.name) { toast('Zuerst den Systemlink benennen'); return; } saveDraft(true).then(function () { planConnectorRefresh(tenantSel, l, cbox); }); } })]));
       meta.appendChild(el('div', { cls: 'note' }, ['Der Connector muss in Claude auf dieselbe Umgebung zeigen (' + (l.url || 'Umgebungs-URL') + '/api/mcp). Das Studio nutzt nur lesende Tools. Für einen weiteren Kunden: in Claude einen Custom Connector anlegen und seinen Namen im Studio freischalten lassen.']));
+      // Direkter Zugang (außerhalb von Claude)
+      var dbox = el('div', { cls: 'cbox' });
+      function fld(k, lab, ph, w) { var x = el('input', { type: 'text', value: l[k] || '', placeholder: ph, autocomplete: 'off', spellcheck: 'false' }); x.addEventListener('input', function () { l[k] = x.value.trim(); }); return el('label', { style: 'flex:' + (w || '1 1 200px') }, [lab, x]); }
+      var direct = el('details', { cls: 'direct' + (inClaudeView() ? '' : ' on') });
+      if (!inClaudeView() || l.clientId) direct.open = true;
+      direct.appendChild(el('summary', { text: 'Direkter Zugang mit Microsoft-Anmeldung (außerhalb von Claude)' }));
+      direct.appendChild(el('div', { cls: 'row' }, [fld('aadTenant', 'Tenant-ID oder Domäne', 'contoso.onmicrosoft.com'), fld('clientId', 'Client-ID der App-Registrierung', '00000000-0000-…'), fld('account', 'Konto (optional)', 'name@firma.ch', '1 1 160px')]));
+      var stat = el('div', { cls: 'note' });
+      direct.appendChild(stat);
+      if (W.inVsCode()) stat.textContent = 'In VS Code meldest du dich über VS Code an – Tenant/Client-ID sind hier optional.';
+      else if (inClaudeView()) stat.textContent = 'In der Claude-Ansicht sind direkte Aufrufe gesperrt – hier gilt der Connector oben. Die Angaben werden für die lokale Version bzw. VS Code gespeichert.';
+      else if (!W.canBrowserLogin()) stat.textContent = 'Für die Anmeldung das Studio über „npm start“ öffnen (http://localhost:5173) statt die Datei direkt.';
+      else { stat.textContent = 'Redirect-URI für die App-Registrierung (Single-Page-Application): ' + W.redirectUri(); W.signedInAs(l).then(function (u) { if (u) stat.textContent = 'Angemeldet als ' + u + ' · Redirect-URI: ' + W.redirectUri(); }); }
+      direct.appendChild(el('div', { cls: 'row' }, [
+        el('button', { type: 'button', cls: 'btn sm', text: 'Anmelden & testen', onclick: function () {
+          if (!l.name) { toast('Zuerst den Systemlink benennen'); return; }
+          dbox.textContent = 'Melde an …';
+          W.whoAmI(l, true).then(function (r) {
+            dbox.textContent = ''; dbox.appendChild(el('div', null, [el('b', { text: '✓ Verbunden' }), ' – Benutzer-ID ' + r.UserId + ' · Organisation ' + r.OrganizationId]));
+            saveDraft(true); W.signedInAs(l).then(function (u) { if (u) stat.textContent = 'Angemeldet als ' + u; });
+          }, function (e) { dbox.textContent = ''; dbox.appendChild(el('div', { cls: 'err', text: e.message })); });
+        } }),
+        el('button', { type: 'button', cls: 'btn sm primary', text: 'Metadaten direkt laden…', onclick: function () { if (!l.name) { toast('Zuerst den Systemlink benennen'); return; } saveDraft(true).then(function () { planRefresh(tenantSel, l, dbox, webSource(l)); }); } }),
+        el('button', { type: 'button', cls: 'btn sm ghost', text: 'Abmelden', onclick: function () { W.signOut(l).then(function () { stat.textContent = 'Abgemeldet.'; }, function () {}); } })
+      ]));
+      direct.appendChild(dbox);
+      meta.appendChild(direct);
+      var aiChk = el('input', { type: 'checkbox' }); aiChk.checked = l.aiData !== false;
+      aiChk.addEventListener('change', function () { l.aiData = aiChk.checked; saveDraft(true); });
+      meta.appendChild(el('label', { cls: 'check', style: 'display:flex;gap:6px;align-items:center;margin-top:6px' }, [aiChk, 'KI darf Daten abfragen (sonst nur Metadaten: Tabellen, Spalten, Lookups)']));
       meta.appendChild(cbox);
       if (connResult && connResult.key === key) {
         cbox.appendChild(el('div', null, [el('b', { text: connResult.head })]));
@@ -4238,9 +4594,16 @@ function buildExport(ids, withTenantFolder) {
   });
   return { files: files, skipped: skipped, jsons: jsons };
 }
+function studioManifest(ids) {
+  var jobs = {}, tenants = {}, want = {};
+  ids.forEach(function (id) { familyOf(id).forEach(function (k) { want[k] = 1; }); want[id] = 1; });
+  Object.keys(want).forEach(function (id) { var j = S.jobs[id]; if (!j) return; jobs[id] = { yaml: j.yaml, master: j.master || '', tenant: j.tenant || '', ref: !!j.ref, doc: j.doc || '' }; if (j.tenant && S.tenants[j.tenant]) tenants[j.tenant] = S.tenants[j.tenant]; });
+  return { format: 'pslink-studio', version: '1.13.0', exportedAt: new Date().toISOString(), tenants: tenants, jobs: jobs };
+}
 function zipFor(ids) {
   var zip = new JSZip(), b = buildExport(ids, true);
   b.files.forEach(function (f) { zip.file(f.path, f.data); });
+  zip.file('studio.json', JSON.stringify(studioManifest(ids), null, 1));
   if (b.skipped.length) zip.file('NICHT_EXPORTIERT.txt', 'Diese Jobs enthalten Fehler und wurden nur als YAML exportiert:\n- ' + b.skipped.join('\n- ') + '\n');
   return zip.generateAsync({ type: 'blob' }).then(function (blob) { return { blob: blob, skipped: b.skipped }; });
 }
@@ -4446,7 +4809,7 @@ function ask() {
     renderChat();
     var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
     getMcp().then(function (mcp) {
-      var dv = mcp && p.supportsTools ? dvToolsFor(S.current, am) : null;
+      var dv = !p.supportsTools ? null : mcp ? dvToolsFor(S.current, am) : dvWebToolsFor(S.current, am);
       var opts = { signal: ctl.signal, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } };
       if (dv) {
         opts.tools = dv.tools;
@@ -4497,6 +4860,7 @@ function dvToolsFor(jobId, am) {
       inputSchema: { type: 'object', properties: { sql: { type: 'string', description: 'SELECT-Abfrage in Dataverse-SQL' }, top: { type: 'integer', description: 'Maximale Zeilen, höchstens 100 (Standard 50)' }, system: sysProp }, required: ['sql'] },
       execute: function (input) {
         var l = linkOf(input), sql = String(input.sql || '').trim();
+        if (l.aiData === false) throw new Error('Datenabfragen sind für Systemlink „' + l.name + '“ nicht erlaubt (nur Metadaten).');
         if (!/^select\s/i.test(sql) || /;\s*\S/.test(sql)) throw new Error('Nur eine einzelne SELECT-Abfrage ist erlaubt.');
         var top = Math.max(1, Math.min(Number(input.top) || 50, 100));
         step('Abfrage: ' + sql.slice(0, 140));
@@ -4515,14 +4879,79 @@ function dvToolsFor(jobId, am) {
         return mcpCall(l.connector, 'search', { query: q, limit: 15 }).then(function (p) { return cut(payloadText(p), 12000); }, function (e) { throw new Error(mcpErrText(e, l.connector)); });
       } }
   ];
+  if (links.every(function (l) { return l.aiData === false; })) tools = tools.filter(function (t) { return t.name !== 'dataverse_query'; });
   return {
     tools: tools,
-    hint: 'Du hast lesende Werkzeuge für die Dataverse-Umgebung dieses Mandanten (Systemlinks: ' + links.map(function (l) { return l.name; }).join(', ') + '). Nutze dataverse_describe, bevor du Entitäten oder Spalten in einem Job verwendest, und dataverse_query, wenn nach Daten gefragt ist oder du einen Filter prüfen willst. Zeige Datenergebnisse als Markdown-Tabelle. Rate keine Spaltennamen. In QueryOData/MaintainOData verwendest du die Entitätsmenge (Plural) und für Lookups _spalte_value bzw. die Navigation.',
+    hint: (links.some(function (l) { return l.aiData === false; }) ? 'Datenabfragen sind für ' + links.filter(function (l) { return l.aiData === false; }).map(function (l) { return l.name; }).join(', ') + ' nicht erlaubt – dort nur Metadaten verwenden. ' : '') + 'Du hast lesende Werkzeuge für die Dataverse-Umgebung dieses Mandanten (Systemlinks: ' + links.map(function (l) { return l.name; }).join(', ') + '). Nutze dataverse_describe, bevor du Entitäten oder Spalten in einem Job verwendest, und dataverse_query, wenn nach Daten gefragt ist oder du einen Filter prüfen willst. Zeige Datenergebnisse als Markdown-Tabelle. Rate keine Spaltennamen. In QueryOData/MaintainOData verwendest du die Entitätsmenge (Plural) und für Lookups _spalte_value bzw. die Navigation.',
     finish: function () {
       Object.keys(changed).forEach(function (key) {
         var c = changed[key];
         if (!c.snap.catalog || !c.snap.catalog.length) c.snap.partial = true;
         c.snap.url = c.snap.url || c.l.url || '';
+        storeSnapshot(tid, c.l.name, c.snap).then(function () { renderJobs(); reparse(); }, function () {});
+      });
+    }
+  };
+}
+/* Dataverse-Werkzeuge über den direkten Zugang (Web-API, nur lesend) */
+function dvWebToolsFor(jobId, am) {
+  var tid = tenantOf(jobId); if (!tid) return null;
+  var links = dvLinks(tid).filter(function (l) { return l.url && (W.configured(l) || W.inVsCode()); });
+  if (!links.length) return null;
+  var byName = {}; links.forEach(function (l) { byName[l.name] = l; });
+  var def = links[0], changed = {};
+  function linkOf(input) { var n = input && input.system ? String(input.system) : def.name; var l = byName[n]; if (!l) throw new Error('Unbekannter Systemlink „' + n + '“. Verfügbar: ' + Object.keys(byName).join(', ')); return l; }
+  function step(t) { am.steps = (am.steps || []).concat(t); if (am.stepsEl) am.stepsEl.appendChild(el('li', { text: t })); }
+  function cut(str, n) { str = String(str); return str.length > n ? str.slice(0, n) + '\n… (gekürzt)' : str; }
+  function snapOf(l) { var key = snapKey(tid, l.name); return { key: key, snap: S.snaps[key] || (S.snaps[key] = D.emptySnapshot('web')) }; }
+  var sysProp = { type: 'string', description: 'Systemlink des Mandanten, Standard ' + def.name + (links.length > 1 ? ' (verfügbar: ' + links.map(function (l) { return l.name; }).join(', ') + ')' : '') };
+  var tools = [
+    { name: 'dataverse_describe', description: 'Beschreibt eine Dataverse-Tabelle: Entitätsmenge (für QueryOData/MaintainOData), Primärschlüssel, Primärname, alle Spalten mit Typ, Lookups mit Zieltabelle und Navigationsname, Auswahlwerte. Immer aufrufen, bevor du Spaltennamen verwendest.',
+      inputSchema: { type: 'object', properties: { table: { type: 'string', description: 'Logischer Tabellenname (z. B. tpg_project) oder Entitätsmenge (tpg_projects)' }, system: sysProp }, required: ['table'] },
+      execute: function (input) {
+        var l = linkOf(input), so = snapOf(l), t = String(input.table || '').trim().toLowerCase();
+        var lg = D.logicalOf(so.snap, t); if (lg) t = lg;
+        step('Tabelle ' + t + ' beschreiben (direkt)');
+        return W.describe(l, t).then(function (d) {
+          D.mergeWeb(so.snap, d); changed[so.key] = { l: l, snap: so.snap };
+          var cols = Object.keys(d.cols).sort().map(function (n) { var c = d.cols[n]; return n + ' ' + (c.lookup !== undefined ? 'LOOKUP→' + (c.lookup || '?') + ' (OData-Wert: _' + n + '_value, Navigation: ' + c.nav + ')' : c.t) + (c.opts ? ' [' + c.opts + ']' : '') + (c.req ? ' PFLICHT' : ''); });
+          return cut('Tabelle ' + d.logical + ' (' + (d.label || '') + ') · Entitätsmenge: ' + d.set + ' · Primärschlüssel: ' + d.key + ' · Primärname: ' + (d.pname || '–') + '\nSpalten:\n' + cols.join('\n'), 30000);
+        });
+      } },
+    { name: 'dataverse_search', description: 'Sucht Tabellen nach Stichwort (logischer Name, Entitätsmenge oder Anzeigename). Nutzen, wenn der Tabellenname unbekannt ist.',
+      inputSchema: { type: 'object', properties: { query: { type: 'string', description: 'Stichwort, z. B. Projekt, Aufgabe, Portfolio' }, system: sysProp }, required: ['query'] },
+      execute: function (input) {
+        var l = linkOf(input), so = snapOf(l), q = String(input.query || '').trim().toLowerCase();
+        step('Tabellen suchen: ' + q);
+        var have = so.snap.catInfo ? Promise.resolve() : W.catalog(l).then(function (list) { D.mergeWebCatalog(so.snap, list); changed[so.key] = { l: l, snap: so.snap }; });
+        return have.then(function () {
+          var info = so.snap.catInfo || {};
+          var hits = Object.keys(info).filter(function (k) { var x = info[k]; return (k + ' ' + x.set + ' ' + (x.label || '') + ' ' + (x.plural || '')).toLowerCase().indexOf(q) >= 0; }).slice(0, 25);
+          return hits.length ? hits.map(function (k) { var x = info[k]; return k + ' · Entitätsmenge ' + x.set + (x.label ? ' · „' + x.label + '“' : ''); }).join('\n') : 'Keine Tabelle zu „' + q + '“ gefunden.';
+        });
+      } }
+  ];
+  var dataLinks = links.filter(function (l) { return l.aiData !== false; });
+  if (dataLinks.length) tools.push({ name: 'dataverse_odata', description: 'Liest Datensätze über die Dataverse-Web-API mit OData – dieselbe Syntax wie QueryOData in PSLink: entity = Entitätsmenge (Plural), select, filter, expand, orderby. Liefert höchstens 100 Zeilen.',
+    inputSchema: { type: 'object', properties: { entity: { type: 'string', description: 'Entitätsmenge, z. B. tpg_projects' }, select: { type: 'string', description: 'Spalten, kommagetrennt; Lookups als _spalte_value' }, filter: { type: 'string', description: 'OData-$filter, z. B. statecode eq 0' }, expand: { type: 'string' }, orderby: { type: 'string' }, top: { type: 'integer', description: 'Zeilen, höchstens 100 (Standard 20)' }, system: sysProp }, required: ['entity'] },
+    execute: function (input) {
+      var l = linkOf(input);
+      if (l.aiData === false) throw new Error('Datenabfragen sind für Systemlink „' + l.name + '“ nicht erlaubt (nur Metadaten).');
+      step('Abfrage: ' + input.entity + (input.filter ? ' · ' + String(input.filter).slice(0, 100) : ''));
+      return W.query(l, input).then(function (r) {
+        var rows = r.rows.map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (!/^@odata\.(etag|context)/.test(k)) o[k.replace('@OData.Community.Display.V1.FormattedValue', '@Anzeige')] = x[k]; }); return o; });
+        var out = { anzahl: rows.length, mehrVorhanden: r.more, rows: rows }, txt = JSON.stringify(out);
+        while (txt.length > 30000 && out.rows.length > 1) { out.rows = out.rows.slice(0, Math.floor(out.rows.length * 0.7)); out.hinweis = 'gekürzt'; txt = JSON.stringify(out); }
+        return out;
+      });
+    } });
+  return {
+    tools: tools,
+    hint: 'Du hast lesende Werkzeuge für die Dataverse-Umgebung dieses Mandanten (Systemlinks: ' + links.map(function (l) { return l.name; }).join(', ') + '; direkter Zugang über die Web-API). Nutze dataverse_describe, bevor du Entitäten oder Spalten in einem Job verwendest.' +
+      (dataLinks.length ? ' Mit dataverse_odata kannst du Daten lesen und Filter prüfen (OData wie in QueryOData). Zeige Datenergebnisse als Markdown-Tabelle.' : ' Datenabfragen sind nicht erlaubt – nur Metadaten verwenden.') + ' Rate keine Spaltennamen.',
+    finish: function () {
+      Object.keys(changed).forEach(function (key) {
+        var c = changed[key]; c.snap.partial = true; c.snap.url = c.snap.url || c.l.url || '';
         storeSnapshot(tid, c.l.name, c.snap).then(function () { renderJobs(); reparse(); }, function () {});
       });
     }
@@ -4623,6 +5052,7 @@ $('#menuImport').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var act = b.getAttribute('data-act');
   if (act === 'file') $('#fileInput').click();
+  if (act === 'zip-import') pickStudioZip();
   if (act === 'paste') {
     var ta = el('textarea', { id: 'pasteArea', placeholder: 'PSLink-Job als JSON oder Studio-YAML hier einfügen…' });
     showModal('Job einfügen', 'JSON wird automatisch in YAML übersetzt.', ta, [['Abbrechen', closeModal], ['Importieren', function () {

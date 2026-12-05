@@ -2,6 +2,18 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.13.0 – 2026-12-05
+
+- **Direkter Dataverse-Zugang** (neu `src/dvweb.js`) für den Betrieb außerhalb von Claude: Anmeldung mit dem eigenen Microsoft-Konto pro Systemlink (Tenant-ID, Client-ID einer App-Registrierung als Single-Page-App, ohne Secret). Nur lesende GET-Anfragen an die Web-API.
+  - „Anmelden & testen“ (WhoAmI) und „Metadaten direkt laden…“ im Mandanten-Dialog, inkl. Primärnamen, Anzeigenamen, Navigationsnamen und Auswahlwerten.
+  - KI-Werkzeuge für Azure OpenAI / VS Code: `dataverse_describe`, `dataverse_search`, `dataverse_odata` (OData wie QueryOData).
+  - Probelauf direkt per OData.
+  - In VS Code kommt das Token über die Webview-Brücke (`auth.token`).
+- **Schalter „KI darf Daten abfragen“** pro Systemlink – gilt für Connector und direkten Zugang. Aus = KI bekommt nur Metadaten.
+- **Studio-ZIP**: Export enthält jetzt `studio.json` (Jobs, Master/Subjob-Zuordnung, Mandanten). Neu „Studio-ZIP importieren“ – mit Abgleich vorhandener Jobs; ZIPs ohne `studio.json` werden aus den YAML-Dateien übernommen.
+- `npm start` startet einen lokalen Server (http://localhost:5173), nötig für die Microsoft-Anmeldung; `redirect.html` als Redirect-Seite.
+- Dialoge passen sich der Fensterhöhe an.
+
 ## 1.12.0 – 2026-12-05
 
 - **KI-Anbieter austauschbar** (neue Schicht `src/ai.js`): Im KI-Tab wählbar zwischen

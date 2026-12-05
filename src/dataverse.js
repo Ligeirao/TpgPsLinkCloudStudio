@@ -99,7 +99,7 @@
       var c = d.cols[n];
       if (c.lookup !== undefined) {
         t.props['_' + n + '_value'] = 'Guid';
-        t.navs[n] = [c.lookup || '', 0, '_' + n + '_value'];
+        t.navs[c.nav || n] = [c.lookup || '', 0, '_' + n + '_value'];
       } else t.props[n] = c.t;
       if (c.opts) t.opts[n] = c.opts;
     });
@@ -114,9 +114,28 @@
     snap.mcpLoadedAt = new Date().toISOString();
     return t;
   }
-  // Entitätsmenge → logischer Name (geladene Sets, sonst Plural-Regeln gegen den Katalog)
+  /* Direkter Web-API-Zugang: Verzeichnis und Tabellenbeschreibung übernehmen */
+  function mergeWebCatalog(snap, list) {
+    snap.catalog = list.map(function (x) { return x.logical; });
+    snap.catSets = {}; snap.catInfo = {};
+    list.forEach(function (x) { snap.catSets[x.set] = x.logical; snap.catInfo[x.logical] = { set: x.set, key: x.key, pname: x.pname, label: x.label, plural: x.plural }; });
+    snap.webCatalogAt = new Date().toISOString();
+  }
+  function mergeWeb(snap, d) {
+    var prevMcp = snap.mcpLoadedAt;
+    var t = mergeDescribe(snap, d);
+    if (prevMcp) snap.mcpLoadedAt = prevMcp; else delete snap.mcpLoadedAt;
+    if (d.key) t.key = d.key;
+    if (d.pname) { t.pname = d.pname; delete t.pnameGuess; }
+    if (d.label) t.label = d.label;
+    if (d.plural) t.plural = d.plural;
+    snap.webLoadedAt = new Date().toISOString();
+    return t;
+  }
+  // Entitätsmenge → logischer Name (geladene Sets, Web-Verzeichnis, sonst Plural-Regeln gegen den Katalog)
   function logicalOf(snap, set) {
     if (snap.sets[set]) return snap.sets[set];
+    if (snap.catSets && snap.catSets[set]) return snap.catSets[set];
     var cat = snap.catalog || [], c = [];
     if (/ies$/.test(set)) c.push(set.replace(/ies$/, 'y'));
     if (/es$/.test(set)) c.push(set.replace(/es$/, ''));
@@ -296,7 +315,7 @@
       if (!snap.partial) return false;
       var lg = logicalOf(snap, set);
       if (!lg) return false;
-      if (!noted[set]) { noted[set] = 1; add('info', 'Tabelle „' + lg + '“ (' + set + ') ist noch nicht im Snapshot – Mandant → „Über Connector aktualisieren“, dann wird sie geprüft.', b, a, set); }
+      if (!noted[set]) { noted[set] = 1; add('info', 'Tabelle „' + lg + '“ (' + set + ') ist noch nicht im Snapshot – im Mandanten-Dialog die Metadaten aktualisieren, dann wird sie geprüft.', b, a, set); }
       return true;
     }
     job.blocks.forEach(function (blk) {
@@ -574,7 +593,7 @@
 
   var api = {
     parseCsdl: parseCsdl, mergeDefinitions: mergeDefinitions, typeOfSet: typeOfSet, members: members, setsOfType: setsOfType,
-    parseCatalog: parseCatalog, parseDescribe: parseDescribe, mergeDescribe: mergeDescribe, emptySnapshot: emptySnapshot, logicalOf: logicalOf, odataToSql: odataToSql, filterToSql: filterToSql, plural: plural,
+    parseCatalog: parseCatalog, parseDescribe: parseDescribe, mergeDescribe: mergeDescribe, mergeWeb: mergeWeb, mergeWebCatalog: mergeWebCatalog, emptySnapshot: emptySnapshot, logicalOf: logicalOf, odataToSql: odataToSql, filterToSql: filterToSql, plural: plural,
     complete: complete, similar: similar, suggestCol: suggestCol, checkJob: checkJob, aiContext: aiContext, describeSet: describeSet, stats: stats, prefixesOf: prefixesOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
