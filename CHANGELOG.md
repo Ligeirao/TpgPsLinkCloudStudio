@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.11.0 – 2026-12-05
+
+- **Subjobs nur vom Masterjob**: „+ Subjob“ gibt es nur bei einem Masterjob (eigenständiger Job ohne eigenen Master). Im Feld „Masterjob“ stehen nur noch Masterjobs zur Auswahl; ein Job mit eigenen Subjobs kann selbst kein Subjob werden.
+- **Subjob-Name**: „+ Subjob“ fragt nach Namen und Block-ID (die Block-ID wird aus dem Namen vorgeschlagen und auf Eindeutigkeit im Job geprüft). Links gibt es für Subjobs das Feld „Subjob-Name“ zum Umbenennen; der Name steht im YAML in der Kopfzeile `# Subjob: …`.
+
 ## 1.10.0 – 2026-12-05
 
 - **Verständliche YAML-Fehler** statt der englischen Parser-Meldung: Einrückung mit Ist/Soll und Bezugszeile („Zeile 17 beginnt nach 9 Leerzeichen, erwartet 8 …“), Tabulatoren, fehlender Doppelpunkt, nicht geschlossene Anführungszeichen und Klammern, doppelte Felder.

@@ -443,6 +443,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .thead button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 3px; font: inherit; }
 .thead button:hover { background: var(--panel); color: var(--accent); }
 .tform { padding: 4px 16px 8px; display: grid; gap: 12px; }
+.tform > label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .tform .row label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .tform input[type=text], .tform select { height: 30px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 8px; background: var(--panel); min-width: 0; }
 .links { display: grid; gap: 8px; }
@@ -469,7 +470,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .jobmeta label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
 .jobmeta label.check { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--ink); }
 .jobmeta label.check small { color: var(--muted); }
-.jobmeta select { height: 28px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); padding: 0 6px; }
+.jobmeta select, .jobmeta input[type=text] { height: 28px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); padding: 0 6px; min-width: 0; }
+.jobmeta select:disabled { opacity: .6; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 .tree { font: 12.5px/1.35 var(--f-mono); padding: 2px 4px 16px; }
@@ -625,7 +627,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-05 10:48 UTC">v1.10.0</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-05 10:54 UTC">v1.11.0</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -668,6 +670,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
               <select id="selTenant"></select>
             </label>
             <label class="check" for="chkRefJob"><input type="checkbox" id="chkRefJob"> Referenzjob <small>(Vorlage, keine Dataverse-Prüfung)</small></label>
+            <label for="subName" id="subNameRow" hidden>Subjob-Name
+              <input type="text" id="subName" placeholder="z. B. 910 - Projekte laden" autocomplete="off">
+            </label>
             <label for="selMaster">Masterjob
               <select id="selMaster"></select>
             </label>
@@ -3024,14 +3029,21 @@ function renderJobs() {
   if (S.current) {
     var desc = {};
     (function mark(id) { (kids[id] || []).forEach(function (c) { if (!desc[c]) { desc[c] = 1; mark(c); } }); })(S.current);
+    var hasSubs = subsOf(S.current).length > 0;
+    sel.disabled = hasSubs;
+    sel.title = hasSubs ? 'Dieser Job hat Subjobs und ist damit selbst ein Masterjob.' : '';
     ids.forEach(function (id) {
       if (id === S.current || desc[id] || tenantOf(id) !== tenantOf(S.current)) return;
+      if (isSub(id) || validMaster(id)) return;   // nur Masterjobs (eigenständige Jobs) zur Auswahl
       var o = el('option', { value: id, text: jobName(id) });
       sel.appendChild(o);
     });
     sel.value = S.jobs[S.current].master && S.jobs[S.jobs[S.current].master] ? S.jobs[S.current].master : '';
     sel.options[0].text = isSub(S.current) ? '– keiner (wird eigenständiger Job) –' : '– keiner (eigenständig / Master) –';
     $('#btnToSub').hidden = isSub(S.current) || !validMaster(S.current);
+    $('#btnSub').hidden = isSub(S.current) || !!validMaster(S.current);
+    $('#subNameRow').hidden = !isSub(S.current);
+    if (isSub(S.current) && document.activeElement !== $('#subName')) $('#subName').value = jobName(S.current);
   }
   updateJobRowState();
   renderCrumb();
@@ -4353,11 +4365,13 @@ function setDocText(y) { editor.setValue(y); S.jobs[S.current].yaml = y; saveJob
 $('#selMaster').addEventListener('change', function (e) {
   if (!S.current) return;
   var id = S.current, nm = jobName(id), msg = '';
+  if (e.target.value && subsOf(id).length) { e.target.value = ''; toast('Dieser Job hat Subjobs und kann selbst kein Subjob sein'); return; }
+  if (e.target.value && (isSub(e.target.value) || validMaster(e.target.value))) { e.target.value = S.jobs[id].master || ''; toast('Nur ein Masterjob kann Subjobs haben'); return; }
   S.jobs[id].master = e.target.value;
   var text = editor.getValue();
   if (e.target.value && C.docKind(text) !== 'sub') {
     // Mit Masterjob = Subjob: nur Blöcke, geht im Master-JSON auf
-    if (C.isUntouchedNewJob(text, nm)) { setDocText(C.newSubjobYaml(nm === 'Neuer Job' ? 'Neuer Subjob' : nm, freeBlockId(id, 'subjob'))); msg = 'Als Subjob angelegt – Block im Master mit ExecuteBlock aufrufen'; }
+    if (C.isUntouchedNewJob(text, nm)) { setDocText(C.newSubjobYaml(nm === 'Neuer Job' ? 'Neuer Subjob' : nm, nm === 'Neuer Job' ? freeBlockId(id, 'subjob') : (function (b) { var u = {}; familyOf(id).forEach(function (k) { if (k !== id) blocksOf(k).forEach(function (x) { u[x.id] = 1; }); }); var c = b, n = 2; while (u[c]) c = b + n++; return c; })(blockIdFrom(nm)))); msg = 'Als Subjob angelegt – Block im Master mit ExecuteBlock aufrufen'; }
     else { setDocText(C.toSubjobYaml(text, nm)); msg = 'In Subjob umgewandelt (job:/blocks: entfernt) – rückgängig mit Strg+Z'; }
   } else if (!e.target.value && C.docKind(text) === 'sub') {
     setDocText(C.toJobYaml(text, nm)); msg = 'Wieder eigenständiger Job mit job:/blocks: – rückgängig mit Strg+Z';
@@ -4365,14 +4379,55 @@ $('#selMaster').addEventListener('change', function (e) {
   renderJobs(); reparse();
   if (msg) toast(msg);
 });
+function blockIdFrom(name) {
+  var t = String(name || '').replace(/^[\d\s\-–_.]+/, '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
+  var w = t.split(/[^A-Za-z0-9]+/).filter(Boolean);
+  var id = w.map(function (x, i) { x = x.toLowerCase(); return i ? x.charAt(0).toUpperCase() + x.slice(1) : x; }).join('');
+  if (!/^[A-Za-z_]/.test(id)) id = 'subjob' + id;
+  return id.slice(0, 40) || 'subjob';
+}
 $('#btnSub').addEventListener('click', function () {
-  if (!S.current) return;
-  var used = {}; familyOf(S.current).forEach(function (k) { blocksOf(k).forEach(function (b) { used[b.id] = 1; }); });
-  var n = 1, bid = 'subjob1'; while (used[bid]) bid = 'subjob' + (++n);
-  var id = createJob(C.newSubjobYaml('Neuer Subjob', bid), S.current, S.jobs[S.current].tenant);
-  selectJob(id); renderJobs();
-  editor.focus(); editor.setSelection({ line: 0, ch: 10 }, { line: 0, ch: editor.getLine(0).length });
-  toast('Subjob angelegt – Block „' + bid + '“ im Master mit ExecuteBlock (run: ' + bid + ') aufrufen');
+  if (!S.current || isSub(S.current) || validMaster(S.current)) { toast('Subjobs lassen sich nur von einem Masterjob aus anlegen'); return; }
+  var master = S.current, used = {};
+  familyOf(master).forEach(function (k) { blocksOf(k).forEach(function (b) { used[b.id] = 1; }); });
+  var nm = el('input', { type: 'text', id: 'newSubName', placeholder: 'z. B. 910 - Projekte laden', autocomplete: 'off' });
+  var bi = el('input', { type: 'text', id: 'newSubBlock', placeholder: 'projekteLaden', autocomplete: 'off', spellcheck: 'false' });
+  var msg = el('div', { cls: 'err' }), touched = false;
+  nm.addEventListener('input', function () { if (!touched) bi.value = blockIdFrom(nm.value); });
+  bi.addEventListener('input', function () { touched = true; });
+  var form = el('div', { cls: 'tform' }, [
+    el('label', { for: 'newSubName' }, ['Name des Subjobs', nm]),
+    el('label', { for: 'newSubBlock' }, ['Block-ID (Einstieg, Aufruf aus dem Master mit run: …)', bi]),
+    msg
+  ]);
+  function create() {
+    var n = nm.value.trim(), b = bi.value.trim();
+    if (!n) { msg.textContent = 'Bitte einen Namen eingeben.'; nm.focus(); return; }
+    if (!/^[A-Za-z_][\w-]*$/.test(b)) { msg.textContent = 'Block-ID: nur Buchstaben, Ziffern, _ und -, beginnend mit einem Buchstaben.'; bi.focus(); return; }
+    if (used[b]) { msg.textContent = 'Block-ID „' + b + '“ gibt es in diesem Job schon.'; bi.focus(); return; }
+    closeModal();
+    var id = createJob(C.newSubjobYaml(n, b), master, S.jobs[master].tenant);
+    selectJob(id); renderJobs();
+    toast('Subjob „' + n + '“ angelegt – im Master mit ExecuteBlock (run: ' + b + ') aufrufen');
+  }
+  [nm, bi].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); create(); } }); });
+  showModal('Neuer Subjob', 'Unter Masterjob „' + jobName(master) + '“. Der Subjob enthält nur Blöcke und geht beim Export in dessen JSON ein.', form, [['Abbrechen', closeModal], ['Anlegen', create]]);
+  setTimeout(function () { nm.focus(); }, 30);
+});
+// Subjob umbenennen: Kopfzeile „# Subjob: …“ im YAML
+var subNameTimer = null;
+$('#subName').addEventListener('input', function (e) {
+  clearTimeout(subNameTimer);
+  var v = e.target.value.replace(/[\r\n]+/g, ' ');
+  subNameTimer = setTimeout(function () {
+    if (!S.current || !isSub(S.current) || !v.trim()) return;
+    var line = -1;
+    for (var k = 0; k < Math.min(editor.lineCount(), 20); k++) if (/^#\s*Subjob\s*:/.test(editor.getLine(k))) { line = k; break; }
+    var txt = '# Subjob: ' + v.trim();
+    if (line >= 0) editor.replaceRange(txt, { line: line, ch: 0 }, { line: line, ch: editor.getLine(line).length }, '+rename');
+    else editor.replaceRange(txt + '\n', { line: 0, ch: 0 }, null, '+rename');
+    renderJobs(); renderCrumb();
+  }, 350);
 });
 $('#btnToSub').addEventListener('click', function () {
   if (!S.current || isSub(S.current)) return;
