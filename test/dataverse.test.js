@@ -126,3 +126,14 @@ test('Probelauf: QueryOData → Dataverse-SQL', () => {
   assert.strictEqual(r.sql, 'SELECT TOP 10 tpg_projectid, tpg_subject FROM tpg_project');
   assert.ok(r.notes.some((n) => /Pfad über Navigation/.test(n)));
 });
+
+test('Typvergleiche ergeben Warnungen, keine Fehler', () => {
+  const C = require('../src/core.js'), D = require('../src/dataverse.js');
+  const snap = D.emptySnapshot('web');
+  D.mergeWeb(snap, { logical: 'tpg_project', set: 'tpg_projects', key: 'tpg_projectid', pname: 'tpg_subject', cols: { tpg_projectid: { t: 'Guid' }, tpg_subject: { t: 'String' }, statecode: { t: 'Int32' } } });
+  const y = 'job:\n  id: 1\n  name: "T"\n  description: ""\nblocks:\n  - block: "1"\n    actions:\n      - QueryOData: OP\n        system: PPP\n        entity: tpg_projects\n        select: tpg_projectid,tpg_subject\n        into: "@P"\n      - Query: Q1\n        query: SELECT * FROM P a JOIN P b ON a.tpg_projectid = b.tpg_subject\n        into: "@X"\n      - Query: Q2\n        query: SELECT * FROM P a JOIN P b ON TO_STRING(a.tpg_projectid) = TO_STRING(b.tpg_subject)\n        into: "@Y"\n';
+  const issues = D.checkJob(C.yamlToJob(y).job, { PPP: snap }).filter(i => /Typvergleich/.test(i.msg));
+  assert.equal(issues.length, 1);
+  assert.equal(issues[0].level, 'warn');
+  assert.equal(issues[0].action, 'Q1');
+});

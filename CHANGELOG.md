@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.15.0 – 2026-12-06
+
+- **Typvergleiche** (Warnung, kein Fehler): Das Studio verfolgt die Spaltentypen aus den Dataverse-Metadaten durch die Parameter (QueryOData → Query → AnalyzeDifferences) und warnt, wenn ungleiche Typen verglichen werden – z. B. Guid mit Text in NQuery-`WHERE`/`JOIN … ON`, im `match` von AnalyzeDifferences oder in OData-Filtern (Zahl gegen `'0'`, Guid in Anführungszeichen). Mit `TO_STRING(…)` auf beiden Seiten verschwindet die Warnung.
+
 ## 1.14.0 – 2026-12-06
 
 - **Neuer Tab „Ablauf“**: Diagramm aller Blöcke des Gesamtjobs (Master und Subjobs) mit ihren Aufrufen – ExecuteBlock, If (wenn ja / sonst) und For (Schleife), nummeriert in Aufrufreihenfolge. Ebenen ab dem Einstiegsblock, nicht erreichte Blöcke und Aufrufe ohne Ziel werden hervorgehoben, Subjob-Blöcke gestrichelt. Klick auf einen Block springt dorthin (auch in den Subjob).

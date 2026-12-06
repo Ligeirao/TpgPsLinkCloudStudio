@@ -301,6 +301,138 @@
    * metaByLink: { PPP: snapshot, ... }  (Links ohne Snapshot werden übersprungen)
    * Rückgabe: [{level, msg, block, action, token}]
    */
+  /* Typvergleiche: Warnung, wenn z. B. eine Guid-Spalte mit Text verglichen wird */
+  function typeClass(edm) {
+    edm = String(edm || '');
+    if (/^Guid$/i.test(edm)) return 'Guid';
+    if (/^(String|Memo)$/i.test(edm)) return 'Text';
+    if (/^(Int16|Int32|Int64|Decimal|Double|Single|Byte|Money)$/i.test(edm)) return 'Zahl';
+    if (/^Boolean$/i.test(edm)) return 'Ja/Nein';
+    if (/^(DateTimeOffset|DateTime|Date)$/i.test(edm)) return 'Datum';
+    return null;
+  }
+  function paramOf(out) {
+    var found = null;
+    (function walk(o) { if (found || o == null) return; if (typeof o === 'string') { if (/^@[A-Za-z_]\w*$/.test(o)) found = o.slice(1); return; } if (typeof o === 'object') Object.keys(o).forEach(function (k) { walk(o[k]); }); })(out);
+    return found;
+  }
+  function splitComma(s) {
+    var out = [], depth = 0, cur = '', q = false;
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c === "'") q = !q;
+      if (!q && c === '(') depth++;
+      if (!q && c === ')') depth--;
+      if (!q && c === ',' && depth === 0) { out.push(cur.trim()); cur = ''; continue; }
+      cur += c;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  var STRING_FN = /^(TO_STRING|TO_CHAR|REPLACE|LTRIM|RTRIM|TRIM|REGEX_REPLACE|CONCAT|SUBSTRING|LOWER|UPPER|LEFT|RIGHT)\s*\(/i;
+  function exprType(e, cols) {
+    e = String(e || '').trim().replace(/^\((.*)\)$/s, '$1').trim();
+    if (STRING_FN.test(e) || /\.PadLeft\(|\.PadRight\(/i.test(e)) return 'Text';
+    if (/^'(?:[^']|'')*'$/.test(e)) return /^'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}'$/.test(e) ? 'Text(Guid)' : 'Text';
+    if (/^-?\d+(\.\d+)?$/.test(e)) return 'Zahl';
+    if (/^(true|false)$/i.test(e)) return 'Ja/Nein';
+    if (/^(COUNT|SUM|AVG|LENGTH|LEN|CHARINDEX)\s*\(/i.test(e)) return 'Zahl';
+    var m = /^(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)$/.exec(e);
+    if (m && cols) return cols(m[1] || '', m[2]);
+    return null;
+  }
+  function compatible(a, b) {
+    if (!a || !b || a === b) return true;
+    if (a === 'Text(Guid)' && (b === 'Guid' || b === 'Text')) return true;
+    if (b === 'Text(Guid)' && (a === 'Guid' || a === 'Text')) return true;
+    return false;
+  }
+  function label(t) { return t === 'Text(Guid)' ? 'Text' : t; }
+  var CMP = /((?:TO_STRING|TO_CHAR|LOWER|UPPER|TRIM)\s*\([^()]*\)|'(?:[^']|'')*'|-?\d+(?:\.\d+)?|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*(<>|!=|<=|>=|=|<|>)\s*((?:TO_STRING|TO_CHAR|LOWER|UPPER|TRIM)\s*\([^()]*\)|'(?:[^']|'')*'|-?\d+(?:\.\d+)?|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)/g;
+  var SQL_WORDS = { and: 1, or: 1, not: 1, null: 1, is: 1, on: 1, where: 1, when: 1, then: 1, else: 1, case: 1, end: 1, select: 1, from: 1, as: 1, in: 1, like: 1, distinct: 1 };
+  function compareAll(text, cols, report) {
+    var t = String(text || ''), m;
+    CMP.lastIndex = 0;
+    while ((m = CMP.exec(t))) {
+      var a = m[1], b = m[3];
+      if (SQL_WORDS[a.toLowerCase()] || SQL_WORDS[b.toLowerCase()]) continue;
+      var ta = exprType(a, cols), tb = exprType(b, cols);
+      if (!compatible(ta, tb)) report(a, ta, b, tb);
+    }
+  }
+  function typeChecks(job, metaByLink, add) {
+    var ptypes = {};   // Parameter -> { spalte(lower): Typ }
+    function colsOf(param) { return ptypes[String(param || '').replace(/^@/, '').toLowerCase()] || null; }
+    job.blocks.forEach(function (blk) {
+      var acts = blk.actions || [];
+      for (var i = 0; i + 1 < acts.length; i += 2) {
+        var type = acts[i], d = acts[i + 1] || {}, inp = d.input || {}, aid = d.id, into = paramOf(d.output);
+        function warn(a, ta, b, tb, where) {
+          add('warn', 'Typvergleich' + (where ? ' (' + where + ')' : '') + ': „' + a + '“ (' + label(ta) + ') wird mit „' + b + '“ (' + label(tb) + ') verglichen – das trifft womöglich nie zu. Beide Seiten gleich typisieren, z. B. mit TO_STRING(…).', blk.id, aid, a.replace(/^\w+\(|\)$/g, '').split('.').pop());
+        }
+        if (type === 'QueryOData') {
+          var snap = metaByLink && metaByLink[inp.systemLink], t = snap && typeOfSet(snap, inp.entity);
+          if (!t) { if (into) ptypes[into.toLowerCase()] = null; continue; }
+          var mm = members(snap, t), map = {};
+          var sel = Array.isArray(inp.select) ? inp.select : typeof inp.select === 'string' ? inp.select.split(',') : Object.keys(mm.props);
+          sel.map(function (x) { return String(x).trim(); }).forEach(function (c) { var tc = typeClass(mm.props[c]); if (tc) map[c.toLowerCase()] = tc; });
+          if (into) ptypes[into.toLowerCase()] = map;
+          var f = unLiteral(inp.filter);
+          if (f) {
+            var re = /([A-Za-z_]\w*)\s+(eq|ne|gt|ge|lt|le)\s+('(?:[^']|'')*'|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|-?\d+(?:\.\d+)?|true|false|null)/gi, fm;
+            while ((fm = re.exec(f))) {
+              var ct = typeClass(mm.props[fm[1]]), lit = fm[3];
+              if (!ct || /^null$/i.test(lit)) continue;
+              var lt = /^'/.test(lit) ? 'Text' : /^[0-9a-f]{8}-/i.test(lit) ? 'Guid' : /^(true|false)$/i.test(lit) ? 'Ja/Nein' : 'Zahl';
+              if (ct === 'Datum' && lt === 'Text') lt = 'Datum';
+              if (ct === 'Guid' && lt === 'Text') { add('warn', 'Typvergleich (filter): „' + fm[1] + '“ ist eine Guid, der Wert steht aber als Text in Anführungszeichen. In OData werden Guids ohne Anführungszeichen geschrieben.', blk.id, aid, fm[1]); continue; }
+              if (ct === 'Datum' || ct === lt) continue;
+              add('warn', 'Typvergleich (filter): „' + fm[1] + '“ (' + ct + ') wird mit ' + lit + ' (' + lt + ') verglichen.', blk.id, aid, fm[1]);
+            }
+          }
+          continue;
+        }
+        if (type === 'Query' && typeof inp.query === 'string') {
+          var q = inp.query, aliases = {}, srcRe = /\b(FROM|JOIN)\s+([A-Za-z_]\w*)(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?/gi, sm;
+          while ((sm = srcRe.exec(q))) {
+            var src = sm[2], al = sm[3] && !SQL_WORDS[sm[3].toLowerCase()] && !/^(LEFT|RIGHT|INNER|OUTER|FULL|CROSS|JOIN|WHERE|GROUP|ORDER|UNION)$/i.test(sm[3]) ? sm[3] : src;
+            aliases[al.toLowerCase()] = src; aliases[src.toLowerCase()] = src;
+          }
+          var colFn = function (al, c) {
+            var srcs = al ? [aliases[al.toLowerCase()]] : Object.keys(aliases).map(function (k) { return aliases[k]; });
+            for (var k = 0; k < srcs.length; k++) { var ct = colsOf(srcs[k]); if (ct && ct[c.toLowerCase()]) return ct[c.toLowerCase()]; }
+            return null;
+          };
+          compareAll(q.replace(/^[\s\S]*?\bFROM\b/i, function (x) { return ' '.repeat(x.length); }), colFn, function (a, ta, b, tb) { warn(a, ta, b, tb, 'NQuery'); });
+          if (into) {
+            var sl = /^\s*SELECT\s+(?:DISTINCT\s+)?(?:TOP\s+\d+\s+)?([\s\S]*?)\bFROM\b/i.exec(q), out = {};
+            if (sl) splitComma(sl[1]).forEach(function (item) {
+              var star = /^(?:([A-Za-z_]\w*)\.)?\*$/.exec(item);
+              if (star) {
+                var srcs = star[1] ? [aliases[star[1].toLowerCase()]] : Object.keys(aliases).map(function (k) { return aliases[k]; });
+                srcs.forEach(function (sx) { var ct = colsOf(sx); if (ct) Object.keys(ct).forEach(function (k) { if (!(k in out)) out[k] = ct[k]; }); });
+                return;
+              }
+              var asm = /^([\s\S]+?)\s+AS\s+([A-Za-z_]\w*)$/i.exec(item), expr = asm ? asm[1] : item;
+              var name = asm ? asm[2] : (/^(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)$/.exec(item) || [])[1];
+              if (!name) return;
+              var tt = exprType(expr, colFn);
+              if (tt) out[name.toLowerCase()] = tt === 'Text(Guid)' ? 'Text' : tt;
+            });
+            ptypes[into.toLowerCase()] = Object.keys(out).length ? out : null;
+          }
+          continue;
+        }
+        if (type === 'AnalyzeDifferences' && typeof inp.match === 'string') {
+          var L = colsOf(inp.left), R = colsOf(inp.right);
+          compareAll(inp.match, function (al, c) { var m = al.toLowerCase() === '_left' ? L : al.toLowerCase() === '_right' ? R : null; return m && m[c.toLowerCase()] || null; }, function (a, ta, b, tb) { warn(a, ta, b, tb, 'match'); });
+          continue;
+        }
+        if (into) ptypes[into.toLowerCase()] = null;
+      }
+    });
+  }
+
   function checkJob(job, metaByLink) {
     var issues = [], skipped = {};
     function add(level, msg, b, a, token) { issues.push({ level: level, msg: msg, block: b, action: a, token: token }); }
@@ -407,6 +539,7 @@
       }
     });
     Object.keys(skipped).forEach(function (l) { issues.push({ level: 'info', msg: 'Keine Dataverse-Metadaten für Systemlink „' + l + '“ – Namen dort nicht geprüft.' }); });
+    typeChecks(job, metaByLink, add);
     return issues;
   }
 
