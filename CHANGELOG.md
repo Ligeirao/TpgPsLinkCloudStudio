@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.14.0 – 2026-12-06
+
+- **Neuer Tab „Ablauf“**: Diagramm aller Blöcke des Gesamtjobs (Master und Subjobs) mit ihren Aufrufen – ExecuteBlock, If (wenn ja / sonst) und For (Schleife), nummeriert in Aufrufreihenfolge. Ebenen ab dem Einstiegsblock, nicht erreichte Blöcke und Aufrufe ohne Ziel werden hervorgehoben, Subjob-Blöcke gestrichelt. Klick auf einen Block springt dorthin (auch in den Subjob).
+
 ## 1.13.0 – 2026-12-05
 
 - **Direkter Dataverse-Zugang** (neu `src/dvweb.js`) für den Betrieb außerhalb von Claude: Anmeldung mit dem eigenen Microsoft-Konto pro Systemlink (Tenant-ID, Client-ID einer App-Registrierung als Single-Page-App, ohne Secret). Nur lesende GET-Anfragen an die Web-API.
