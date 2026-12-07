@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.16.0 – 2026-12-07
+
+- **Spaltenbreiten verstellbar**: Die Grenzen zwischen Jobliste, Editor und rechter Spalte lassen sich ziehen. Die Breiten bleiben im Browser gespeichert; Doppelklick auf eine Grenze stellt die Standardaufteilung wieder her. Per Tastatur: Grenze mit Tab fokussieren, Pfeiltasten (mit Umschalt in größeren Schritten), Pos1 = Standard.
+
 ## 1.15.0 – 2026-12-06
 
 - **Typvergleiche** (Warnung, kein Fehler): Das Studio verfolgt die Spaltentypen aus den Dataverse-Metadaten durch die Parameter (QueryOData → Query → AnalyzeDifferences) und warnt, wenn ungleiche Typen verglichen werden – z. B. Guid mit Text in NQuery-`WHERE`/`JOIN … ON`, im `match` von AnalyzeDifferences oder in OData-Filtern (Zahl gegen `'0'`, Guid in Anführungszeichen). Mit `TO_STRING(…)` auf beiden Seiten verschwindet die Warnung.
