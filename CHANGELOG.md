@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.17.0 – 2026-12-07
+
+- **Wissen für den KI-Assistenten** (Knopf „Wissen“ neben „Mandanten“): Arbeitsweise, Namenskonventionen, Regeln, NQuery-Hinweise und Beispiele in Markdown – **global** für alle Mandanten und **pro Mandant**; Mandantenregeln gehen bei Widersprüchen vor. Wird bei jeder KI-Frage und Dokumentation mitgeschickt, mit Vorlage zum Einstieg.
+- „Als Copilot-Instruktion…“ erzeugt aus Notation, globalem und Mandanten-Wissen eine Instruktion für den Copilot-Studio-Agenten (kopiert und als .md gespeichert, mit Hinweis auf das 8000-Zeichen-Limit).
+- Studio-ZIP enthält das globale Wissen und das Wissen der Mandanten.
+
 ## 1.16.0 – 2026-12-07
 
 - **Spaltenbreiten verstellbar**: Die Grenzen zwischen Jobliste, Editor und rechter Spalte lassen sich ziehen. Die Breiten bleiben im Browser gespeichert; Doppelklick auf eine Grenze stellt die Standardaufteilung wieder her. Per Tastatur: Grenze mit Tab fokussieren, Pfeiltasten (mit Umschalt in größeren Schritten), Pos1 = Standard.

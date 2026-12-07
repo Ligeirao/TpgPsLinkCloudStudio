@@ -236,6 +236,9 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .dg-edge.yes { stroke: var(--ok); } .dg-edge.no { stroke: var(--err); stroke-dasharray: 5 3; } .dg-edge.loop { stroke: var(--t-diff); }
 .dg-elabel { font: 10.5px var(--f-ui); fill: var(--muted); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .dg-col { font: 600 11px var(--f-ui); fill: var(--faint); letter-spacing: .04em; text-transform: uppercase; }
+.kbform textarea { width: 100%; min-height: 300px; font: 12.5px/1.5 var(--f-mono); resize: vertical; }
+.kbform .kbtabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.kbform .kbtabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
 .okbox { margin: 14px; padding: 14px; border-radius: var(--r); background: var(--info-soft); display: grid; gap: 4px; }
 .okbox b { color: var(--ok); }
 
@@ -347,7 +350,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     <aside class="pane explorer">
       <div class="scroll">
         <div class="sec">
-          <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button></div>
+          <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button><button class="btn sm ghost" type="button" id="btnKb" title="Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant">Wissen</button></div>
           <label class="check refswitch" for="chkShowRefs"><input type="checkbox" id="chkShowRefs"> Referenzjobs anzeigen <span class="badge" id="refCount"></span></label>
           <div id="jobList"></div>
           <div class="jobmeta" id="jobMeta" hidden>
@@ -562,6 +565,7 @@ function chip(t) { return el('span', { cls: 'chip c-' + t, text: TYPE_LABEL[t] |
 /* State + storage                                                      */
 /* ------------------------------------------------------------------ */
 var S = {
+  kb: { global: '' },
   mode: 'loading', db: null, col: null,
   jobs: {},            // id -> {yaml, master, doc, updatedAt}
   current: null,
@@ -577,7 +581,7 @@ var S = {
 };
 var D = window.PSDataverse;
 var LS_REFS = 'pslink-studio-show-refs';
-var LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current', LS_TEN = 'pslink-studio-tenants-v1', LS_SNAP = 'pslink-studio-snapinfo-v1';
+var LS_KB = 'pslink-studio-kb-global', LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current', LS_TEN = 'pslink-studio-tenants-v1', LS_SNAP = 'pslink-studio-snapinfo-v1';
 
 function setStatus(kind, text) {
   var s = $('#status'); s.textContent = '';
@@ -594,9 +598,10 @@ function initStore() {
     S.db = db; S.col = db.collection('jobs');
     db.collection('tenants').onSnapshot(function (qs) {
       var t = {};
-      qs.docs.forEach(function (d) { var x = d.data() || {}; t[d.id] = { name: x.name || 'Mandant', folder: x.folder || '', links: Array.isArray(x.links) ? x.links : [] }; });
+      qs.docs.forEach(function (d) { var x = d.data() || {}; t[d.id] = { name: x.name || 'Mandant', folder: x.folder || '', kb: x.kb || '', links: Array.isArray(x.links) ? x.links : [] }; });
       S.tenants = t; renderJobs(); if (S.current) { ensureSnaps(curTenant()); reparse(); }
     }, function () {});
+    db.collection('settings').doc('kb').onSnapshot(function (d) { var x = d && d.data ? d.data() : null; S.kb.global = x && typeof x.text === 'string' ? x.text : ''; if (kbModalOpen) renderKb(); }, function () {});
     db.collection('snapmeta').onSnapshot(function (qs) {
       var info = {};
       qs.docs.forEach(function (d) { info[d.id] = d.data() || {}; });
@@ -642,6 +647,7 @@ function startLocal() {
   try { var raw = lsGet(LS_KEY); if (raw) S.jobs = JSON.parse(raw) || {}; } catch (e) { S.jobs = {}; }
   try { S.tenants = JSON.parse(lsGet(LS_TEN) || '{}') || {}; } catch (e) { S.tenants = {}; }
   try { S.snapInfo = JSON.parse(lsGet(LS_SNAP) || '{}') || {}; } catch (e) { S.snapInfo = {}; }
+  S.kb.global = lsGet(LS_KB) || '';
   Object.keys(S.jobs).forEach(function (id) { S.synced[id] = S.jobs[id].yaml; });
   setStatus('busy', 'Nur in diesem Browser gespeichert');
   pickInitial();
@@ -1110,7 +1116,7 @@ function metaByLink(tid) {
 function persistTenantsLocal() { lsSet(LS_TEN, JSON.stringify(S.tenants)); lsSet(LS_SNAP, JSON.stringify(S.snapInfo)); }
 function saveTenant(tid) {
   var t = S.tenants[tid]; if (!t) return Promise.resolve();
-  if (S.mode === 'db') return S.db.collection('tenants').doc(tid).set({ name: t.name, folder: t.folder || '', links: t.links }).catch(function (e) { toast('Mandant nicht gespeichert: ' + (e && e.code || 'Fehler')); });
+  if (S.mode === 'db') return S.db.collection('tenants').doc(tid).set({ name: t.name, folder: t.folder || '', kb: t.kb || '', links: t.links }).catch(function (e) { toast('Mandant nicht gespeichert: ' + (e && e.code || 'Fehler')); });
   persistTenantsLocal(); return Promise.resolve();
 }
 
@@ -1242,6 +1248,76 @@ function tokenLine(lines, from, token) {
     if (!/^\s*#/.test(lines[i]) && re.test(lines[i])) return i;
   }
   return from;
+}
+
+/* Wissensbasis für den KI-Assistenten: global + pro Mandant (Mandant hat Vorrang) */
+var kbModalOpen = false, kbSel = 'global', kbTimer = null;
+var KB_TEMPLATE = [
+  '## Arbeitsweise',
+  '- (Wie soll der Assistent vorgehen? z. B. erst Metadaten prüfen, dann vorschlagen; Rückfragen statt Annahmen)',
+  '',
+  '## Namenskonventionen',
+  '- Jobs: „NNN - TYP - Beschreibung“ (z. B. 910 - SUB - Projekte laden)',
+  '- Aktions-IDs mit Präfix nach Typ: ODATA_, Q_, C1_ (ExecuteBlock), IF_, FOR_, M_ (Mail)',
+  '',
+  '## Regeln',
+  '- (z. B. Mails in Dev-Umgebungen nur an Testadressen; jede MaintainOData-Aktion mit vorheriger Kontroll-Mail)',
+  '',
+  '## NQuery-Hinweise',
+  '- (bekannte Funktionen und Eigenheiten, z. B. TO_STRING(x).PadLeft(12, TO_CHAR(\'0\')))',
+  '',
+  '## Beispiele',
+  '- (kurze YAML-Snippets, die so übernommen werden sollen)'
+].join('\n');
+function kbText(key) { return key === 'global' ? (S.kb.global || '') : ((S.tenants[key] && S.tenants[key].kb) || ''); }
+function kbPrompt(tid) {
+  var g = (S.kb.global || '').trim(), t = S.tenants[tid], tk = t && (t.kb || '').trim(), out = [];
+  if (g) out.push('=== Arbeitsweise und Regeln (global, verbindlich) ===\n' + g);
+  if (tk) out.push('=== Arbeitsweise und Regeln für Mandant „' + t.name + '“ (gehen bei Widersprüchen den globalen Regeln vor) ===\n' + tk);
+  return out.join('\n\n');
+}
+function saveKbGlobal(text) {
+  S.kb.global = text;
+  if (S.mode === 'db') return S.db.collection('settings').doc('kb').set({ text: text, updatedAt: new Date().toISOString() }).catch(function (e) { toast('Wissensbasis nicht gespeichert: ' + (e && e.code || 'Fehler')); });
+  lsSet(LS_KB, text); return Promise.resolve();
+}
+function saveKb(key, text) {
+  if (key === 'global') return saveKbGlobal(text);
+  if (!S.tenants[key]) return Promise.resolve();
+  S.tenants[key].kb = text; return Promise.resolve(saveTenant(key));
+}
+function instructionText(tid) {
+  var t = S.tenants[tid];
+  return ['# PSLink-Assistent – Instruktion' + (t ? ' für Mandant ' + t.name : ''), '', preamble(), '', kbPrompt(tid) || '(keine Wissensbasis gepflegt)'].join('\n');
+}
+function openKb() { kbModalOpen = true; kbSel = (S.current && S.jobs[S.current] && S.jobs[S.current].tenant && S.tenants[S.jobs[S.current].tenant]) ? kbSel : kbSel; renderKb(); }
+function renderKb() {
+  var keys = ['global'].concat(Object.keys(S.tenants).sort(function (a, b) { return S.tenants[a].name.localeCompare(S.tenants[b].name); }));
+  if (keys.indexOf(kbSel) < 0) kbSel = 'global';
+  var tabs = el('div', { cls: 'kbtabs', role: 'group', 'aria-label': 'Ebene' });
+  keys.forEach(function (k) {
+    var b = el('button', { type: 'button', cls: 'btn sm ghost', text: k === 'global' ? 'Global' : 'Mandant: ' + S.tenants[k].name, 'aria-pressed': String(k === kbSel) });
+    if (kbText(k).trim()) b.appendChild(el('span', { text: ' ●', title: 'enthält Regeln' }));
+    b.addEventListener('click', function () { flush(); kbSel = k; renderKb(); });
+    tabs.appendChild(b);
+  });
+  var ta = el('textarea', { id: 'kbText', spellcheck: 'false', placeholder: KB_TEMPLATE });
+  ta.value = kbText(kbSel);
+  var stat = el('div', { cls: 'note' });
+  function count() {
+    var len = instructionText(kbSel === 'global' ? '' : kbSel).length;
+    stat.textContent = (kbSel === 'global' ? 'Gilt für alle Mandanten.' : 'Gilt nur für „' + S.tenants[kbSel].name + '“ und geht bei Widersprüchen den globalen Regeln vor.') + ' Wird bei jeder KI-Frage mitgeschickt. Als Copilot-Instruktion: ' + len.toLocaleString('de-CH') + ' Zeichen' + (len > 8000 ? ' – über dem Limit von 8000 für Copilot Studio' : '') + '.';
+  }
+  function flush() { clearTimeout(kbTimer); if (ta.value !== kbText(kbSel)) saveKb(kbSel, ta.value); }
+  ta.addEventListener('input', function () { count(); clearTimeout(kbTimer); var k = kbSel; kbTimer = setTimeout(function () { saveKb(k, ta.value); }, 600); });
+  count();
+  var body = el('div', { cls: 'tform kbform' }, [tabs, ta, stat]);
+  showModal('Wissen für den KI-Assistenten', 'Arbeitsweise, Konventionen und Regeln in Markdown. Global gilt überall, pro Mandant ergänzt bzw. übersteuert es.', body, [
+    ['Vorlage einfügen', function () { if (!ta.value.trim()) { ta.value = KB_TEMPLATE; ta.dispatchEvent(new Event('input')); } else toast('Feld ist nicht leer'); }],
+    ['Als Copilot-Instruktion…', function () { flush(); var tx = instructionText(kbSel === 'global' ? '' : kbSel); copyText(tx, 'Instruktion'); save('PSLink-Instruktion' + (kbSel === 'global' ? '' : ' - ' + safeName(S.tenants[kbSel].name)) + '.md', tx); }],
+    ['Schließen', function () { flush(); kbModalOpen = false; closeModal(); }]
+  ]);
+  setTimeout(function () { ta.focus(); }, 30);
 }
 
 /* Spaltenbreiten per Ziehen (Doppelklick = Standard, Pfeiltasten am Griff) */
@@ -1394,10 +1470,12 @@ function importStudioZip(file) {
       closeModal();
       tids.forEach(function (t) {
         var src = m.tenants[t];
-        if (!S.tenants[t]) S.tenants[t] = { name: src.name, folder: src.folder || '', links: src.links || [] };
+        if (!S.tenants[t]) S.tenants[t] = { name: src.name, folder: src.folder || '', kb: src.kb || '', links: src.links || [] };
+        else if (src.kb && !S.tenants[t].kb) S.tenants[t].kb = src.kb;
         else { var have = S.tenants[t].links.map(function (l) { return l.name; }); (src.links || []).forEach(function (l) { if (have.indexOf(l.name) < 0) S.tenants[t].links.push(l); }); }
         saveTenant(t);
       });
+      if (m.kb && m.kb.global && !S.kb.global) saveKbGlobal(m.kb.global);
       var n = 0;
       ids.forEach(function (id) {
         if (S.jobs[id] && !(over.checked && changedEx.indexOf(id) >= 0)) return;
@@ -1800,7 +1878,7 @@ function saveDraft(silent) {
   if (names.length !== new Set(names).size) { toast('Systemlink-Namen müssen eindeutig sein'); return Promise.reject(new Error('dup')); }
   // Umbenannte Dataverse-Links: Snapshot unter neuem Namen weiterführen
   var moves = d.links.filter(function (l) { return l.name && l._orig && l._orig !== l.name && S.snapInfo[snapKey(d.id, l._orig)]; }).map(function (l) { return { from: l._orig, to: l.name }; });
-  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', folder: d.folder || '', links: d.links.filter(function (l) { return l.name; }).map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { if (k !== '_orig') c[k] = l[k]; }); return c; }) };
+  S.tenants[d.id] = { name: d.name.trim() || 'Mandant', folder: d.folder || '', kb: (S.tenants[d.id] && S.tenants[d.id].kb) || '', links: d.links.filter(function (l) { return l.name; }).map(function (l) { var c = {}; Object.keys(l).forEach(function (k) { if (k !== '_orig') c[k] = l[k]; }); return c; }) };
   d.links.forEach(function (l) { l._orig = l.name; });
   var mv = Promise.resolve();
   moves.forEach(function (m) {
@@ -2271,7 +2349,7 @@ function studioManifest(ids) {
   var jobs = {}, tenants = {}, want = {};
   ids.forEach(function (id) { familyOf(id).forEach(function (k) { want[k] = 1; }); want[id] = 1; });
   Object.keys(want).forEach(function (id) { var j = S.jobs[id]; if (!j) return; jobs[id] = { yaml: j.yaml, master: j.master || '', tenant: j.tenant || '', ref: !!j.ref, doc: j.doc || '' }; if (j.tenant && S.tenants[j.tenant]) tenants[j.tenant] = S.tenants[j.tenant]; });
-  return { format: 'pslink-studio', version: '/*@version*/', exportedAt: new Date().toISOString(), tenants: tenants, jobs: jobs };
+  return { format: 'pslink-studio', version: '/*@version*/', exportedAt: new Date().toISOString(), kb: { global: S.kb.global || '' }, tenants: tenants, jobs: jobs };
 }
 function zipFor(ids) {
   var zip = new JSZip(), b = buildExport(ids, true);
@@ -2318,6 +2396,7 @@ function contextFor(id, withSubs, question) {
   var root = comboRoot(id), orphanSub = isSub(root);
   var r = orphanSub ? { job: null, issues: C.yamlToBlocks(j.yaml).issues } : (function () { var c = buildCombined(root); return { job: c.job, issues: c.issues }; })();
   var t = S.tenants[j.tenant];
+  var kbp = kbPrompt(j.tenant); if (kbp) parts.push(kbp);
   var refs = Object.keys(S.jobs).filter(function (k) { return k !== id && S.jobs[k].ref; });
   if (refs.length) {
     var rb = 40000;
@@ -2666,7 +2745,7 @@ function showModal(title, text, bodyEl, buttons) {
   buttons.forEach(function (bt, i) { f.appendChild(el('button', { type: 'button', cls: 'btn' + (i === buttons.length - 1 && buttons.length > 1 ? ' primary' : ''), text: bt[0], onclick: bt[1] })); });
   $('#modal').hidden = false;
 }
-function closeModal() { $('#modal').hidden = true; }
+function closeModal() { $("#modal").hidden = true; kbModalOpen = false; }
 $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') { if (tenantModalOpen) { saveDraft(true).then(function () { tenantModalOpen = false; closeModal(); }, function () {}); } else closeModal(); } });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (tenantModalOpen && !$('#modal').hidden) { saveDraft(true).then(function () { tenantModalOpen = false; closeModal(); }, function () {}); } else closeModal(); closeMenus(); } });
 
@@ -2935,6 +3014,7 @@ $('#btnInstall').addEventListener('click', function () {
   }, function () { toast('Installation nicht gestartet'); });
 });
 window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder };
+$('#btnKb').addEventListener('click', openKb);
 initSplitters();
 initDesktop();
 initStore();
