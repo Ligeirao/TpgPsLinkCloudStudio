@@ -185,3 +185,6 @@ z. B. tpg_projecttask, tpg_portfolio|e.g. tpg_projecttask, tpg_portfolio
 lesen|read
 abgleichen|match
 schreiben|write
+Skills für den KI-Assistenten|Skills for the AI assistant
+Skills nicht gespeichert: |Skills not saved: 
+(keine Skills gepflegt)|(no skills maintained)

@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.18.1 – 2026-12-08
+
+- „Wissen“ / „Knowledge“ heißt jetzt **„Skills“** (Knopf, Dialog, KI-Kontext).
+
 ## 1.18.0 – 2026-12-08
 
 - **English / Deutsch**: Language switch at the top (EN/DE), English by default; the choice is saved per browser. Covers the interface, check messages, YAML error help, templates and the AI assistant (prompts and answers in the selected language).

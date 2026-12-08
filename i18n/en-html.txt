@@ -11,7 +11,7 @@ Alles einklappen|Collapse all
 Als App installieren|Install as app
 Antwort aus Copilot o. Ä. als Antwort in den Verlauf übernehmen|Add an answer from Copilot or similar to the history
 Antwort einfügen|Paste answer
-Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant|Way of working and rules for the AI assistant – global and per client
+Skills: Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant|Skills: way of working and rules for the AI assistant – global and per client
 Ausklappen|Expand
 Automatisch|Automatic
 Claude fragen|Ask Claude
@@ -69,7 +69,7 @@ Subjob-Name|Sub job name
 Subjobs einbeziehen|Include sub jobs
 Verlauf leeren|Clear history
 Welches Sprachmodell der Assistent verwendet|Which language model the assistant uses
-Wissen|Knowledge
+Skills|Skills
 YAML kopieren|Copy YAML
 job:/blocks: entfernen – die Blöcke gehen dann im JSON des Masterjobs auf|Remove job:/blocks: – the blocks then become part of the master job JSON
 mit Kommentaren|with comments
