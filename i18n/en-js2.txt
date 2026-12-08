@@ -288,3 +288,23 @@ Gelernt aus den Referenzjobs|Learned from the reference jobs
  Warnungen| warnings
 In VS Code meldest du dich mit deinem Microsoft-Konto in VS Code an. Ohne Client-ID nutzt VS Code seine eigene App (ggf. Admin-Zustimmung für Dynamics CRM nötig). Mit Client-ID braucht eure App-Registrierung unter „Authentifizierung → Mobile- und Desktopanwendungen“ diese Umleitungs-URIs:|In VS Code you sign in with your Microsoft account in VS Code. Without a client ID VS Code uses its own app (may need admin consent for Dynamics CRM). With a client ID your app registration needs these redirect URIs under "Authentication → Mobile and desktop applications":
 Außerdem „Öffentliche Clientflows zulassen“ auf Ja. Die erste Adresse gilt für die Windows-Anmeldung (WAM).|Also set "Allow public client flows" to Yes. The first address is for the Windows sign-in (WAM).
+Claude (Anthropic-API / Foundry)|Claude (Anthropic API / Foundry)
+Claude (Anthropic-API)|Claude (Anthropic API)
+Claude als eigenes Modell über die Anthropic-API oder Claude in Microsoft Foundry. Mit „Einrichten“ Schlüssel und Modell hinterlegen. Der Schlüssel bleibt nur in diesem Browser bzw. dieser App.|Claude as its own model via the Anthropic API or Claude in Microsoft Foundry. Use "Set up" to enter key and model. The key stays in this browser or app only.
+Anthropic-API (api.anthropic.com)|Anthropic API (api.anthropic.com)
+Claude in Microsoft Foundry (eigener Azure-Tenant)|Claude in Microsoft Foundry (own Azure tenant)
+Eigener Endpunkt / Gateway|Custom endpoint / gateway
+Endpunkt|Endpoint
+Modell bzw. Deployment|Model or deployment
+Ohne Schlüssel (Gateway mit eigener Anmeldung)|Without key (gateway with its own sign-in)
+Schlüssel unter console.anthropic.com → API Keys anlegen (Organisation von TPG verwenden, nicht privat). Daten werden in den USA verarbeitet.|Create a key at console.anthropic.com → API Keys (use the TPG organization, not a private one). Data is processed in the USA.
+In Microsoft Foundry ein Claude-Modell bereitstellen (Partner-Modell über den Marketplace). Endpunkt und Schlüssel stehen beim Deployment unter „Endpoint“. Abrechnung über Azure.|Deploy a Claude model in Microsoft Foundry (partner model via the Marketplace). Endpoint and key are shown on the deployment under "Endpoint". Billed through Azure.
+Ein Gateway, das die Anthropic Messages API weiterreicht (…/v1/messages).|A gateway that forwards the Anthropic Messages API (…/v1/messages).
+Der Schlüssel bleibt nur in diesem Browser bzw. dieser App (lokaler Speicher) – nicht im gemeinsamen Speicher, nicht im Repo. Werkzeuge (Dataverse, Prüfung) funktionieren wie bei Claude in Claude.|The key stays in this browser or app only (local storage) – not in shared storage, not in the repo. Tools (Dataverse, checks) work as with Claude in Claude.
+Claude einrichten|Set up Claude
+Claude als eigenständiges Sprachmodell – für VS Code, die lokale Version oder eine eigene Webseite.|Claude as a standalone language model – for VS Code, the local version or your own web page.
+Claude (Anthropic-API) gespeichert (nur lokal)|Claude (Anthropic API) saved (local only)
+Zugang|Access
+Claude (Anthropic-API) ist nicht eingerichtet (API-Schlüssel fehlt).|Claude (Anthropic API) is not set up (API key missing).
+Die Anthropic-API ist von hier aus nicht erreichbar. In der Claude-Ansicht sind Aufrufe an fremde Server gesperrt (dort „Claude (in Claude)“ wählen). Sonst: Netzwerk, Proxy und Endpunkt prüfen.|The Anthropic API cannot be reached from here. In the Claude view calls to other servers are blocked (choose "Claude (in Claude)" there). Otherwise check network, proxy and endpoint.
+Fehler im Antwortstrom|Error in the response stream

@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.22.0 – 2026-12-08
+
+- **Claude als eigenständiges Modell:** neuer Anbieter „Claude (Anthropic-API / Foundry)“ – über api.anthropic.com, Claude in Microsoft Foundry oder ein Gateway. Mit Streaming und Werkzeugen (Dataverse, `pslink_verify`). Damit läuft Claude auch in VS Code und in der lokalen Version.
+- Der Dialog „KI-Modell“ zeigt „Claude (in Claude)“ nur noch in der Claude-Ansicht und „VS Code“ nur in VS Code.
+
 ## 1.21.1 – 2026-12-08
 
 - Mandanten-Dialog: Der Bereich „Über Claude-Connector“ erscheint nur noch in der Claude-Ansicht; lokal und in VS Code gilt der direkte Zugang.

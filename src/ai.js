@@ -182,6 +182,85 @@
     };
   }
 
+  /* ---------- Claude über die Anthropic-API (Messages API) – auch Claude in Microsoft Foundry ---------- */
+  function anthropicUrl(c) {
+    var u = String(c.endpoint || '').trim().replace(/\/+$/, '') || 'https://api.anthropic.com';
+    if (/\/v1\/messages(\?|$)/.test(u)) return u;
+    if (/\/v1$/.test(u)) return u + '/messages';
+    return u + '/v1/messages';
+  }
+  function anthropicProvider() {
+    var st = store('pslink-studio-ai-anthropic');
+    return {
+      id: 'anthropic', label: 'Claude (Anthropic-API)', supportsTools: true, configurable: true, kind: 'anthropic',
+      config: st.load, saveConfig: st.save, url: function () { return anthropicUrl(st.load()); },
+      available: function () { var c = st.load(); return Promise.resolve(!!(c.apiKey || c.noKey)); },
+      chat: function (input, opts) {
+        opts = opts || {};
+        var c = st.load(), url = anthropicUrl(c);
+        if (!c.apiKey && !c.noKey) return Promise.reject(err('not_available', 'Claude (Anthropic-API) ist nicht eingerichtet (API-Schlüssel fehlt).'));
+        var msgs = (typeof input === 'string' ? [{ role: 'user', content: input }] : input.map(function (m) { return { role: m.role === 'assistant' ? 'assistant' : 'user', content: m.content }; }));
+        var tools = (opts.tools || []).map(function (t) { return { name: t.name, description: t.description || '', input_schema: t.inputSchema || { type: 'object', properties: {} } }; });
+        var byName = {}; (opts.tools || []).forEach(function (t) { byName[t.name] = t; });
+        var text = '', rounds = 0;
+        var headers = { 'content-type': 'application/json', 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' };
+        if (c.apiKey) { headers['x-api-key'] = c.apiKey; if (/\.azure\.com/.test(url)) headers['api-key'] = c.apiKey; }
+        function round() {
+          rounds++;
+          var body = { model: c.model || 'claude-sonnet-5-5', max_tokens: Number(c.maxTokens) || 8192, messages: msgs, stream: true };
+          if (opts.system) body.system = opts.system;
+          if (tools.length) body.tools = tools;
+          var blocks = {}, stop = null, roundText = '';
+          return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body), signal: opts.signal })
+            .then(function (res) {
+              if (!res.ok) return res.text().then(function (t) {
+                var m = t; try { var j = JSON.parse(t); m = (j.error && (j.error.message || j.error.type)) || t; } catch (e) {}
+                throw err(res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 || res.status === 529 ? 'rate_limited' : 'http', 'HTTP ' + res.status + ': ' + String(m).slice(0, 300));
+              });
+              return readStream(res, function (j) {
+                if (j.type === 'content_block_start') {
+                  var cb = j.content_block || {};
+                  blocks[j.index] = cb.type === 'tool_use' ? { type: 'tool_use', id: cb.id, name: cb.name, json: '' } : { type: 'text', text: '' };
+                } else if (j.type === 'content_block_delta') {
+                  var b = blocks[j.index], d = j.delta || {};
+                  if (!b) return;
+                  if (d.type === 'text_delta') { b.text += d.text; roundText += d.text; if (opts.onText) opts.onText({ text: text + roundText }); }
+                  else if (d.type === 'input_json_delta') b.json += d.partial_json || '';
+                } else if (j.type === 'message_delta') { if (j.delta && j.delta.stop_reason) stop = j.delta.stop_reason; }
+                else if (j.type === 'error') { throw err('http', (j.error && j.error.message) || 'Fehler im Antwortstrom'); }
+              });
+            }, function (e) {
+              if (e && e.name === 'AbortError') throw err('aborted', 'Abgebrochen.');
+              if (e && e.code) throw e;
+              throw err('blocked', 'Die Anthropic-API ist von hier aus nicht erreichbar. In der Claude-Ansicht sind Aufrufe an fremde Server gesperrt (dort „Claude (in Claude)“ wählen). Sonst: Netzwerk, Proxy und Endpunkt prüfen.');
+            })
+            .then(function () {
+              text += roundText;
+              var list = Object.keys(blocks).sort(function (a, b) { return a - b; }).map(function (k) { return blocks[k]; });
+              var uses = list.filter(function (b) { return b.type === 'tool_use'; });
+              if (!uses.length || rounds > 8) return { text: text, truncated: stop === 'max_tokens' };
+              msgs.push({ role: 'assistant', content: list.map(function (b) {
+                if (b.type === 'text') return { type: 'text', text: b.text };
+                var inp = {}; try { inp = b.json ? JSON.parse(b.json) : {}; } catch (e) { inp = {}; } b.input = inp;
+                return { type: 'tool_use', id: b.id, name: b.name, input: inp };
+              }).filter(function (x) { return x.type !== 'text' || x.text; }) });
+              var results = [], seq = Promise.resolve();
+              uses.forEach(function (b) {
+                seq = seq.then(function () {
+                  var t = byName[b.name];
+                  var run = t ? Promise.resolve().then(function () { return t.execute(b.input || {}); }) : Promise.reject(new Error('Unbekanntes Werkzeug ' + b.name));
+                  return run.then(function (out) { return { s: typeof out === 'string' ? out : JSON.stringify(out), e: false }; }, function (e) { return { s: 'Fehler: ' + (e && e.message || e), e: true }; })
+                    .then(function (r) { results.push({ type: 'tool_result', tool_use_id: b.id, content: String(r.s).slice(0, 60000), is_error: r.e || undefined }); });
+                });
+              });
+              return seq.then(function () { msgs.push({ role: 'user', content: results }); if (text && !/\n$/.test(text)) text += '\n\n'; return round(); });
+            });
+        }
+        return round();
+      }
+    };
+  }
+
   /* ---------- VS Code (GitHub Copilot) über Webview-Brücke ----------
    * Protokoll (Webview <-> Erweiterung):
    *   -> { type: 'lm.request', id, messages, tools: [{name, description, inputSchema}], quality }
@@ -245,7 +324,7 @@
 
   var MODE_KEY = 'pslink-studio-ai-provider';
   var providers = { claude: claudeProvider(), azure: compatProvider('azure', 'Azure OpenAI', 'pslink-studio-ai-azure'),
-    openai: compatProvider('openai', 'Anderes LLM', 'pslink-studio-ai-openai'), vscode: vscodeProvider(), manual: manualProvider() };
+    openai: compatProvider('openai', 'Anderes LLM', 'pslink-studio-ai-openai'), anthropic: anthropicProvider(), vscode: vscodeProvider(), manual: manualProvider() };
   function getMode() { try { return localStorage.getItem(MODE_KEY) || ''; } catch (e) { return ''; } }
   function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
   /** Gewählten Anbieter liefern; 'off' -> null; ohne Wahl: VS Code > Claude > Azure > anderes LLM (eingerichtet), sonst null (kein Assistent). */
@@ -253,7 +332,7 @@
     var m = getMode();
     if (m === 'off') return Promise.resolve(null);
     if (m && providers[m]) return Promise.resolve(providers[m]);
-    var order = ['vscode', 'claude', 'azure', 'openai'];
+    var order = ['vscode', 'claude', 'anthropic', 'azure', 'openai'];
     var i = 0;
     function next() {
       if (i >= order.length) return Promise.resolve(null);
@@ -263,7 +342,7 @@
     return next();
   }
 
-  var api = { presets: PRESETS, providers: providers, resolve: resolve, getMode: getMode, setMode: setMode, azureUrl: azureUrl, flatten: flatten, toMessages: toMessages };
+  var api = { anthropicUrl: anthropicUrl, presets: PRESETS, providers: providers, resolve: resolve, getMode: getMode, setMode: setMode, azureUrl: azureUrl, flatten: flatten, toMessages: toMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSAI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2693,15 +2693,51 @@ function pasteDialog(title, text, onOk) {
   }]]);
   setTimeout(function () { ta.focus(); }, 30);
 }
+function anthropicSettings() {
+  var p = AI.providers.anthropic, c = p.config();
+  function inp(id, label, val, type, ph) { var x = el('input', { type: type || 'text', id: id, value: val || '', placeholder: ph || '', autocomplete: 'off', spellcheck: 'false' }); return [el('label', { for: id }, [label, x]), x]; }
+  var src = el('select', { id: 'anSrc' }, [el('option', { value: 'api', text: 'Anthropic-API (api.anthropic.com)' }), el('option', { value: 'foundry', text: 'Claude in Microsoft Foundry (eigener Azure-Tenant)' }), el('option', { value: 'custom', text: 'Eigener Endpunkt / Gateway' })]);
+  src.value = c.source || (c.endpoint && /azure\.com/.test(c.endpoint) ? 'foundry' : c.endpoint ? 'custom' : 'api');
+  var ep = inp('anEndpoint', 'Endpunkt', c.endpoint, 'text', 'https://api.anthropic.com');
+  var md = inp('anModel', 'Modell bzw. Deployment', c.model, 'text', 'claude-sonnet-5-5');
+  var ky = inp('anKey', 'API-Schlüssel', c.apiKey, 'password', '');
+  var nk = el('input', { type: 'checkbox', id: 'anNoKey' }); nk.checked = !!c.noKey;
+  var hint = el('div', { cls: 'note' }), out = el('div', { cls: 'note' });
+  function upd() {
+    var v = src.value;
+    ep[0].hidden = v === 'api';
+    ep[1].placeholder = v === 'foundry' ? 'https://<ressource>.services.ai.azure.com/anthropic' : 'https://gateway.firma.ch/anthropic';
+    hint.textContent = v === 'api' ? 'Schlüssel unter console.anthropic.com → API Keys anlegen (Organisation von TPG verwenden, nicht privat). Daten werden in den USA verarbeitet.'
+      : v === 'foundry' ? 'In Microsoft Foundry ein Claude-Modell bereitstellen (Partner-Modell über den Marketplace). Endpunkt und Schlüssel stehen beim Deployment unter „Endpoint“. Abrechnung über Azure.'
+      : 'Ein Gateway, das die Anthropic Messages API weiterreicht (…/v1/messages).';
+  }
+  src.addEventListener('change', upd); upd();
+  function read() { var v = src.value; return { source: v, endpoint: v === 'api' ? '' : ep[1].value.trim(), model: md[1].value.trim(), apiKey: ky[1].value.trim(), noKey: nk.checked }; }
+  var form = el('div', { cls: 'tform' }, [el('label', { for: 'anSrc' }, ['Zugang', src]), ep[0], md[0], ky[0],
+    el('label', { cls: 'check', for: 'anNoKey', style: 'display:flex;gap:6px;align-items:center' }, [nk, 'Ohne Schlüssel (Gateway mit eigener Anmeldung)']),
+    hint, el('div', { cls: 'note', text: 'Der Schlüssel bleibt nur in diesem Browser bzw. dieser App (lokaler Speicher) – nicht im gemeinsamen Speicher, nicht im Repo. Werkzeuge (Dataverse, Prüfung) funktionieren wie bei Claude in Claude.' }), out]);
+  showModal('Claude einrichten', 'Claude als eigenständiges Sprachmodell – für VS Code, die lokale Version oder eine eigene Webseite.', form, [
+    ['Abbrechen', closeModal],
+    ['Verbindung testen', function () {
+      p.saveConfig(read()); out.textContent = 'Teste ' + AI.anthropicUrl(read()) + ' …';
+      p.chat('Antworte nur mit: OK', {}).then(function (r) { out.textContent = '✓ Antwort erhalten: „' + String(r.text).trim().slice(0, 80) + '“'; }, function (e) { out.textContent = '✗ ' + aiErrText(e, p); });
+    }],
+    ['Speichern', function () { p.saveConfig(read()); AI.setMode('anthropic'); closeModal(); refreshAi(); toast('Claude (Anthropic-API) gespeichert (nur lokal)'); }]
+  ]);
+}
 function aiLabel(p) {
   if (p.id !== 'openai') return p.label;
   var c = p.config(), pr = AI.presets.filter(function (x) { return x.id === c.preset; })[0];
   return (pr && pr.id !== 'custom' ? pr.label : 'Anderes LLM') + (c.deployment ? ' · ' + c.deployment : '');
 }
-var AI_MODES = [['off', 'Aus – kein KI-Assistent'], ['', 'Automatisch (erstes verfügbare)'], ['claude', 'Claude (in Claude)'], ['azure', 'Azure OpenAI / Foundry'], ['openai', 'Anderes LLM (OpenAI, Mistral, Gemini, Ollama …)'], ['vscode', 'VS Code (Copilot)'], ['manual', 'Manuell – Prompt kopieren']];
+var AI_MODES = [['off', 'Aus – kein KI-Assistent'], ['', 'Automatisch (erstes verfügbare)'], ['claude', 'Claude (in Claude)'], ['anthropic', 'Claude (Anthropic-API / Foundry)'], ['azure', 'Azure OpenAI / Foundry'], ['openai', 'Anderes LLM (OpenAI, Mistral, Gemini, Ollama …)'], ['vscode', 'VS Code (Copilot)'], ['manual', 'Manuell – Prompt kopieren']];
 function aiModelDialog() {
   var sel = el('select', { id: 'aiModeSel' });
-  AI_MODES.forEach(function (m) { sel.appendChild(el('option', { value: m[0], text: m[1] })); });
+  AI_MODES.forEach(function (m) {
+    if (m[0] === 'claude' && !inClaudeView()) return;   // eingebautes Claude gibt es nur in der Claude-Ansicht
+    if (m[0] === 'vscode' && !window.__vscodeApi) return;
+    sel.appendChild(el('option', { value: m[0], text: m[1] }));
+  });
   sel.value = AI.getMode();
   var info = el('div', { cls: 'note' });
   function upd() {
@@ -2709,6 +2745,7 @@ function aiModelDialog() {
     info.textContent = m === 'off' ? 'Der Tab „KI-Assistent“ wird ausgeblendet. Prüfung, Ablauf und Export funktionieren weiter.'
       : m === '' ? 'Das Studio nimmt das erste verfügbare Modell (VS Code, Claude, Azure, anderes LLM). Ist keines verfügbar, bleibt der KI-Assistent ausgeblendet.'
       : m === 'manual' ? 'Prompt kopieren, in einem beliebigen Chat (z. B. Microsoft 365 Copilot) einfügen und die Antwort zurückkopieren.'
+      : m === 'anthropic' ? 'Claude als eigenes Modell über die Anthropic-API oder Claude in Microsoft Foundry. Mit „Einrichten“ Schlüssel und Modell hinterlegen. Der Schlüssel bleibt nur in diesem Browser bzw. dieser App.'
       : (m === 'azure' || m === 'openai') ? 'Mit „Einrichten“ Endpunkt, Modell und Schlüssel hinterlegen. Der Schlüssel bleibt nur in diesem Browser.' : '';
   }
   sel.addEventListener('change', upd); upd();
@@ -2716,11 +2753,12 @@ function aiModelDialog() {
   function apply() { AI.setMode(sel.value); refreshAi(); }
   showModal('KI-Modell', 'Welches Sprachmodell der KI-Assistent verwendet. Ohne Modell ist der Assistent ausgeblendet.', form, [
     ['Abbrechen', closeModal],
-    ['Einrichten …', function () { var m = sel.value; if (m !== 'azure' && m !== 'openai') { toast('Für dieses Modell ist nichts einzurichten'); return; } AI.setMode(m); llmSettings(m); }],
-    ['Übernehmen', function () { apply(); closeModal(); var m = sel.value; if ((m === 'azure' || m === 'openai') && !AI.providers[m].url()) llmSettings(m); }]
+    ['Einrichten …', function () { var m = sel.value; if (['azure', 'openai', 'anthropic'].indexOf(m) < 0) { toast('Für dieses Modell ist nichts einzurichten'); return; } AI.setMode(m); llmSettings(m); }],
+    ['Übernehmen', function () { apply(); closeModal(); var m = sel.value; if (['azure', 'openai', 'anthropic'].indexOf(m) >= 0) { AI.providers[m].available().then(function (ok) { if (!ok) llmSettings(m); }); } }]
   ]);
 }
 function llmSettings(id) {
+  if (id === 'anthropic') return anthropicSettings();
   var p = AI.providers[id || 'azure'], c = p.config(), other = p.id === 'openai';
   function inp(id, label, val, type, ph) { var x = el('input', { type: type || 'text', id: id, value: val || '', placeholder: ph || '', autocomplete: 'off', spellcheck: 'false' }); return [el('label', { for: id }, [label, x]), x]; }
   var ep = inp('azEndpoint', 'Endpunkt (Basis-URL oder vollständige …/chat/completions-URL)', c.endpoint, 'text', other ? 'https://api.mistral.ai/v1' : 'https://<ressource>.openai.azure.com');

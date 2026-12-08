@@ -25,3 +25,37 @@ test('AI: ohne Wahl und ohne Modell kein Assistent; off -> null; Vorlagen', asyn
   assert.ok(A.presets.some(p => p.id === 'mistral') && A.presets.some(p => p.id === 'ollama'));
   delete global.localStorage;
 });
+
+test('AI: Claude über Anthropic-API – Streaming, Werkzeug-Runde, Header', async () => {
+  const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  delete require.cache[require.resolve('../src/ai.js')];
+  const A = require('../src/ai.js');
+  assert.equal(A.anthropicUrl({}), 'https://api.anthropic.com/v1/messages');
+  assert.equal(A.anthropicUrl({ endpoint: 'https://x.services.ai.azure.com/anthropic/' }), 'https://x.services.ai.azure.com/anthropic/v1/messages');
+  A.providers.anthropic.saveConfig({ apiKey: 'sk-test', model: 'claude-sonnet-5-5' });
+  const sse = (evs) => new Response(evs.map(e => 'event: x\ndata: ' + JSON.stringify(e) + '\n\n').join(''), { status: 200 });
+  const calls = [];
+  global.fetch = async (url, o) => {
+    const body = JSON.parse(o.body); calls.push({ url, headers: o.headers, body });
+    if (calls.length === 1) return sse([
+      { type: 'content_block_start', index: 0, content_block: { type: 'text' } },
+      { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Ich prüfe.' } },
+      { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu1', name: 'pslink_verify' } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"yaml":' } },
+      { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '"x"}' } },
+      { type: 'message_delta', delta: { stop_reason: 'tool_use' } }]);
+    return sse([{ type: 'content_block_start', index: 0, content_block: { type: 'text' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Fertig.' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' } }]);
+  };
+  let got = null;
+  const r = await A.providers.anthropic.chat('Frage', { system: 'SYS', tools: [{ name: 'pslink_verify', description: 'd', inputSchema: { type: 'object' }, execute: (i) => { got = i; return { ok: true }; } }] });
+  assert.equal(r.text, 'Ich prüfe.\n\nFertig.');
+  assert.deepEqual(got, { yaml: 'x' });
+  assert.equal(calls[0].headers['x-api-key'], 'sk-test');
+  assert.equal(calls[0].headers['anthropic-dangerous-direct-browser-access'], 'true');
+  assert.equal(calls[0].body.system, 'SYS');
+  assert.equal(calls[0].body.tools[0].input_schema.type, 'object');
+  assert.equal(calls[1].body.messages[1].content[1].type, 'tool_use');
+  assert.equal(calls[1].body.messages[2].content[0].type, 'tool_result');
+  assert.equal(calls[1].body.messages[2].content[0].tool_use_id, 'tu1');
+  delete global.fetch; delete global.localStorage;
+});
