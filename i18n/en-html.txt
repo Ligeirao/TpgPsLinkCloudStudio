@@ -88,3 +88,5 @@ schreiben|write
 KI-Modell wählen und einrichten – ohne Modell ist der KI-Assistent ausgeblendet|Choose and set up the AI model – without a model the AI assistant is hidden
 KI-Modell …|AI model …
 KI-Modell|AI model
+Als Referenzjobs importieren|Import as reference jobs
+z. B. Workgroup-Beispiele|e.g. workgroup examples

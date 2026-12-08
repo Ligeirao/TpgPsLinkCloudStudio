@@ -3,3 +3,4 @@ node_modules/
 vscode/*.vsix
 vscode/media/vendor/
 vscode/media/index.html
+index.html

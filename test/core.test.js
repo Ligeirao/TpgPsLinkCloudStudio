@@ -31,15 +31,15 @@ test('Kommentare und auskommentierte Aktionen landen nicht im JSON', () => {
   assert.ok(!JSON.stringify(r.job).includes('#'));
 });
 
-test('Fehler: fehlende Pflichtfelder, Parameter ohne @, unbekannter Block', () => {
+test('Fehler: fehlende Pflichtfelder, ungültiger Parametername, unbekannter Block', () => {
   const y = [
     'job:', '  id: a', '  name: T', '  description: d', 'blocks:', '  - block: "1"', '    actions:',
     '      - ExecuteBlock: C1', '        run: gibtEsNicht',
-    '      - Query: Q1', '        query: SELECT 1', '        into: X',
+    '      - Query: Q1', '        query: SELECT 1', '        into: "1 X"',
     '      - SendMail: M', '        to: "\'a@b.ch\'"'
   ].join('\n');
   const msgs = C.yamlToJob(y).issues.map((i) => i.msg).join('\n');
-  assert.match(msgs, /muss mit @ beginnen/);
+  assert.match(msgs, /muss ein Parametername sein/);
   assert.match(msgs, /Pflichtfeld „subject“ fehlt/);
   assert.match(msgs, /gibtEsNicht/);
 });
@@ -123,4 +123,25 @@ test('YAML-Fehler werden verständlich erklärt und lassen sich beheben', () => 
   assert.deepEqual(C.yamlToJob(C.applyYamlFix(y, i.fix)).issues.filter(x => x.level === 'error'), []);
   const c = C.yamlToJob(y.replace('         system: x', '        system: x').replace('         entity: f', '        entity f').replace('         into: "@T"', '        into: "@T"')).issues[0];
   assert.match(c.msg, /Doppelpunkt fehlt/);
+});
+
+test('Verlustfrei: unbekannte Actions, Metadaten-Zusätze, Client-Blöcke, Texte mit Leerzeilen am Ende', () => {
+  const job = {
+    metadata: { id: '07aeb725-085e-4529-98a7-3691dac9bda8', name: 'X', parameters: [{ name: 'Empf', type: 'string' }], requires: ['project-desktop'], clientSystemLinks: { projectDesktop: ['PPP'] } },
+    blocks: [
+      { id: 'start', actions: ['ExecuteBlock', { id: 'C', input: { blockId: 'desk' } }, 'SendMail', { id: 'M', input: { to: '@Empf', subject: "'s'", body: 'a\n\n@(SELECT 1)@\n\n' } }, 'Query', { id: 'Q', input: { query: 'SELECT 1' }, output: { result: { targetParameter: 'OhneAt' } } }] },
+      { id: 'desk', type: 'projectDesktop', actions: ['QueryMSProjectDesktop', { id: 'QM', input: { query: 'SELECT * FROM Tasks' }, output: { result: { targetParameter: 'T' } } }], outputParameterNames: ['T'] }
+    ]
+  };
+  const r = C.jsonToYaml(job);
+  assert.deepStrictEqual(r.problems, []);
+  assert.match(r.yaml, /- QueryMSProjectDesktop: QM\n\s+input:/);
+  const back = C.yamlToJob(r.yaml);
+  assert.deepStrictEqual(back.issues.filter((i) => i.level === 'error'), []);
+  assert.deepStrictEqual(back.job, job);
+});
+
+test('Unbekannte Action ohne input: verständlicher Fehler', () => {
+  const y = ['job:', '  id: a', '  name: T', 'blocks:', '  - block: "1"', '    actions:', '      - ShowMessageBox: MB', '        message: x'].join('\n');
+  assert.match(C.yamlToJob(y).issues.map((i) => i.msg).join('\n'), /keine Studio-Kurzschreibweise/);
 });

@@ -226,3 +226,63 @@ Manuell – Prompt kopieren|Manual – copy prompt
 Gespeichert in VS Code|Saved in VS Code
 Speichern nicht möglich: |Cannot save: 
 VS Code|VS Code
+job.parameters muss eine Liste mit name/type/description sein.|job.parameters must be a list with name/type/description.
+job.requires muss eine Liste von Texten sein (z. B. project-desktop, powershell-execution).|job.requires must be a list of strings (e.g. project-desktop, powershell-execution).
+job.clientSystemLinks muss eine Zuordnung sein (z. B. projectDesktop: [PPP]).|job.clientSystemLinks must be a map (e.g. projectDesktop: [PPP]).
+: „type“ muss Text sein (z. B. projectDesktop).|: "type" must be text (e.g. projectDesktop).
+: „outputParameterNames“ muss eine Liste von Namen sein.|: "outputParameterNames" must be a list of names.
+Aktion „|Action "
+: Diese Action hat keine Studio-Kurzschreibweise – Felder unter „input:“ (und optional „output:“) wie im JSON angeben.|: this action has no studio short notation – put its fields under "input:" (and optionally "output:") exactly as in the JSON.
+“ muss ein Parametername sein, z. B. "@Name" (gefunden: |" must be a parameter name, e.g. "@Name" (found: 
+“ muss ein Parametername sein, z. B. "@Name".|" must be a parameter name, e.g. "@Name".
+: ungültiger Aktionstyp „|: invalid action type "
+: ungerade Anzahl Einträge in „actions“ – letzter Eintrag ohne Daten wurde übersprungen.|: odd number of entries in "actions" – the last entry without data was skipped.
+Felder: |Fields: 
+Rohform (input/output)|Raw form (input/output)
+frei wählbar|free to choose
+Ausgabe|Output
+ – kommt in Referenzjobs vor, ist aber (noch) nicht im Workgroup-Standard.| – used in reference jobs, but not (yet) part of the workgroup standard.
+Workgroup-Prüfung abgebrochen: |Workgroup check aborted: 
+Workgroup-Standard|Workgroup standard
+aus Referenzjobs|from reference jobs
+ · Rohform| · raw form
+Referenzjobs|Reference jobs
+Action „|Action "
+“ ist |" is 
+weder im Workgroup-Standard noch |neither in the workgroup standard nor 
+in einem Referenzjob bekannt – Tippfehler? Bekannte Actions: Autovervollständigung nach „- “.|known from any reference job – typo? Known actions: autocomplete after "- ".
+“: Feld „|": field "
+“ kommt in keinem Referenzjob vor|" does not occur in any reference job
+ – gemeint „| – did you mean "
+“?|"?
+“ steht in allen Referenzjobs dieser Action, fehlt hier.|" is present in all reference jobs for this action but missing here.
+Die Workgroup-Prüfung (Verifier) läuft, sobald die Fehler oben behoben sind.|The workgroup check (verifier) runs once the errors above are fixed.
+Job-Spezifikation (Struktur, alle Actions, Regeln)|Job specification (structure, all actions, rules)
+NQuery-Verträge der Actions (Eingaben, Typen)|NQuery contracts of the actions (inputs, types)
+NQuery-Referenz (Syntax, Funktionen)|NQuery reference (syntax, functions)
+Standard-Skills der Workgroup |Workgroup standard skills 
+ (schreibgeschützt, gehen mit jeder KI-Frage mit)| (read-only, sent with every AI question)
+ Tsd. Zeichen (≈ | k characters (≈ 
+ Tsd. Tokens)| k tokens)
+ · ca. | · approx. 
+Gelernt aus den Referenzjobs|Learned from the reference jobs
+Workgroup-Verifier nicht enthalten – Studio mit dem Repo job-definition-generation bauen (siehe README).|Workgroup verifier not included – build the studio with the job-definition-generation repo (see README).
+Gelernt aus |Learned from 
+ Referenzjob| reference job
+ Referenzjobs| reference jobs
+ Action-Typ| action type
+ Action-Typen| action types
+Keine Referenzjobs – Actions werden nur aus dem Standard vorgeschlagen.|No reference jobs – actions are suggested from the standard only.
+ Referenzjob importiert| reference job imported
+ Referenzjobs importiert| reference jobs imported
+- Alle anderen Actions (z. B. ExecutePowerShell, QueryDatabase, Client-Actions wie QueryMSProjectDesktop) in Rohform: "- <Typ>: <ID>", darunter input: und optional output: genau wie im JSON (output: {result: {targetParameter: "@X"}}).|- All other actions (e.g. ExecutePowerShell, QueryDatabase, client actions such as QueryMSProjectDesktop) in raw form: "- <Type>: <ID>", below it input: and optionally output: exactly as in the JSON (output: {result: {targetParameter: "@X"}}).
+- job: kann zusätzlich parameters, requires und clientSystemLinks enthalten; ein Block zusätzlich type (z. B. projectDesktop) und outputParameterNames – jeweils wie im JSON.|- job: may additionally contain parameters, requires and clientSystemLinks; a block additionally type (e.g. projectDesktop) and outputParameterNames – each as in the JSON.
+Werkzeuge (Dataverse, Prüfung) sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten und ohne Prüfung.|Tools (Dataverse, checks) are not available in this view – answer without live data and without checks.
+Prüfung des Vorschlags: |Checking the proposal: 
+ Studio-Fehler| studio errors
+ Fehler, | errors, 
+Prüfe jeden YAML-Vorschlag mit pslink_verify und behebe gemeldete Fehler, bevor du antwortest.|Check every YAML proposal with pslink_verify and fix reported errors before you answer.
+Als Referenzjobs importieren|Import as reference jobs
+z. B. Workgroup-Beispiele|e.g. workgroup examples
+Gelernt aus den Referenzjobs|Learned from the reference jobs
+ Warnungen| warnings

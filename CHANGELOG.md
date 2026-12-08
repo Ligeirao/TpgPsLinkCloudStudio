@@ -2,6 +2,17 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.21.0 – 2026-12-08
+
+- **Import/Export verlustfrei:** Unbekannte Actions werden nicht mehr übersprungen, sondern in Rohform (`input:`/`output:`) übernommen. `job:` kennt jetzt `parameters`, `requires` und `clientSystemLinks`, Blöcke kennen `type` (z. B. `projectDesktop`), `outputParameterNames` und `output`. `description` ist optional, Zielparameter dürfen ohne `@` stehen. Leerzeilen am Ende von Texten bleiben erhalten. Prüfung: alle 105 Beispieljobs der Workgroup kommen nach Import und Export inhaltlich identisch zurück.
+- **Workgroup-Standard (Repo `job-definition-generation`):**
+  - Der Verifier der Workgroup läuft als zusätzliche Prüfung im Tab „Prüfung“ (Schema aller 20 Actions, NQuery-Syntax und -Typen, Parameterfluss, `requires`). Meldungen sind mit „Workgroup · Code“ gekennzeichnet und springen zur Zeile; abschaltbar.
+  - Action-Katalog aus der Registry und den Beispieljobs: Autovervollständigung schlägt nach `- ` auch alle Actions ohne Kurzschreibweise vor (mit Gerüst) und unter `input:`/`output:` deren Felder.
+  - Standard-Skills für die KI: Job-Spezifikation (Standard an), NQuery-Verträge und NQuery-Referenz (zuschaltbar) im Skills-Dialog.
+  - KI-Werkzeug `pslink_verify`: Der Assistent prüft seine YAML-Vorschläge mit Studio-Prüfung und Verifier, bevor er antwortet.
+- **Lernen aus Referenzjobs (Weg 2):** Actions und Felder aus allen Referenzjobs ergänzen den Katalog. Neue Actions, die der Standard noch nicht kennt, werden vorgeschlagen; unbekannte Felder werden mit Vorschlag („gemeint …?“) gemeldet. Neu im Import-Menü: „Als Referenzjobs importieren“.
+- Build: Das Studio bindet das Workgroup-Repo aus `PSLINK_WG_DIR` bzw. `../job-definition-generation` ein; ohne Repo baut es ohne Workgroup-Teil. `index.html` ist Build-Ergebnis und nicht mehr im Repo; `npm start` baut vorher.
+
 ## 1.20.0 – 2026-12-08
 
 - **VS-Code-Erweiterung** (`vscode/`): Das Studio läuft in einem Editor-Tab („PSLink: PSLink Job Studio öffnen“). Bauen mit `npm run build:vscode`, Ergebnis `vscode/pslink-job-studio-<version>.vsix`.

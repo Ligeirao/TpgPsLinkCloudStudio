@@ -133,3 +133,25 @@ Daten aus Claude übernehmen: in der Claude-Version „Alle Jobs als ZIP“ expo
 ## VS Code
 
 Das Studio gibt es auch als VS-Code-Erweiterung: `npm run build:vscode` erzeugt `vscode/pslink-job-studio-<version>.vsix`, Installation über „Erweiterungen → … → Aus VSIX installieren…“. Details in `vscode/README.md`.
+
+## Workgroup-Standard (job-definition-generation)
+
+Das Studio übernimmt Verifier, Action-Katalog und Spezifikation aus dem Repo der Workgroup `job-definition-generation`. Beim Build sucht es das Repo in dieser Reihenfolge:
+
+1. Umgebungsvariable `PSLINK_WG_DIR`
+2. Nachbarordner `../job-definition-generation`
+3. `./workgroup/job-definition-generation`
+
+```powershell
+git clone <gitea>/…/job-definition-generation.git ..\job-definition-generation
+npm install
+npm start
+```
+
+Ohne das Repo baut das Studio ohne Workgroup-Teil (eigene Prüfungen und Lernen aus Referenzjobs funktionieren weiter). Das Repo selbst wird nicht ins Studio kopiert; `index.html` und die VS-Code-Erweiterung enthalten den Verifier als Bundle.
+
+| Teil | Wirkung im Studio |
+| --- | --- |
+| Verifier (`src/`) | zusätzliche Prüfung im Tab „Prüfung“, KI-Werkzeug `pslink_verify` |
+| Registry + `example-jobs/` | Action-Katalog für die Autovervollständigung (nur Feldnamen und Typen, keine Werte) |
+| `spec/*.md` | Standard-Skills für den KI-Assistenten (im Skills-Dialog schaltbar) |

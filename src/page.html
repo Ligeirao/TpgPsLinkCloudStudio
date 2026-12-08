@@ -209,6 +209,12 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .issue { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 8px 10px; border-radius: 5px; cursor: pointer; border: 1px solid var(--line); }
 .issue:hover { border-color: var(--accent); }
 .issue .lv { font: 600 10px/1.9 var(--f-mono); text-transform: uppercase; letter-spacing: .06em; }
+.srcb { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 3px; font: 500 10px/1.6 var(--f-mono); vertical-align: 1px; background: var(--line, #e3e7ea); color: var(--muted, #5b6770); }
+.srcb.src-wg { background: #e3f0f3; color: #0a4e5e; }
+.srcb.src-ref { background: #f3ecdf; color: #6b4b12; }
+.wgdocs { border: 1px solid var(--line, #e3e7ea); border-radius: 6px; padding: 6px 10px 8px; display: grid; gap: 4px; }
+.wgdocs legend { font-size: 12px; color: var(--muted, #5b6770); padding: 0 4px; }
+.wgbar { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 8px 10px 2px; }
 .issue.error .lv { color: var(--err); } .issue.warn .lv { color: var(--warn); } .issue.info .lv { color: var(--muted); }
 .issue .lnno { color: var(--faint); font: 11px var(--f-mono); }
 .blocked.fam { background: var(--info-soft); color: var(--ink); font-weight: 400; }
@@ -327,6 +333,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
       <button class="btn" id="btnImport" type="button" aria-haspopup="true">Importieren ▾</button>
       <div class="menu-pop" id="menuImport" hidden>
         <button type="button" data-act="file">Dateien wählen <small>.json, .yaml</small></button>
+        <button type="button" data-act="file-ref">Als Referenzjobs importieren <small>z. B. Workgroup-Beispiele</small></button>
         <button type="button" data-act="paste">JSON oder YAML einfügen</button>
         <button type="button" data-act="zip-import">Studio-ZIP importieren <small>Jobs + Mandanten</small></button>
       </div>
@@ -347,6 +354,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
       </div>
     </div>
     <input type="file" id="fileInput" accept=".json,.yaml,.yml,.txt" multiple hidden>
+    <input type="file" id="fileRefInput" accept=".json,.yaml,.yml" multiple hidden>
   </header>
 
   <div class="main">
@@ -496,6 +504,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
   </div>
 </div>
 
+<script id="wg-standard">/*@workgroup*/</script>
 <script src="https://cdn.jsdelivr.net/npm/js-yaml@4.1.0/dist/js-yaml.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/lib/codemirror.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/codemirror@5.65.16/mode/yaml/yaml.js"></script>
@@ -728,7 +737,7 @@ function sortedIds() { return Object.keys(S.jobs).sort(function (a, b) { return 
 /* Editor                                                               */
 /* ------------------------------------------------------------------ */
 var editor = null, suppress = false, saveTimer = null, parseTimer = null, marks = [];
-var typeRe = new RegExp('^(' + C.TYPES.join('|') + ')(?=:)');
+var typeRe = /^([A-Z][A-Za-z0-9_]*)(?=:)/;
 var indentGuides = {
   startState: function () { return { ws: false }; },
   token: function (stream, state) {
@@ -807,7 +816,7 @@ function initEditor() {
 }
 /* Autocomplete */
 function hintContext(text) {
-  var ctx = { blocks: [], params: [], systems: [], entities: [] }, seen = {};
+  var ctx = { blocks: [], params: [], systems: [], entities: [], catalog: actionCatalog() }, seen = {};
   C.indexLines(text).blocks.forEach(function (b) { if (b.id) ctx.blocks.push(b.id); });
   if (S.current) familyOf(S.current).forEach(function (k) { if (k !== S.current) C.indexLines(S.jobs[k].yaml).blocks.forEach(function (b) { if (b.id && ctx.blocks.indexOf(b.id) < 0) ctx.blocks.push(b.id); }); });
   function add(arr, v) { var k = arr === ctx.params ? 'p' + v : arr === ctx.systems ? 's' + v : 'e' + v; if (!seen[k]) { seen[k] = 1; arr.push(v); } }
@@ -893,6 +902,131 @@ function selectJob(id) {
 /* ------------------------------------------------------------------ */
 /* Parse + render                                                       */
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Workgroup-Standard (Verifier, Action-Katalog) + Lernen aus Referenzjobs */
+/* ------------------------------------------------------------------ */
+var WG = window.PSWorkgroup || null, WG_ACTIONS = {};
+if (WG) { try { WG.listActions().forEach(function (a) { WG_ACTIONS[a.name] = { execution: a.execution, outputKeys: a.outputKeys }; }); } catch (e) { WG = null; } }
+var LS_WG = 'pslink-studio-wg-check', LS_WGDOCS = 'pslink-studio-wg-docs';
+function wgOn() { return !!WG && lsGet(LS_WG) !== 'off'; }
+var wgCache = { src: null, res: null };
+function wgVerify(job) {
+  var src = JSON.stringify(job, null, 2);
+  if (wgCache.src === src) return wgCache.res;
+  var r; try { r = WG.verifyJob(src); } catch (e) { r = { ok: true, diagnostics: [], crash: String(e && e.message || e) }; }
+  wgCache = { src: src, res: r }; return r;
+}
+/** Pfad aus dem Verifier (/blocks/2/actions/5/input/x) -> Studio-Ort {block, action, type, field}. */
+function wgLoc(job, p, lines) {
+  var m = /^\/blocks\/(\d+)(?:\/actions\/(\d+))?(?:\/(?:input|output)\/([^/]+))?/.exec(p || '');
+  if (!m) {
+    var jl = lines ? lines.findIndex(function (l) { return /^job\s*:/.test(l); }) : -1;
+    return { line: jl >= 0 ? jl + 1 : 1 };
+  }
+  var b = job.blocks[+m[1]]; if (!b) return {};
+  var loc = { block: b.id };
+  if (m[2] !== undefined && Array.isArray(b.actions)) {
+    var j = +m[2], k = j % 2 ? j : j + 1, d = b.actions[k];
+    if (d && d.id !== undefined) loc.action = String(d.id);
+    loc.type = b.actions[k - 1];
+  }
+  if (m[3]) loc.field = m[3];
+  return loc;
+}
+var WG_INFO_CODES = { HEAP_UNUSED: 1 };
+function wgIssues(job, lines) {
+  if (!wgOn() || !job) return [];
+  var r = wgVerify(job), refc = refCatalog().cat;
+  var out = r.diagnostics.map(function (d) {
+    var loc = wgLoc(job, d.path, lines);
+    var level = d.severity === 'error' ? 'error' : 'warn', msg = d.message;
+    if (WG_INFO_CODES[d.code]) level = 'info';
+    if (d.code === 'ACTION_UNKNOWN' && loc.type && refc[loc.type]) { level = 'warn'; msg += ' – kommt in Referenzjobs vor, ist aber (noch) nicht im Workgroup-Standard.'; }
+    return Object.assign({ level: level, msg: msg, src: 'wg', code: d.code }, loc);
+  });
+  if (r.crash) out.push({ level: 'info', msg: 'Workgroup-Prüfung abgebrochen: ' + r.crash, src: 'wg', line: 1 });
+  return out;
+}
+
+/* Weg 2: Actions und Felder aus Referenzjobs lernen */
+var refCache = { key: null, val: null };
+function refCatalog() {
+  var ids = Object.keys(S.jobs).filter(function (id) { return S.jobs[id].ref; });
+  var key = ids.map(function (id) { return id + ':' + (S.jobs[id].yaml || '').length + ':' + (S.jobs[id].updatedAt || ''); }).join('|');
+  if (refCache.key === key) return refCache.val;
+  var jobs = [];
+  ids.forEach(function (id) {
+    var y = S.jobs[id].yaml || '';
+    try { if (C.docKind(y) === 'sub') { var rb = C.yamlToBlocks(y); if (rb.blocks) jobs.push({ blocks: rb.blocks }); } else { var r = C.yamlToJob(y); if (r.job) jobs.push(r.job); } } catch (e) { /* Referenzjob nicht lesbar */ }
+  });
+  refCache = { key: key, val: { cat: C.learnActions(jobs), n: jobs.length } };
+  return refCache.val;
+}
+/** Katalog für Autovervollständigung: Workgroup-Standard (Registry + Beispiele) ergänzt um Referenzjobs. */
+function actionCatalog() {
+  var out = {}, std = WG && WG.catalog || {}, ref = refCatalog().cat;
+  function merge(t, c, src) {
+    var o = out[t] || (out[t] = { count: 0, input: {}, output: {}, std: false, ref: false });
+    o.count += c.count || 0; o[src] = true;
+    ['input', 'output'].forEach(function (side) {
+      Object.keys(c[side] || {}).forEach(function (k) {
+        var e = c[side][k], x = o[side][k] || (o[side][k] = { n: 0, types: [], srcs: [] });
+        x.n += e.n; (e.types || []).forEach(function (ty) { if (x.types.indexOf(ty) < 0) x.types.push(ty); });
+        if (e.sub) { x.sub = x.sub || {}; Object.keys(e.sub).forEach(function (sk) { x.sub[sk] = e.sub[sk]; }); }
+        if (x.srcs.indexOf(src) < 0) x.srcs.push(src);
+      });
+    });
+  }
+  Object.keys(std).forEach(function (t) { if (WG_ACTIONS[t]) merge(t, std[t], 'std'); });
+  Object.keys(WG_ACTIONS).forEach(function (t) { if (!out[t]) out[t] = { count: 0, input: {}, output: {}, std: true, ref: false }; });
+  Object.keys(ref).forEach(function (t) { merge(t, ref[t], 'ref'); });
+  Object.keys(out).forEach(function (t) {
+    var o = out[t], wa = WG_ACTIONS[t];
+    o.outputKeys = wa ? wa.outputKeys : Object.keys(o.output);
+    o.execution = wa ? wa.execution : '';
+    o.desc = (o.std ? 'Workgroup-Standard' : 'aus Referenzjobs') + (o.execution === 'client' ? ' · Client (projectDesktop)' : '') + ' · Rohform';
+    Object.keys(o.input).forEach(function (k) {
+      var e = o.input[k];
+      e.req = o.count > 1 && e.n >= o.count * 0.9;
+      e.src = e.srcs.map(function (x) { return x === 'std' ? 'Standard' : 'Referenzjobs'; }).join(' + ') + ' (' + e.n + '×)';
+    });
+  });
+  return out;
+}
+/** Weg 2: Rohform-Actions gegen den gelernten Katalog prüfen (nur was der Verifier nicht abdeckt). */
+function catalogIssues(job) {
+  var out = [], cat = null, seenType = {};
+  (job && job.blocks || []).forEach(function (b) {
+    var a = Array.isArray(b.actions) ? b.actions : [];
+    for (var i = 0; i + 1 < a.length; i += 2) {
+      var t = a[i], d = a[i + 1];
+      if (typeof t !== 'string' || C.TYPES.indexOf(t) >= 0 || (wgOn() && WG_ACTIONS[t])) continue;
+      cat = cat || actionCatalog();
+      var c = cat[t], loc = { block: b.id, action: d && d.id !== undefined ? String(d.id) : undefined };
+      if (!c) {
+        if (!seenType[t]) out.push(Object.assign({ level: 'warn', msg: 'Action „' + t + '“ ist ' + (WG ? 'weder im Workgroup-Standard noch ' : '') + 'in einem Referenzjob bekannt – Tippfehler? Bekannte Actions: Autovervollständigung nach „- “.', src: 'ref' }, loc));
+        seenType[t] = 1; continue;
+      }
+      var inp = d && d.input && typeof d.input === 'object' ? d.input : {};
+      Object.keys(inp).forEach(function (k) {
+        if (c.input[k]) return;
+        var near = Object.keys(c.input).filter(function (x) { return x.toLowerCase() === k.toLowerCase() || lev(x.toLowerCase(), k.toLowerCase()) <= 2; })[0];
+        out.push(Object.assign({ level: 'warn', msg: t + ' „' + (d.id || '') + '“: Feld „' + k + '“ kommt in keinem Referenzjob vor' + (near ? ' – gemeint „' + near + '“?' : '.'), src: 'ref', field: k }, loc));
+      });
+      Object.keys(c.input).forEach(function (k) {
+        if (c.input[k].req && !(k in inp)) out.push(Object.assign({ level: 'info', msg: t + ' „' + (d.id || '') + '“: Feld „' + k + '“ steht in allen Referenzjobs dieser Action, fehlt hier.', src: 'ref' }, loc));
+      });
+    }
+  });
+  return out;
+}
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  var d = []; for (var i = 0; i <= a.length; i++) { d[i] = [i]; } for (var j = 0; j <= b.length; j++) d[0][j] = j;
+  for (i = 1; i <= a.length; i++) for (j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+
 function reparse() {
   if (!S.current) return;
   var text = editor.getValue(), me = S.current;
@@ -923,7 +1057,12 @@ function reparse() {
   var dv = job ? dataverseIssues(job) : { issues: [], status: null };
   if (job) dv.issues = systemLinkIssues(job).concat(dv.issues);
   dv.issues = dv.issues.filter(function (i) { return !fam || i.block === undefined || (owner[i.block] || root) === me; });
-  dv.issues.forEach(function (i) { i.ln = C.lineOf(index, i); if (i.ln != null && i.token) i.ln = tokenLine(lines, i.ln, i.token); });
+  var allClean = job && fam && !issues.concat(extra).some(function (i) { return i.level === 'error'; });
+  var std = allClean ? wgIssues(job, lines).concat(catalogIssues(job)) : (job && fam ? catalogIssues(job) : []);
+  std = std.filter(function (i) { return !fam || i.block === undefined || (owner[i.block] || root) === me; });
+  if (!allClean && wgOn() && job && fam) std.push({ level: 'info', msg: 'Die Workgroup-Prüfung (Verifier) läuft, sobald die Fehler oben behoben sind.', src: 'wg', line: 1 });
+  dv.issues = dv.issues.concat(std);
+  dv.issues.forEach(function (i) { i.ln = C.lineOf(index, i); if (i.ln != null && i.token) i.ln = tokenLine(lines, i.ln, i.token); if (i.ln != null && i.field && !i.token) i.ln = tokenLine(lines, i.ln, i.field); });
   extra.forEach(function (i) { i.ln = i.other ? null : (i.line ? i.line - 1 : null); });
   issues = issues.concat(dv.issues, extra);
   S.parsed = { job: job, issues: issues, an: an, index: index, dv: dv.status, fam: fam, sub: sub, orphan: sub && !fam, ok: !!fam && !!job && !issues.some(function (i) { return i.level === 'error'; }) };
@@ -1264,6 +1403,18 @@ var KB_TEMPLATE = [
   '- (kurze YAML-Snippets, die so übernommen werden sollen)'
 ].join('\n');
 function kbText(key) { return key === 'global' ? (S.kb.global || '') : ((S.tenants[key] && S.tenants[key].kb) || ''); }
+/* Workgroup-Spezifikation als Standard-Skills (nur für die KI, nicht in der Copilot-Instruktion) */
+var WG_DOCS = [['spec', 'Job-Spezifikation (Struktur, alle Actions, Regeln)', true], ['contracts', 'NQuery-Verträge der Actions (Eingaben, Typen)', false], ['nquery', 'NQuery-Referenz (Syntax, Funktionen)', false]];
+function wgDocsSel() {
+  var d = {}; try { d = JSON.parse(lsGet(LS_WGDOCS) || '{}') || {}; } catch (e) { d = {}; }
+  var o = {}; WG_DOCS.forEach(function (x) { o[x[0]] = d[x[0]] === undefined ? x[2] : !!d[x[0]]; }); return o;
+}
+function wgDocsPrompt() {
+  if (!WG || !WG.docs) return '';
+  var sel = wgDocsSel(), out = [];
+  WG_DOCS.forEach(function (x) { if (sel[x[0]] && WG.docs[x[0]]) out.push('=== Workgroup-Standard: ' + x[1] + ' (verbindlich; beschreibt das JSON – im Studio gilt die YAML-Notation oben) ===\n' + WG.docs[x[0]]); });
+  return out.join('\n\n');
+}
 function kbPrompt(tid) {
   var g = (S.kb.global || '').trim(), t = S.tenants[tid], tk = t && (t.kb || '').trim(), out = [];
   if (g) out.push('=== Arbeitsweise und Regeln (global, verbindlich) ===\n' + g);
@@ -1306,7 +1457,19 @@ function renderKb() {
   function flush() { clearTimeout(kbTimer); if (ta.value !== kbText(kbSel)) saveKb(kbSel, ta.value); }
   ta.addEventListener('input', function () { count(); clearTimeout(kbTimer); var k = kbSel; kbTimer = setTimeout(function () { saveKb(k, ta.value); }, 600); });
   count();
-  var body = el('div', { cls: 'tform kbform' }, [tabs, ta, stat]);
+  var wgBox = null;
+  if (WG && WG.docs) {
+    var sel = wgDocsSel();
+    wgBox = el('fieldset', { cls: 'wgdocs' }, [el('legend', { text: 'Standard-Skills der Workgroup ' + (WG.info && WG.info.version ? 'v' + WG.info.version : '') + ' (schreibgeschützt, gehen mit jeder KI-Frage mit)' })]);
+    WG_DOCS.forEach(function (x) {
+      if (!WG.docs[x[0]]) return;
+      var cb = el('input', { type: 'checkbox', id: 'wgd-' + x[0] }); cb.checked = sel[x[0]];
+      cb.addEventListener('change', function () { var d = wgDocsSel(); d[x[0]] = cb.checked; lsSet(LS_WGDOCS, JSON.stringify(d)); });
+      var kb = Math.round(WG.docs[x[0]].length / 1000);
+      wgBox.appendChild(el('label', { cls: 'check', for: 'wgd-' + x[0], style: 'display:flex;gap:6px;align-items:center' }, [cb, x[1] + ' · ca. ' + kb + ' Tsd. Zeichen (≈ ' + Math.round(kb / 4) + ' Tsd. Tokens)']));
+    });
+  }
+  var body = el('div', { cls: 'tform kbform' }, [tabs, ta, stat, wgBox].filter(Boolean));
   showModal('Skills für den KI-Assistenten', 'Arbeitsweise, Konventionen und Regeln in Markdown. Global gilt überall, pro Mandant ergänzt bzw. übersteuert es.', body, [
     ['Vorlage einfügen', function () { if (!ta.value.trim()) { ta.value = KB_TEMPLATE; ta.dispatchEvent(new Event('input')); } else toast('Feld ist nicht leer'); }],
     ['Als Copilot-Instruktion…', function () { flush(); var tx = instructionText(kbSel === 'global' ? '' : kbSel); copyText(tx, 'Instruktion'); save('PSLink-Instruktion' + (kbSel === 'global' ? '' : ' - ' + safeName(S.tenants[kbSel].name)) + '.md', tx); }],
@@ -2073,12 +2236,13 @@ function renderCheck() {
   if (!iss.some(function (i) { return i.level !== 'info'; })) {
     host.appendChild(el('div', { cls: 'okbox' }, [el('b', { text: 'Keine Fehler.' }), el('span', { text: S.parsed.fam && S.parsed.fam.subs.length ? 'Masterjob und ' + S.parsed.fam.subs.length + (S.parsed.fam.subs.length === 1 ? ' Subjob' : ' Subjobs') + ' erfüllen Schema und Blockverweise. Der Gesamtjob kann als ein JSON exportiert werden.' : 'Das Schema (Pflichtfelder, Typen, @-Parameter) und die Blockverweise sind erfüllt. Der Job kann exportiert werden.' })]));
   }
+  host.appendChild(wgBar());
   var ul = el('ul', { cls: 'issues' });
   var lbl = { error: 'Fehler', warn: 'Warnung', info: 'Hinweis' };
   iss.forEach(function (i) {
     var li = el('li', { cls: 'issue ' + i.level, tabindex: '0' }, [
       el('span', { cls: 'lv', text: lbl[i.level] }),
-      el('div', null, [el('div', { text: i.msg }), i.other ? el('span', { cls: 'lnno', text: 'in ' + (isSub(i.other) ? 'Subjob' : 'Masterjob') + ' „' + jobName(i.other) + '“ – öffnen' }) : i.ln != null ? el('span', { cls: 'lnno', text: 'Zeile ' + (i.ln + 1) }) : null])
+      el('div', null, [el('div', null, [i.src ? el('span', { cls: 'srcb src-' + i.src, text: i.src === 'wg' ? 'Workgroup' + (i.code ? ' · ' + i.code : '') : 'Referenzjobs', title: i.src === 'wg' ? 'Workgroup-Verifier ' + (WG && WG.info ? WG.info.version : '') : 'Gelernt aus den Referenzjobs' }) : null, document.createTextNode(i.msg)]), i.other ? el('span', { cls: 'lnno', text: 'in ' + (isSub(i.other) ? 'Subjob' : 'Masterjob') + ' „' + jobName(i.other) + '“ – öffnen' }) : i.ln != null ? el('span', { cls: 'lnno', text: 'Zeile ' + (i.ln + 1) }) : null])
     ]);
     var go = function () { if (i.other) { selectJob(i.other); setTimeout(function () { activateTab('check'); }, 50); } else jumpTo(i.ln); };
     if (i.fix && !i.other) {
@@ -2091,6 +2255,16 @@ function renderCheck() {
   host.appendChild(ul);
 }
 
+function wgBar() {
+  var bar = el('div', { cls: 'wgbar' });
+  if (!WG) { bar.appendChild(el('span', { cls: 'note', text: 'Workgroup-Verifier nicht enthalten – Studio mit dem Repo job-definition-generation bauen (siehe README).' })); return bar; }
+  var cb = el('input', { type: 'checkbox', id: 'chkWg' }); cb.checked = wgOn();
+  cb.addEventListener('change', function () { lsSet(LS_WG, cb.checked ? 'on' : 'off'); wgCache.src = null; reparse(); });
+  var rc = refCatalog();
+  bar.appendChild(el('label', { cls: 'check', for: 'chkWg' }, [cb, ' Workgroup-Verifier ' + (WG.info && WG.info.version ? 'v' + WG.info.version : '') + ' (' + Object.keys(WG_ACTIONS).length + ' Actions)']));
+  bar.appendChild(el('span', { cls: 'note', text: rc.n ? 'Gelernt aus ' + rc.n + (rc.n === 1 ? ' Referenzjob' : ' Referenzjobs') + ': ' + Object.keys(rc.cat).length + (Object.keys(rc.cat).length === 1 ? ' Action-Typ' : ' Action-Typen') : 'Keine Referenzjobs – Actions werden nur aus dem Standard vorgeschlagen.' }));
+  return bar;
+}
 function applyFix(fix) {
   var before = editor.getValue().split('\n'), after = C.applyYamlFix(editor.getValue(), fix).split('\n');
   if (before.length !== after.length) { editor.setValue(after.join('\n')); }
@@ -2219,7 +2393,7 @@ function insertAction(type) {
   if (!S.current) return;
   var lines = C.SNIPPETS[type];
   var cur = editor.getCursor().line, n = editor.lineCount();
-  var itemRe = new RegExp('^(\\s*)-\\s+(' + C.TYPES.join('|') + '):');
+  var itemRe = /^(\s*)-\s+([A-Z][A-Za-z0-9_]*):/;
   var indent = 6, at = cur, found = false;
   for (var i = cur; i >= 0; i--) {
     var l = editor.getLine(i);
@@ -2276,31 +2450,36 @@ function importText(text, fname) {
     if (!obj || !Array.isArray(obj.blocks)) throw new Error((fname || 'Text') + ': kein PSLink-Job (blocks fehlt).');
     var r = C.jsonToYaml(obj, { source: fname || 'eingefügtes JSON' });
     var check = C.yamlToJob(r.yaml);
-    var same = check.job && JSON.stringify(check.job) === JSON.stringify(obj);
+    var canon = function (x) { return JSON.stringify(x, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, kk) { o[kk] = v[kk]; return o; }, {}) : v; }); };
+    var same = check.job && canon(check.job) === canon(obj);
     if (r.problems.length) toast(r.problems[0]);
     return { yaml: r.yaml, exact: same };
   }
   return { yaml: text, exact: true };
 }
-function importFiles(files) {
-  var arr = Array.prototype.slice.call(files), done = 0, last = null, errs = [];
+function importFiles(files, opts) {
+  var arr = Array.prototype.slice.call(files), done = 0, last = null, errs = [], asRef = !!(opts && opts.ref);
   if (!arr.length) return;
   arr.forEach(function (f) {
     var rd = new FileReader();
     rd.onload = function () {
-      try { var r = importText(String(rd.result), f.name); last = createJob(r.yaml, '', curTenant()); if (!r.exact) errs.push(f.name + ': nicht 1:1 umkehrbar, bitte JSON vergleichen'); }
+      try {
+        var r = importText(String(rd.result), f.name); last = createJob(r.yaml, '', curTenant());
+        if (asRef && last && S.jobs[last]) { S.jobs[last].ref = true; saveJob(last); }
+        if (!r.exact) errs.push(f.name + ': nicht 1:1 umkehrbar, bitte JSON vergleichen');
+      }
       catch (e) { errs.push(e.message); }
-      if (++done === arr.length) finishImport(last, arr.length - (errs.filter(function (e) { return !/umkehrbar/.test(e); }).length), errs);
+      if (++done === arr.length) { if (asRef) refCache.key = null; finishImport(last, arr.length - (errs.filter(function (e) { return !/umkehrbar/.test(e); }).length), errs, asRef); }
     };
     rd.onerror = function () { errs.push(f.name + ': konnte nicht gelesen werden'); if (++done === arr.length) finishImport(last, 0, errs); };
     rd.readAsText(f);
   });
 }
-function finishImport(id, n, errs) {
+function finishImport(id, n, errs, asRef) {
   if (id) selectJob(id);
   renderJobs();
   if (errs.length) showModal('Import', errs.join('\n'), null, [['Schließen', closeModal]]);
-  else toast(n + (n === 1 ? ' Job importiert' : ' Jobs importiert'));
+  else toast(n + (asRef ? (n === 1 ? ' Referenzjob importiert' : ' Referenzjobs importiert') : (n === 1 ? ' Job importiert' : ' Jobs importiert')));
 }
 
 function getDownloads() {
@@ -2392,7 +2571,9 @@ var NOTATION = [
   '- SendMail: to, subject, body; @( NQuery )@ bettet ein Abfrageergebnis in den Text ein.',
   '- ExecuteSapRfc: system, calls[{name, params}], into {Ausgabe: @Param}.',
   '- Werte in einfachen Anführungszeichen (z. B. "\'PPP\'") sind PSLink-Textliterale. _left/_right/_entity referenzieren Zeilen im Abgleich bzw. beim Schreiben.',
-  '- Zeilen mit # sind Kommentare der Entwickler: Sie erklären Absicht oder sind auskommentierter Code, der NICHT ausgeführt wird.'
+  '- Zeilen mit # sind Kommentare der Entwickler: Sie erklären Absicht oder sind auskommentierter Code, der NICHT ausgeführt wird.',
+  '- Alle anderen Actions (z. B. ExecutePowerShell, QueryDatabase, Client-Actions wie QueryMSProjectDesktop) in Rohform: "- <Typ>: <ID>", darunter input: und optional output: genau wie im JSON (output: {result: {targetParameter: "@X"}}).',
+  '- job: kann zusätzlich parameters, requires und clientSystemLinks enthalten; ein Block zusätzlich type (z. B. projectDesktop) und outputParameterNames – jeweils wie im JSON.'
 ].join('\n');
 
 function analysisSummary(an) {
@@ -2415,6 +2596,7 @@ function contextFor(id, withSubs, question) {
   var r = orphanSub ? { job: null, issues: C.yamlToBlocks(j.yaml).issues } : (function () { var c = buildCombined(root); return { job: c.job, issues: c.issues }; })();
   var t = S.tenants[j.tenant];
   var kbp = kbPrompt(j.tenant); if (kbp) parts.push(kbp);
+  var wgp = wgDocsPrompt(); if (wgp) parts.push(wgp);
   var refs = Object.keys(S.jobs).filter(function (k) { return k !== id && S.jobs[k].ref; });
   if (refs.length) {
     var rb = 40000;
@@ -2625,6 +2807,8 @@ function ask() {
     var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
     getMcp().then(function (mcp) {
       var dv = !p.supportsTools ? null : mcp ? dvToolsFor(S.current, am) : dvWebToolsFor(S.current, am);
+      var vt = p.supportsTools ? verifyToolFor(am) : null;
+      if (vt) dv = dv ? { tools: dv.tools.concat(vt.tools), hint: dv.hint + ' ' + vt.hint, finish: dv.finish } : vt;
       var opts = { signal: ctl.signal, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } };
       if (dv) {
         opts.tools = dv.tools;
@@ -2633,7 +2817,7 @@ function ask() {
       }
       return p.chat(input, opts).then(function (r) {
         am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : '');
-        if (dv) { if (r.usedTools === false) am.steps = (am.steps || []).concat('Werkzeuge für Dataverse sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten.'); dv.finish(); }
+        if (dv) { if (r.usedTools === false) am.steps = (am.steps || []).concat('Werkzeuge (Dataverse, Prüfung) sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten und ohne Prüfung.'); dv.finish(); }
         renderChat();
       });
     }).catch(function (e) {
@@ -2641,6 +2825,31 @@ function ask() {
       renderChat();
     }).then(function () { S.aiBusy = null; aiBusy(false); });
   });
+}
+/* Werkzeug: Vorschlag mit Studio-Prüfung und Workgroup-Verifier prüfen */
+function verifyToolFor(am) {
+  if (!WG || !S.parsed) return null;
+  function step(t) { am.steps = (am.steps || []).concat(t); renderChat(); }
+  return {
+    tools: [{ name: 'pslink_verify', description: 'Prüft YAML in Studio-Notation mit der Studio-Prüfung und dem Workgroup-Verifier (Schema, Actions, NQuery-Typen, Parameterfluss). Entweder ein vollständiger Job (job: + blocks:) oder eine Blockliste ("- block: …"), die an den aktuellen Job angehängt geprüft wird. Vor jedem Vorschlag aufrufen und Fehler beheben.',
+      inputSchema: { type: 'object', properties: { yaml: { type: 'string', description: 'YAML in Studio-Notation' } }, required: ['yaml'] },
+      execute: function (input) {
+        var y = String(input && input.yaml || ''), job = null, studio = [], only = null;
+        if (C.docKind(y) === 'sub') {
+          var rb = C.yamlToBlocks(y); studio = rb.issues;
+          var base = S.parsed.job;
+          if (rb.blocks) only = rb.blocks.map(function (b) { return b.id; });
+          if (rb.blocks) job = { metadata: base ? base.metadata : { id: '00000000-0000-0000-0000-000000000000', name: 'Vorschlag' }, blocks: (base ? base.blocks : []).concat(rb.blocks) };
+        } else { var r = C.yamlToJob(y); studio = r.issues; job = r.job; }
+        var errs = studio.filter(function (i) { return i.level === 'error'; }).map(function (i) { return i.msg; });
+        var diags = job && !errs.length ? wgVerify(job).diagnostics.filter(function (d) { return d.code !== 'HEAP_UNUSED'; }).map(function (d) { var l = wgLoc(job, d.path); return { severity: d.severity, code: d.code, message: d.message, block: l.block, action: l.action }; })
+          .filter(function (d) { return !only || (d.block !== undefined && only.indexOf(d.block) >= 0); }).slice(0, 40) : [];
+        step('Prüfung des Vorschlags: ' + (errs.length ? errs.length + ' Studio-Fehler' : diags.filter(function (d) { return d.severity === 'error'; }).length + ' Fehler, ' + diags.filter(function (d) { return d.severity !== 'error'; }).length + ' Warnungen'));
+        return { ok: !errs.length && !diags.some(function (d) { return d.severity === 'error'; }), studioErrors: errs.slice(0, 20), verifier: diags };
+      } }],
+    hint: 'Prüfe jeden YAML-Vorschlag mit pslink_verify und behebe gemeldete Fehler, bevor du antwortest.',
+    finish: function () {}
+  };
 }
 /* Dataverse-Werkzeuge für den KI-Assistenten (nur lesend) */
 function dvToolsFor(jobId, am) {
@@ -2863,10 +3072,12 @@ $('#btnNew').addEventListener('click', function () { newJob(); });
 $('#emptyNew').addEventListener('click', function () { newJob(); });
 $('#emptyImport').addEventListener('click', function () { $('#fileInput').click(); });
 $('#fileInput').addEventListener('change', function (e) { importFiles(e.target.files); e.target.value = ''; });
+$('#fileRefInput').addEventListener('change', function (e) { importFiles(e.target.files, { ref: true }); e.target.value = ''; });
 $('#menuImport').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var act = b.getAttribute('data-act');
   if (act === 'file') $('#fileInput').click();
+  if (act === 'file-ref') $('#fileRefInput').click();
   if (act === 'zip-import') pickStudioZip();
   if (act === 'paste') {
     var ta = el('textarea', { id: 'pasteArea', placeholder: 'PSLink-Job als JSON oder Studio-YAML hier einfügen…' });
@@ -3076,7 +3287,7 @@ $('#btnInstall').addEventListener('click', function () {
     else if (r === 'failed' || r === 'unavailable') toast('Installation ist hier nicht möglich (nur in der Claude-Desktop-App).');
   }, function () { toast('Installation nicht gestartet'); });
 });
-window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder };
+window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder, verifyToolFor: verifyToolFor, wgDocsPrompt: wgDocsPrompt, actionCatalog: actionCatalog };
 __tHtml(document.body);
 $('#selLang').value = window.__lang || 'en';
 $('#selLang').addEventListener('change', function (e) { __setLang(e.target.value); });
