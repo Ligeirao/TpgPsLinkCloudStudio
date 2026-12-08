@@ -1,0 +1,87 @@
+# Ein-/Auskommentieren|# Comment in/out
+(Vorlage, keine Dataverse-Prüfung)|(template, no Dataverse check)
++ Aktion ▾|+ Action ▾
++ Block|+ Block
++ Subjob|+ Sub job
+.md speichern|Save .md
+Ablauf|Flow
+Aktionen|Actions
+Alle Jobs als ZIP|All jobs as ZIP
+Alles einklappen|Collapse all
+Als App installieren|Install as app
+Antwort aus Copilot o. Ä. als Antwort in den Verlauf übernehmen|Add an answer from Copilot or similar to the history
+Antwort einfügen|Paste answer
+Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant|Way of working and rules for the AI assistant – global and per client
+Ausklappen|Expand
+Automatisch|Automatic
+Claude fragen|Ask Claude
+Dateien wählen|Choose files
+Datenfluss|Data flow
+Deutsch|German
+Doku einfügen|Paste docs
+Dokumentation|Documentation
+Dokumentation aus Copilot o. Ä. einfügen und speichern|Paste and save documentation from Copilot or similar
+Dokumentation erstellen|Create documentation
+Duplizieren|Duplicate
+Einrichten|Set up
+Exportieren ▾|Export ▾
+Frage und Job-Kontext in die Zwischenablage, z. B. für Microsoft 365 Copilot|Question and job context to the clipboard, e.g. for Microsoft 365 Copilot
+Frage zum Job|Question about the job
+Fragen|Ask
+Importiere eine PSLink-JSON-Datei (sie wird in lesbares YAML übersetzt) oder lege einen neuen Job an.|Import a PSLink JSON file (it is converted into readable YAML) or create a new job.
+Importieren ▾|Import ▾
+In Subjob umwandeln|Convert to sub job
+In lokalen Ordner speichern|Save to local folder
+JSON + YAML + Doku|JSON + YAML + docs
+JSON importieren|Import JSON
+JSON kopieren|Copy JSON
+JSON oder YAML einfügen|Paste JSON or YAML
+JSON speichern|Save JSON
+Job als ZIP|Job as ZIP
+Jobs + Mandanten|Jobs + clients
+KI|AI
+KI-Assistent|AI assistant
+KI-Modus|AI mode
+Kopieren|Copy
+Lade Arbeitsbereich…|Loading workspace…
+Löschen|Delete
+Mandant|Client
+Mandant in Ordner exportieren|Export client to folder
+Mandanten|Clients
+Manuell – Prompt kopieren|Manual – copy prompt
+Markdown kopieren|Copy Markdown
+Masterjob|Master job
+Neuen Subjob (nur Blöcke) unter diesem Job anlegen|Create a new sub job (blocks only) under this job
+Neuer Job|New job
+Noch keine Jobs|No jobs yet
+Prompt kopieren|Copy prompt
+Prüfung|Checks
+QueryOData an der Cursorposition lesend gegen Dataverse ausführen|Run the QueryOData at the cursor read-only against Dataverse
+Referenzjob|Reference job
+Referenzjobs anzeigen|Show reference jobs
+Speichern|Save
+Sprache|Language
+Stopp|Stop
+Strg+/ bzw. Cmd+/|Ctrl+/ or Cmd+/
+Studio als eigene App mit Fenster und Icon installieren|Install the studio as its own app with window and icon
+Studio-ZIP importieren|Import studio ZIP
+Subjob-Name|Sub job name
+Subjobs einbeziehen|Include sub jobs
+Verlauf leeren|Clear history
+Welches Sprachmodell der Assistent verwendet|Which language model the assistant uses
+Wissen|Knowledge
+YAML kopieren|Copy YAML
+job:/blocks: entfernen – die Blöcke gehen dann im JSON des Masterjobs auf|Remove job:/blocks: – the blocks then become part of the master job JSON
+mit Kommentaren|with comments
+ohne Kommentare|without comments
+z. B. 910 - Projekte laden|e.g. 910 - Load projects
+z. B. Welche Entitäten werden geschrieben und unter welchen Bedingungen?|e.g. Which entities are written and under which conditions?
+▶ Probelauf|▶ Test run
+Probelauf|Test run
+Desktop-App|Desktop app
+Jobs + Mandanten|Jobs + clients
+Gespeichert · geteilt|Saved · shared
+Leerzeichen entfernen|spaces – remove
+lesen|read
+abgleichen|match
+schreiben|write

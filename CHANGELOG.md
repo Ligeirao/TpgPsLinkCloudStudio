@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.18.0 – 2026-12-08
+
+- **English / Deutsch**: Language switch at the top (EN/DE), English by default; the choice is saved per browser. Covers the interface, check messages, YAML error help, templates and the AI assistant (prompts and answers in the selected language).
+- Technik: `src/i18n.js` (Laufzeit), Wörterbücher in `i18n/`, `scripts/i18n-wrap.js` ersetzt beim Build deutsche Texte durch `__t('…')` (mit acorn, nur echte String-Literale). Neue Texte: deutsch schreiben und die englische Fassung in `i18n/en-js2.txt` ergänzen.
+
 ## 1.17.1 – 2026-12-08
 
 - Wissen: Zeichenanzeige getrennt in „Dieses Feld“ und „Copilot-Instruktion insgesamt (davon feste Grundanleitung)“ – vorher wirkte die Zahl bei leerem Feld wie ein Fehler.

@@ -1,5 +1,6 @@
 <title>PSLink Job Studio</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
+<script id="i18n">/*@inline src/i18n.js*/</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
@@ -239,6 +240,7 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .kbform textarea { width: 100%; min-height: 300px; font: 12.5px/1.5 var(--f-mono); resize: vertical; }
 .kbform .kbtabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .kbform .kbtabs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.langsel { height: 26px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); font: 500 11.5px var(--f-mono); padding: 0 4px; }
 .okbox { margin: 14px; padding: 14px; border-radius: var(--r); background: var(--info-soft); display: grid; gap: 4px; }
 .okbox b { color: var(--ok); }
 
@@ -314,7 +316,8 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build /*@builddate*/">v/*@version*/</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><select id="selLang" class="langsel" aria-label="Sprache" title="Sprache"><option value="en">EN</option><option value="de">DE</option></select>
+    <span class="ver" id="ver" title="Build /*@builddate*/">v/*@version*/</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -3015,6 +3018,10 @@ $('#btnInstall').addEventListener('click', function () {
   }, function () { toast('Installation nicht gestartet'); });
 });
 window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder };
+__tHtml(document.body);
+$('#selLang').value = window.__lang || 'en';
+$('#selLang').addEventListener('change', function (e) { __setLang(e.target.value); });
+if ($('#docLang')) $('#docLang').value = window.__lang === 'de' ? 'de' : 'en';
 $('#btnKb').addEventListener('click', openKb);
 initSplitters();
 initDesktop();

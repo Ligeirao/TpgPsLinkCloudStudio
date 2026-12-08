@@ -1,0 +1,187 @@
+\nLookups (Navigation→Ziel): |\nLookups (navigation→target): 
+\nSpalten:\n|\nColumns:\n
+\nSpalten: |\nColumns: 
+ (Auswahl, Verzeichnis: | (selection, table list: 
+ (Kopie)| (copy)
+ (Parser: | (parser: 
+ (Typ | (type 
+ (abgebrochen)| (cancelled)
+ (direkt)| (direct)
+ (identisch)| (identical)
+ (vermutet)| (assumed)
+ (weitere vorhanden)| (more available)
+ JSON-Dateien| JSON files
+ Kommentarzeilen| comment lines
+ Leerzeichen entfernen| space(s) – remove
+ Leerzeichen, erwartet | spaces, expected 
+ Meintest du | Did you mean 
+ PFLICHT| REQUIRED
+ Subjobs| sub jobs
+ Tabellen| tables
+ Tabellen)| tables)
+ Warnungen| warnings
+ Zeichen. Als Copilot-Instruktion insgesamt | characters. As Copilot instruction in total 
+ aktualisiert| updated
+ angelegt.| created.
+ anlegen| create
+ bearbeiten| edit
+ beginnt nach | starts after 
+ beschreiben (| describe (
+ beschreiben (direkt)| describe (direct)
+ fehlt.| missing.
+ fragen| ask
+ geladen| loaded
+ geladen am | loaded on 
+ hat mehrere Typen: | has several types: 
+ importiert| imported
+ inkl. | incl. 
+ kopieren| copy
+ mehrfach vor.| more than once.
+ mit Pfad oder ohne Textwert| with path or without text value
+ muss Text sein.| must be text.
+ neu| new
+ neu · | new · 
+ schon vorhanden| already exist
+ · Lookup-ID| · lookup ID
+ · Organisation | · organization 
+ · Pflicht: | · required: 
+ · Systemlinks: | · system links: 
+ · bereits geladen: | · already loaded: 
+ · neu anmelden| · sign in again
+ · verbunden| · connected
+ – Benutzer-ID | – user ID 
+$1$2 (Kopie)|$1$2 (copy)
+) aufrufen|) call
+) stehen genau unter dessen erstem Buchstaben|) sit exactly below its first letter
+) verglichen.|) compared.
+) – Probelauf ohne Filter.|) – test run without filter.
+, Einstieg|, entry
+, nie aufgerufen|, never called
+- AnalyzeDifferences: left, right, match, cases (Bedingung wie _isCreate/_isUpdate/_isDelete → {Zielspalte: Ausdruck}); Ausgaben @duplicates, @operations, @mappings, @mappedOperations.|- AnalyzeDifferences: left, right, match, cases (condition such as _isCreate/_isUpdate/_isDelete → {target column: expression}); outputs @duplicates, @operations, @mappings, @mappedOperations.
+- ExecuteSapRfc: system, calls[{name, params}], into {Ausgabe: @Param}.|- ExecuteSapRfc: system, calls[{name, params}], into {output: @Param}.
+- MaintainOData: system, entities[{entity, keys, operations, mappings, relations {Navigation: Referenz}}], into.|- MaintainOData: system, entities[{entity, keys, operations, mappings, relations {navigation: reference}}], into.
+=== Referenzjob: |=== Reference job: 
+Abgleich (Standardausgaben @duplicates …)|Matching (default outputs @duplicates …)
+Abmelden|Sign out
+Als Copilot-Instruktion…|As Copilot instruction…
+Als Referenzjob markiert|Marked as reference job
+Anfrage fehlgeschlagen|Request failed
+Anlegen|Create
+Anmeldung fehlgeschlagen: |Sign-in failed: 
+Aufruf fehlgeschlagen|Call failed
+Aufrufe ohne Ziel: |Calls without target: 
+Ausblenden|Hide
+Ausgaben umbenennen (Standard: @duplicates, @operations, @mappings, @mappedOperations)|Rename outputs (default: @duplicates, @operations, @mappings, @mappedOperations)
+Ausgaben: Name: "@Parameter"|Outputs: name: "@parameter"
+Azure OpenAI einrichten|Set up Azure OpenAI
+Bedingung (NQuery-Ausdruck)|Condition (NQuery expression)
+Beheben: |Fix: 
+Bestehender Datensatz|Existing record
+Betreff|Subject
+Betreff (Textliteral)|Subject (text literal)
+Dataverse lesen|Read Dataverse
+Dataverse meldet: |Dataverse reports: 
+Dataverse schreiben|Write Dataverse
+Daten per OData lesen|Read data via OData
+Datum|Date
+Denkt nach…|Thinking…
+Deployment bzw. Modellname|Deployment or model name
+Ebene|Level
+Ebene |Level 
+Ein Satz|One sentence
+Eingabeparameter|Input parameters
+Einstieg|Entry
+Endwert|End value
+Entfernen|Remove
+Ergebnisparameter|Result parameter
+Es gibt |There are 
+Export fehlgeschlagen|Export failed
+Extern (manuell)|External (manual)
+Felder|Fields
+For: Schleife|For: loop
+Funktion|Function
+Geplant: |Planned: 
+Gespeichert|Saved
+Gespeichert · geteilt|Saved · shared
+Gespeichert: |Saved: 
+Importieren|Import
+Instruktion|Instruction
+Ist (Ziel)|Actual (target)
+Kein Referenzjob mehr|No longer a reference job
+Konto (optional)|Account (optional)
+Lade |Loading 
+Lade…|Loading…
+Laufvariable|Loop variable
+Leeres Tabellenverzeichnis|Empty table list
+Liest (OData)|Reads (OData)
+Liest: |Reads: 
+Lokaler Exportordner (Desktop-App)|Local export folder (desktop app)
+Lookups: Navigation: Referenz|Lookups: navigation: reference
+Mail senden|Send mail
+Mails (|Mails (
+Mappings je Fall|Mappings per case
+Manuell (Prompt kopieren)|Manual (copy prompt)
+Melde an …|Signing in …
+NNN - MASTER|SUB - Beschreibung‖NNN - MASTER|SUB - Description
+Netzwerk|network
+Neu|New
+Nicht aufgerufen|Not called
+Nicht erreicht|Not reached
+Nicht erreicht: |Not reached: 
+Nie gelesene Parameter: |Parameters never read: 
+Nur Referenzjobs (ausgeblendet).|Reference jobs only (hidden).
+OData-$filter, z. B. statecode eq 0|OData $filter, e.g. statecode eq 0
+Operationen|Operations
+Per OData schreiben|Write via OData
+Pflicht|Required
+Probelauf · |Test run · 
+Prompt kopieren …|Copy prompt …
+RFC Nr. |RFC no. 
+Referenzjob|Reference job
+Rekursiver Aufruf: |Recursive call: 
+Relationen|Relations
+SAP-Funktionsbaustein aufrufen|Call SAP function module
+Schleife|Loop
+Schreibt|Writes
+Schreibt: |Writes: 
+Schrittweite|Step
+Soll (Quelle)|Target state (source)
+Soll/Ist abgleichen|Compare target and actual
+Spaltenliste, kommagetrennt|Column list, comma-separated
+Speichert…|Saving…
+Standardbreite wiederhergestellt|Default width restored
+Startwert|Start value
+Stichwort, z. B. Projekt, Aufgabe, Portfolio|Keyword, e.g. project, task, portfolio
+Studio-Notation (YAML) → PSLink-JSON:|Studio notation (YAML) → PSLink JSON:
+Studio-ZIP importieren|Import studio ZIP
+Tabellen suchen: |Search tables: 
+Tabs durch Leerzeichen ersetzen|Replace tabs with spaces
+Teste |Testing 
+Typ|Type
+Typvergleich|Type comparison
+Unbekanntes Feld job.|Unknown field job.
+Unbekanntes Format|Unknown format
+Unbekanntes Werkzeug |Unknown tool 
+Ungespeichert|Unsaved
+Verzweigung|Branch
+Weitere Tabellen (logische Namen)|More tables (logical names)
+Zahl|Number
+Ziel|Target
+Zielparameter|Target parameter
+Zuordnung _left/_right|Assignment _left/_right
+Zweck|Purpose
+_value, Navigation |_value, navigation 
+_value, Navigation: |_value, navigation: 
+direkten Zugang|direct access
+job.description fehlt.|job.description missing.
+systemLink, z. B. PPP|systemLink, e.g. PPP
+systemLink, z. B. SAP|systemLink, e.g. SAP
+z. B. gpt-4.1|e.g. gpt-4.1
+z. B. tpg_, tpgch_|e.g. tpg_, tpgch_
+z. B. tpg_projecttask, tpg_portfolio|e.g. tpg_projecttask, tpg_portfolio
+↺ rekursiv|↺ recursive
+▶ Probelauf|▶ Test run
+✓ Verbunden|✓ Connected
+lesen|read
+abgleichen|match
+schreiben|write

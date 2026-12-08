@@ -14,9 +14,10 @@ const out = page.replace(/\/\*@version\*\//g, pkg.version).replace(/\/\*@buildda
   return content.replace(/<\/script/gi, '<\\/script');
 });
 
-const html = '<!doctype html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n' +
+const i18n = require('./i18n-wrap.js').apply(out);
+const html = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n' +
   '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n</head>\n<body>\n' +
-  out + '\n</body>\n</html>\n';
+  i18n.html + '\n</body>\n</html>\n';
 
 fs.writeFileSync(path.join(root, 'index.html'), html);
-console.log('index.html v' + pkg.version + ' geschrieben (' + (html.length / 1024).toFixed(1) + ' KB)');
+console.log('index.html v' + pkg.version + ' geschrieben (' + (html.length / 1024).toFixed(1) + ' KB, ' + i18n.total + ' Texte übersetzbar)');

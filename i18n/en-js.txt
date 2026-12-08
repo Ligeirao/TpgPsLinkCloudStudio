@@ -1,0 +1,688 @@
+2|-
+3|-
+4|  # ── Block
+5|  # ── Block 1 · Entry ──
+6|-
+7| (block IDs apply to the whole job incl. sub jobs)
+8| (OData value: _
+9| (key
+10| (sub job without master job)
+11| (sub job of master job "
+12| (lines
+13| (also in other parts of the job)
+14| (one level, 2 spaces, below "
+15| (same level as line
+16| (loading …)
+17| (available:
+18| (too large, name only) ===
+19| ("
+20| ("Show reference jobs" on the left). Create a new job or import a PSLink JSON file.
+21| action
+22| actions
+23| Reload tables that are already loaded
+24| blocks ·
+25| Data queries are not allowed – use metadata only.
+26| If the value contains brackets as text, put it in quotes.
+27| errors
+28| errors – export blocked
+29| Fields on the same level must be indented exactly alike (steps of 2 spaces).
+30| For PSLink texts: outside "…", inside \'…\'.
+31| Note: in the Claude view the browser blocks calls to Azure; use the local index.html or VS Code for that.
+32| Common causes: missing colon after the field name, wrong indentation, or a value with ": " or "#" that needs quotes.
+33| No system link has been set up for this client.
+34| JSON file
+35| job
+36| job imported
+37| job(s) with errors included as YAML only
+38| jobs
+39| jobs (incl. sub jobs) moved
+40| jobs imported
+41| space(s) – insert
+42| clients
+43| With dataverse_odata you can read data and test filters (OData as in QueryOData). Show data results as a Markdown table.
+44| After "|" or ">-" every following line must be indented deeper than the field.
+45| Do not guess column names.
+46| reference jobs that are hidden
+47| Put the value in quotes.
+48| sub job
+49| table
+50| Sent with every AI question. This field:
+51| line
+52| line
+53| lines
+54| needs "name".
+55| must not be empty.
+56| meet schema and block references. The whole job can be exported as one JSON.
+57| fixed base instructions with notation and PSLink rules)
+58| for client
+59| saved
+60| saved in
+61| has no actions.
+62| in block
+63| in the environment. Columns are loaded per table with one call each.
+64| is not available here.
+65| is not an object.
+66| could not be loaded
+67| copied
+68| with primary names
+69| with differences)
+70| – use metadata only there. 
+71| not found.
+72| not.
+73| or
+74| is writing the documentation…
+75| and primary name
+76| of
+77| of 8000 characters (of which
+78| exist (system links are added, not overwritten)
+79| is not closed (from line
+80| was not allowed.
+81| · entity set
+82| · entity set (OData):
+83| · primary name
+84| · primary name:
+85| · primary key
+86| · primary key:
+87| · with primary and display names
+88| · not connected
+89| · without EntityDefinitions (primary names missing)
+90| · without metadata snapshot, table name estimated
+91| · "
+92| via system link
+93| – Clients →
+94| – the fields of an entry "
+95| – same level as the other list entries under "
+96| – with sub jobs:
+97| – not called by any block.
+98| – above the Copilot Studio limit
+99| "
+100| → load metadata.
+101|"; blocks only)
+102|# Call from the master e.g. with:  - ExecuteBlock: C_
+103|# Contains blocks only. On export they are added to the master job JSON.
+104|# Imported from:
+105|# Comments with # stay here in the studio and are not exported to JSON.
+106|# PSLink job · edited in PSLink Job Studio
+107|# Ctrl+/ (Mac: Cmd+/) comments selected lines in or out.
+108|# Subjob:
+109|# Sub jobs ("+ Subjob" on the left) contain blocks only and become part of this JSON on export.
+110|## Dataverse metadata for system link "
+111|### Answer\n
+112|### Question\n
+113|(no analysis – YAML has errors)
+114|(no knowledge base maintained)
+115|(…) with unexpected arguments
+116|) in
+117|) is not in the snapshot yet – update the metadata in the client dialog, then it will be checked.
+118|) must be a single expression.
+119|) – this may never match. Give both sides the same type, e.g. with TO_STRING(…).
+120|) is compared with
+121|) is compared with "
+122|) · entity set:
+123|). A field may appear only once per action or section.
+124|). Direct calls are blocked in the Claude view – use the connector there.
+125|). Use dataverse_describe before using entities or columns in a job, and dataverse_query when asked for data or to test a filter. Show data results as a Markdown table. Do not guess column names. In QueryOData/MaintainOData use the entity set (plural) and _column_value or the navigation for lookups.
+126|). Check whether the matching
+127|). YAML allows spaces only.
+128|)\nPrimary key:
+129|+ Job
+130|+ New client
+131|+ System link
+132|, called by
+133|, but the reference uses "
+134|, "
+135|- (How should the assistant work? e.g. check metadata first, then propose; ask instead of assuming)
+136|- (known functions and quirks, e.g. TO_STRING(x).PadLeft(12, TO_CHAR(\'0\')))
+137|- (short YAML snippets that should be used as they are)
+138|- (e.g. in dev environments send mails to test addresses only; every MaintainOData action preceded by a check mail)
+139|- Action IDs with a prefix by type: ODATA_, Q_, C1_ (ExecuteBlock), IF_, FOR_, M_ (mail)
+140|- A PSLink job = ONE JSON. In the studio it can be split into a master job (with job:/blocks:) and sub jobs. A sub job document contains ONLY blocks ("  - block: …" with actions), no job:/blocks:, header comment "# Subjob: Name". On export the sub job blocks are appended to the master job blocks. Block IDs apply to the whole job and must be unique; the master calls sub job blocks with ExecuteBlock/If/For.
+141|- ExecuteBlock: run=blockId (sub job call). If: condition, then, else. For: from, to, step, var, do.
+142|- Every action starts with "<Type>: <Action ID>". into: "@X" = output.result.targetParameter.
+143|- Jobs: "NNN - TYPE - Description" (e.g. 910 - SUB - Load projects)
+144|- Query: query (NQuery – an older, SQL-like query syntax over in-memory parameters, not standard SQL; .NET method calls such as .PadLeft are possible). QueryOData: system=systemLink, entity, select, filter, expand.
+145|-
+146|- SendMail: to, subject, body; @( NQuery )@ embeds a query result in the text.
+147|- Values in single quotes (e.g. "\'PPP\'") are PSLink text literals. _left/_right/_entity refer to rows during matching or writing.
+148|- Lines with # are developer comments: they explain intent or are commented-out code that is NOT executed.
+149|- job: id/name/description = metadata. blocks: list; the FIRST block is the entry point.
+150|-system link, "
+151|. The JSON appears once they are fixed (tab "Checks").
+152|/api/mcp). The studio uses read-only tools only. For another customer: create a custom connector in Claude and have its name enabled in the studio.
+153|1. Open in the browser (signed in) and save as a file:
+154|2. Optional, for primary and display names:
+155|: action type missing (e.g. "- Query: MyId"). Found:
+156|: entity set "
+157|: ID missing (e.g. "-
+158|: MyId").
+159|: metadata via
+160|: relation needs "nav" and "ref".
+161|: relation "
+162|: column "
+163|: target column "
+164|: not a PSLink job (blocks missing).
+165|: not valid JSON
+166|: not valid JSON (
+167|: could not be read
+168|: not reversible 1:1, please compare the JSON
+169|: unknown action type "
+170|: unknown field "
+171|: points to
+172|: "
+173|: "block:" (ID) missing.
+174|: "entity" missing.
+175|: "keys" (key columns) missing.
+176|: "mappings" missing.
+177|: "mappings" must be an expression.
+178|: "operations" missing.
+179|: "operations" must be an expression.
+180|: "relations" must be a mapping navigation: reference.
+181|: …".
+182|; direct access via the Web API). Use dataverse_describe before using entities or columns in a job.
+183|=== Way of working and rules (global, binding) ===\n
+184|=== Way of working and rules for client "
+185|=== Master job:
+186|=== Sub job:
+187|API key
+188|API version (only for …/deployments/… URLs)
+189|Cancel
+190|Query (editable)
+191|Query:
+192|Flow
+193|The flow appears once the YAML can be read.
+194|Flow diagram of the blocks
+195|Section "job:" missing (id, name, description).
+196|Action
+197|Action no.
+198|Action in block
+199|Action not found – make the YAML valid first
+200|Actions of the block
+201|Actions by type:
+202|Action ID "
+203|All tables with prefix
+204|Created as sub job – call the block from the master with ExecuteBlock
+205|Create as new job
+206|Insert at cursor
+207|Quote
+208|Quote " is not closed (line
+209|Signed in as
+210|The sign-in window was blocked or closed. Allow pop-ups for this page and try again.
+211|Sign in & test
+212|Sign-in rejected – check key or permission.
+213|Sign-in in VS Code failed.
+214|Answer from Microsoft 365 Copilot or similar – YAML in it can then be used as usual.
+215|Paste answer
+216|Paste the answer here (Ctrl+V)…
+217|Answer:
+218|Reply only with: OK
+219|Way of working, conventions and rules in Markdown. Global applies everywhere; per client it adds to or overrides it.
+220|From this client's jobs:
+221|Expression or literal
+222|Run
+223|Output "
+224|Azure OpenAI or Azure AI Foundry in your own tenant – or any OpenAI-compatible endpoint.
+225|Azure OpenAI saved (locally only)
+226|Azure OpenAI is not set up (endpoint missing).
+227|Azure OpenAI is not set up yet – "Set up".
+228|Open permissions
+229|Describes a Dataverse table of this client's environment: entity set (for QueryOData/MaintainOData), primary key, all columns with type, lookups with target table and choice values. Always call it before using column names.
+230|Describes a Dataverse table: entity set (for QueryOData/MaintainOData), primary key, primary name, all columns with type, lookups with target table and navigation name, choice values. Always call it before using column names.
+231|Please enter a name.
+232|Please wait a moment and try again.
+233|Please load the $metadata file first (or select both files together).
+234|Block
+235|Block
+236|Call block (sub job)
+237|Block no.
+238|Block "
+239|Block ID
+240|Block ID (entry point, called from the master with run: …)
+241|Block ID per iteration
+242|Block ID "
+243|Block ID to call
+244|Block ID if false
+245|Block ID if true
+246|Block ID: letters, digits, _ and - only, starting with a letter.
+247|Blocks
+248|Blocks:
+249|Change width of the job list
+250|Change width of the right column
+251|Claude is not available in this view.
+252|Claude is not available in this view. Choose another provider above or "Manual – copy prompt".
+253|Client ID of the app registration
+254|Client ID not found in the tenant – check tenant ID and client ID.
+255|Connector in Claude
+256|Connector access is not available in this view (e.g. outside Claude).
+257|Place the cursor in a QueryOData action
+258|The diagram appears once the YAML is valid.
+259|Schema (required fields, types, @ parameters) and block references are satisfied. The job can be exported.
+260|Dataverse is not responding right now. Please try again shortly.
+261|Dataverse checked:
+262|Dataverse cannot be reached from here (
+263|Dataverse links with loaded metadata
+264|Dataverse: loading metadata …
+265|Dataverse: no client
+266|Dataverse: no metadata
+267|File access is only available in the installed desktop app.
+268|Data queries are not allowed for 
+269|Data queries for system link "
+270|The connector in Claude must point to the same environment (
+271|File access was not allowed.
+272|The endpoint cannot be reached from here. In the Claude view, calls to other servers are blocked – open the studio locally (index.html), as your own web page or in VS Code. Otherwise check URL, network and CORS settings.
+273|The job contains
+274|The prompt is on the clipboard. Paste the answer (Markdown) here – it is saved with the job.
+275|The prompt is on the clipboard. Paste it into Microsoft 365 Copilot (or another chat) and copy the answer back here.
+276|The key stays only in this browser or app (local storage) – not in the shared storage, not in the repo. For testing use a dedicated Azure resource with a cost limit; for production prefer Entra ID sign-in instead of keys.
+277|Access to "
+278|The sign-in library (MSAL) could not be loaded.
+279|Sign-in to "
+280|Sign-in needs an http(s) address. Start the studio with "npm start" (http://localhost:5173) instead of opening the file directly.
+281|The file needs the sections "job:" and "blocks:" at the top.
+282|The file contains no EntitySets.
+283|The AI receives the YAML including comments, the static analysis, Dataverse metadata and, if selected, the sub jobs. Suggestions:
+284|Your organization’s policy does not allow this tool.
+285|These jobs contain errors and were exported as YAML only:\n-
+286|This job has sub jobs and is therefore a master job itself.
+287|This job has sub jobs and cannot be a sub job itself
+288|This job has a master job but contains its own "job:"/"blocks:" sections and is therefore exported as a separate JSON. "Convert to sub job" makes its blocks part of the master JSON.
+289|This sub job is not assigned to a master job. Choose one under "Master job" on the left – only then a JSON is created.
+290|Direct access with Microsoft sign-in (outside Claude)
+291|Paste documentation
+292|Create documentation
+293|Documentation saved
+294|Missing colon: line
+295|Colon after "
+296|You are an expert in TPG PSLink, an integration tool that synchronises data between SAP and Microsoft Dataverse (project portfolio "PPP"). A PSLink job consists of blocks with actions that run in order; parameters (@Name) are in-memory tables or values.\n\n
+297|You have read-only tools for this client’s Dataverse environment (system links:
+298|Standalone job with master job – exported as a separate JSON
+299|One JSON per master job incl. sub jobs. YAML with comments is in "yaml", documentation in "doku".
+300|A sub job needs at least one block ("- block: …" with "actions:").
+301|A sub job needs at least one block.
+302|A sub job contains blocks only – "job:" and "blocks:" belong in the master job.
+303|A sub job has no JSON of its own. Assign it to a master job on the left – then the complete JSON appears here.
+304|A value starts with "!", "&" or "*" and is read by YAML as a special character.
+305|A bracket [ … ] or { … } is not closed.
+306|Inserted – checking
+307|Indentation of the pasted lines adjusted
+308|Indentation is wrong.
+309|Indentation is wrong: line
+310|Recipient (text literal)
+311|Delete permanently
+312|Endpoint (base URL or full …/chat/completions URL)
+313|Entity
+314|Entity
+315|Entity no.
+316|Entity from this job
+317|Entity "
+318|Entity set
+319|Entity set (plural)
+320|Entity set, e.g. tpg_projects
+321|Explain what this job does.
+322|Write technical documentation for this job in English Markdown for developers and operations. Use ## headings:\n1. Purpose (2–4 sentences)\n2. Context (master/sub jobs, entry block)\n3. Flow: table with columns Step | Block › Action | What happens\n4. Data sources (entities read, filters)\n5. Transformations and matching logic (match condition, create/update/delete rules)\n6. Write operations (entity, keys, relations)\n7. Notifications (mails, recipients, purpose; flag debug mails)\n8. Parameters (key intermediate tables)\n9. Observations and risks (debug code, hard-coded values, duplicate queries, likely failure points)\nUse the YAML comments as hints about intent. Do not invent anything not in the job. Start directly with a # heading containing the job name.
+323|Create a block that loads all active projects with id and name.
+324|There is one reference job that is hidden
+325|There are several connectors named "
+326|Export blocked: fix the errors first.
+327|Export to local folder
+328|Error
+329|Error:
+330|Error: …
+331|Field is not empty
+332|Field "
+333|Filter cannot be translated (
+334|Function "
+335|Runs a read-only Dataverse SQL query (SELECT with explicit columns, TOP, WHERE, ORDER BY, JOIN, GROUP BY only; no subqueries, no DISTINCT, no CASE) and returns the rows as JSON. Tables by logical name (tpg_project), lookups without _value (tpg_portfolio).
+336|For sign-in open the studio via "npm start" (http://localhost:5173) instead of the file directly.
+337|For "
+338|Against the client’s metadata snapshot
+339|Shortened to
+340|Read in
+341|Deleted
+342|Complete JSON of "
+343|Set = output of an action; read = name appears in NQuery queries, expressions or mails. Parameters that are never read are candidates for clean-up.
+344|Set in
+345|Applies to all clients.
+346|Applies only to "
+347|Info
+348|Note: this job is itself a reference job of another customer; do not check field names against the client.
+349|Note: in the Claude view the browser blocks calls to Azure. Azure OpenAI works in the local index.html, as your own web page or in VS Code.
+350|If: else
+351|If: if true
+352|Show in folder
+353|Import a PSLink JSON file (it is converted into readable YAML) or create a new job.
+354|Imported – please check the JSON
+355|Converted to sub job (job:/blocks: removed) – undo with Ctrl+Z
+356|In VS Code you sign in through VS Code – tenant/client ID are optional here.
+357|In the Claude view direct calls are blocked – the connector above applies here. The settings are saved for the local version and VS Code.
+358|Installation is not possible here (only in the Claude desktop app).
+359|Installation not started
+360|JSON is converted to YAML automatically.
+361|Every action starts with "- Type: Action ID". The first block is the entry point. "into: \"@X\"" becomes output.result.targetParameter. Comments (#) and empty lines do not go into the JSON. For special cases any action can also be written raw with "input:" and "output:" as in the JSON.
+362|Every case needs "condition".
+363|Every client has its own system links. For Dataverse links you load a metadata snapshot; with it the studio checks entities, columns and lookups and suggests real names.
+364|Job
+365|Paste job
+366|Job imported
+367|Job is not assigned to a client – entities and columns are not checked against Dataverse.
+368|Delete job?
+369|Assign the job to a client first
+370|Jobs without client: no Dataverse check
+371|AI may query data (otherwise metadata only: tables, columns, lookups)
+372|No JSON (YAML only):
+373|No job selected
+374|No job open
+375|Not a PSLink job: "blocks" missing.
+376|No select given – showing keys only
+377|No studio.json in the ZIP: jobs are created from the YAML files, sub jobs are assigned to their master by folder. Assign clients afterwards.
+378|No $metadata file (CSDL) detected.
+379|No reply from VS Code to the sign-in.
+380|No blocks.
+381|No Dataverse metadata for system link "
+382|No Dataverse metadata for "
+383|No EntityDefinitions file detected (expected: { "value": [...] }).
+384|No errors.
+385|No jobs found in the ZIP
+386|No jobs available
+387|No jobs to export
+388|No clients in the ZIP.
+389|No write permission for this folder.
+390|No table for "
+391|No rows – check the filter.
+392|Copy created – block IDs must be unique within the job, please rename
+393|Copy created with new job ID
+394|Copy
+395|Fixed – undo with Ctrl+Z
+396|Loading table list via
+397|Load
+398|Reads records through the Dataverse Web API with OData – the same syntax as QueryOData in PSLink: entity = entity set (plural), select, filter, expand, orderby. Returns at most 100 rows.
+399|List all active projects with id and name.
+400|Logical table name (e.g. tpg_project) or entity set (tpg_projects)
+401|Logical table name, e.g. tpg_project (not the plural entity set)
+402|Running …
+403|Delete failed
+404|MSAL could not be loaded.
+405|Client
+406|Client
+407|Edit client
+408|Client deleted
+409|Client set
+410|Client saved
+411|Delete client
+412|Client not saved:
+413|Choose client
+414|Client:
+415|Clients
+416|Manual mode: copy the prompt and paste the answer.
+417|Manual mode: "Copy prompt …" puts the question and job context on the clipboard. Paste it into Microsoft 365 Copilot (or another chat), copy the answer and paste it here.
+418|Mapping "
+419|Mapping entry needs "column" and "value".
+420|Mappings for "
+421|Paste Markdown – it is saved with the job.
+422|Selected – copy with Ctrl+C (Cmd+C).
+423|Master job
+424|Master job and
+425|Maximum rows, at most 100 (default 50)
+426|Multi-line text is not indented correctly.
+427|Metadata
+428|Metadata
+429|Update metadata…
+430|Load metadata directly…
+431|Load metadata…
+432|Metadata not loaded
+433|Metadata of "
+434|Reading metadata…
+435|Metadata snapshots are not in the ZIP – they are reloaded per environment.
+436|NQuery over in-memory parameters
+437|NQuery over parameters
+438|NQuery query over parameters
+439|Name of the function module
+440|Name of the sub job
+441|New job
+442|New record
+443|New entry with required fields
+444|New job
+445|New job created
+446|New client
+447|New sub job
+448|Not saved:
+449|No longer in the source
+450|No client created yet.
+451|No documentation yet
+452|No documentation yet. "Create documentation" lets the AI write a description from YAML, comments and analysis. It is saved with the job and included in the ZIP export.
+453|No jobs yet
+454|No jobs yet.
+455|No metadata loaded yet.
+456|Only SELECT queries are allowed.
+457|Only a master job can have sub jobs
+458|Only a single SELECT query is allowed.
+459|Only available in the VS Code extension.
+460|Only available in the installed desktop app
+461|Saved in this browser only
+462|Read-only via "
+463|Read-only, directly via the Web API with your sign-in. Same OData syntax as in QueryOData – the result matches what the job would read (without PSLink expressions).
+464|OData filter as text literal
+465|Or as a file
+466|No client
+467|Without key (access through a gateway/proxy with its own sign-in)
+468|Folder:
+469|Paste a PSLink job as JSON or studio YAML here…
+470|PSLink-Jobs.zip
+471|Parameter "
+472|Path via navigation "
+473|Required field "
+474|Test run is only available for QueryOData
+475|RFC "
+476|RFC parameter needs "name".
+477|RFC parameter "
+478|Redirect URI missing in the app registration: "
+479|Redirect URI for the app registration (single-page application):
+480|Reference job – no Dataverse check
+481|Reference jobs (valid patterns and actions; their field names belong to other customers and do NOT apply to this client):
+482|SELECT query in Dataverse SQL
+483|SQL for the test run
+484|Close
+485|Key
+486|Key columns
+487|Server not responding – working locally
+488|Place the cursor in a block (below "actions:").
+489|Delete snapshot
+490|This is how the YAML is converted into PSLink JSON.
+491|Columns, comma-separated; lookups as _column_value
+492|Storage not reachable – local
+493|Save
+494|Save failed:
+495|Saving is not available here – use "Copy".
+496|Saving not possible (
+497|Default output of AnalyzeDifferences
+498|Static analysis of the whole job (master + sub jobs):\n
+499|Sub job
+500|Sub job
+501|Sub job "
+502|Call sub job/block
+503|Sub job: blocks only, becomes part of the master job JSON
+504|Sub jobs can only be created from a master job
+505|Searches the environment’s tables by keyword (display name or logical name) and returns paths such as tables/tpg_project. Use it when the logical table name is unknown.
+506|Searches tables by keyword (logical name, entity set or display name). Use it when the table name is unknown.
+507|System link
+508|System link of the client, default
+509|System link renamed – metadata carried over. Jobs with the old name are marked as errors.
+510|System link "
+511|System link name
+512|System link names must be unique
+513|Table
+514|Table "
+515|Tab in indentation (line
+516|Tenant ID or domain
+517|Text; @( NQuery )@ embeds results
+518|Type comparison (filter): "
+519|Environment
+520|Converted – the blocks are now part of the JSON of "
+521|Unknown section "
+522|Unknown error
+523|Unknown system link "
+524|Unknown field "
+525|Unnamed job
+526|Unnamed sub job
+527|Unexpected answer from describe (no table description).
+528|Invalid entity set "
+529|Under master job "
+530|VS Code (Copilot) is only available in the studio’s VS Code extension.
+531|Validation errors in the YAML:\n-
+532|Test connection
+533|Comparison with null
+534|Linked records
+535|Use only names from this metadata for entities, columns, lookups and keys. Entities in QueryOData/MaintainOData are entity sets (plural).
+536|Overwrite existing jobs with differences (otherwise they stay unchanged)
+537|Insert template
+538|Suggestions: after "- " below "actions:" the action types appear. Enter inside an action immediately shows the missing fields (required first); accept with Tab or click, Enter just adds a new line. For run/then/else/do the blocks appear, for into/left/right the @parameters. Any time with Ctrl+Space or Ctrl+I (Mac: ctrl+I).
+539|Warning
+540|What does this job do, in 5 sentences?
+541|Which queries are run more than once?
+542|Which entities are written and under which conditions?
+543|Which SendMail actions are debug mails and could be removed?
+544|Which columns does the table tpg_project have?
+545|Dataverse tools are not available in this view – answer without live data.
+546|Set value
+547|Standalone job again with job:/blocks: – undo with Ctrl+Z
+548|Installing as an app – afterwards in the Start menu or Applications folder
+549|Really delete? Jobs remain, without client
+550|Knowledge for the AI assistant
+551|Knowledge base not saved:
+552|Where could the job fail or create duplicate data?
+553|=
+554|Choose a job first.
+555|YAML does not understand this part.
+556|ZIP could not be read:
+557|ZIP library not loaded
+558|Number = order within the block · dashed frame = block from a sub job · click jumps to the block
+559|Line
+560|Rows, at most 100 (default 20)
+561|Drag to change the width · double-click: default
+562|Entities to write
+563|Too many requests – please wait a moment.
+564|Name the system link first
+565|Access to
+566|Consent missing: an admin must grant the app the permission "Dynamics CRM – user_impersonation".
+567|\n  # ── Block newBlock · comment ──\n
+568|\n\nAnswer the developer’s question in English, precisely and technically. Name block and action IDs (format Block › Action) when you refer to places. If something does not follow from the job, say so instead of guessing. Use Markdown sparingly.\n\nQuestion:
+569|\n\nIf Dataverse metadata is provided, use only names from it for entities, columns, lookups and keys (e.g. the primary name column for "name"). If something is missing from the metadata, say so. When you propose actions or blocks, output them as a ```yaml code block in studio notation (actions with 6 spaces before "-"; a complete job with job: and blocks:; a sub job only as a block list without job:/blocks:).
+570|\n\n_(answer shortened)_
+571|\nin sub job "
+572|\nnot called by any block
+573|\n… (shortened)
+574|called by
+575|inserted
+576|pasted JSON
+577|contains rules
+578|expand is not executed in the test run.
+579|expand: navigation "
+580|filter: navigation "
+581|filter: column "
+582|for
+583|shortened
+584|in
+585|none
+586|no write permission
+587|keys: column "
+588|keys: "
+589|left, right, match, cases{condition: {column: expression}}, into{…}
+590|without client
+591|relations: navigation "
+592|relations: "
+593|calls
+594|select: column "
+595|select: "
+596|else
+597|unknown field "
+598|unknown character "
+599|if true
+600|is not called
+601|e.g. 910 - Load projects
+602|Via Claude connector
+603|Update via connector…
+604|Apply
+605|via connector
+606|– none (standalone / master) –
+607|– none (becomes a standalone job) –
+608|– no client –
+609|" (
+610|" (as of
+611|" (line
+612|" (allowed: job, blocks).
+613|" (take precedence over the global rules in case of conflict) ===\n
+614|" (read_query). Dataverse SQL is neither NQuery nor OData: the test run checks table, columns and filter with real data.
+615|" as a single-page application.
+616|" created – call it from the master with ExecuteBlock (run:
+617|", which does not exist.
+618|" please sign in in the client dialog ("Sign in & test").
+619|"
+620|" expects a
+621|" tenant ID and client ID are missing (client dialog).
+622|" missing.
+623|" found.
+624|" loaded
+625|" is read before a previous action sets it.
+626|" exists in client
+627|" exists in
+628|" already exists in this job.
+629|" does not exist.
+630|" in
+631|" in block
+632|" in line
+633|" has expired. Reconnect in Claude under Settings → Connectors.
+634|" is used more than once
+635|" is a Guid, but the value is quoted as text. In OData, Guids are written without quotes.
+636|" is a navigation, not a column. For the ID "
+637|" is a collection, not a lookup navigation.
+638|" is set up in the client as
+639|" is not set up as Dataverse in the client
+640|" is not connected in Claude. Add and connect it in Claude under Settings → Connectors.
+641|" is not an output of AnalyzeDifferences.
+642|" has no environment URL.
+643|" is not the primary key of
+644|" appears twice in the same section (line
+645|" appears in block
+646|" could not be imported
+647|" must be text or a list.
+648|" must be text.
+649|" must be an expression.
+650|" must be a parameter like "@Name".
+651|" must be a single value (text, number, true/false).
+652|" must be a single value.
+653|" must be a block ID.
+654|" must start with @ (found:
+655|" must start with @.
+656|" must be a mapping column: expression.
+657|" not allowed (metadata only).
+658|" calls block "
+659|" is on field level but has no "field: value". Probably meant: "
+660|" and takes precedence over the global rules in case of conflict.
+661|" for values use expand.
+662|" is removed for everyone using the studio. Sub jobs remain.
+663|" is
+664|" is never called.
+665|" was not allowed for this studio. Claude will ask again on the next click.
+666|" was skipped.
+667|" – names there are not checked.
+668|" – open
+669|")
+670|"). The closing " is probably missing at the end of the value.
+671|".
+672|". Please select one in Claude’s prompt.
+673|". The sub job contains blocks only and becomes part of its JSON on export.
+674|". Available:
+675|": list may only contain texts.
+676|": system link "
+677|": unknown field "
+678|"blocks:" needs at least one block.
+679|"calls" must be a list with at least one RFC.
+680|"cases" needs at least one case (e.g. _isCreate).
+681|"cases" must be a mapping condition: {column: expression}.
+682|"entities" must be a list with at least one entity.
+683|"input" must be an object.
+684|"into.
+685|"into" must be a mapping result: "@parameter".
+686|"into" must be a mapping (duplicates, operations, mappings, mappedOperations).
+687|"params" must be a mapping NAME: expression.
+688|✓ Answer received: "
+689|✓ valid – exportable
