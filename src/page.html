@@ -643,7 +643,7 @@ function startLocal() {
   try { S.snapInfo = JSON.parse(lsGet(LS_SNAP) || '{}') || {}; } catch (e) { S.snapInfo = {}; }
   S.kb.global = lsGet(LS_KB) || '';
   Object.keys(S.jobs).forEach(function (id) { S.synced[id] = S.jobs[id].yaml; });
-  setStatus('busy', 'Nur in diesem Browser gespeichert');
+  setStatus(window.__vscodeApi ? 'ok' : 'busy', window.__vscodeApi ? 'Gespeichert in VS Code' : 'Nur in diesem Browser gespeichert');
   pickInitial();
 }
 function persistLocal() { lsSet(LS_KEY, JSON.stringify(S.jobs)); }
@@ -651,7 +651,7 @@ function persistLocal() { lsSet(LS_KEY, JSON.stringify(S.jobs)); }
 function saveJob(id) {
   var j = S.jobs[id]; if (!j) return;
   j.updatedAt = new Date().toISOString();
-  if (S.mode === 'local') { persistLocal(); S.synced[id] = j.yaml; setStatus('busy', 'Nur in diesem Browser gespeichert'); return; }
+  if (S.mode === 'local') { persistLocal(); S.synced[id] = j.yaml; setStatus(window.__vscodeApi ? 'ok' : 'busy', window.__vscodeApi ? 'Gespeichert in VS Code' : 'Nur in diesem Browser gespeichert'); return; }
   if (S.mode !== 'db') return;
   if (S.writing[id]) { S.pending[id] = true; return; }
   S.writing[id] = true;
@@ -1376,9 +1376,30 @@ function initSplitters() {
   apply(); setTimeout(place, 300);
 }
 
+/* VS Code: Aufrufe an die Erweiterung (Webview-Brücke) */
+var VS = (function () {
+  var api = window.__vscodeApi || null, seq = 0, wait = {};
+  if (!api) return null;
+  window.addEventListener('message', function (ev) {
+    var m = ev.data || {}; if (m.type !== 'rpc.result' || !wait[m.id]) return;
+    var w = wait[m.id]; delete wait[m.id];
+    if (m.error) { var e = new Error(m.error); e.code = m.code || 'error'; w.rej(e); } else w.res(m.result);
+  });
+  return { call: function (op, args) { return new Promise(function (res, rej) { var id = 'r' + (++seq); wait[id] = { res: res, rej: rej }; api.postMessage({ type: 'rpc', id: id, op: op, args: args || {} }); }); } };
+})();
+function blobToB64(data) {
+  if (typeof data === 'string') return Promise.resolve({ text: data });
+  return data.arrayBuffer().then(function (buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return { b64: btoa(s) }; });
+}
 /* Desktop-App (Install, Icon, lokaler Ordner) */
 var DESK = {};
 function initDesktop() {
+  if (VS) {
+    DESK = { fs: { mkdir: function (d) { return VS.call('fs.mkdir', { path: d }); }, writeFile: function (f, data) { return VS.call('fs.writeFile', { path: f, text: data }); } },
+      shell: { showItemInFolder: function (f) { return VS.call('shell.reveal', { path: f }); } } };
+    $$('.dk').forEach(function (x) { x.hidden = false; if (x.querySelector('small')) x.querySelector('small').textContent = 'VS Code'; });
+    return;
+  }
   var p = window.claude && window.claude.use ? window.claude.use('desktop') : Promise.resolve(null);
   p.then(function (d) {
     if (!d) return;
@@ -2288,6 +2309,8 @@ function getDownloads() {
   return p.then(function (d) { S.downloads = d; return d; }, function () { S.downloads = null; return null; });
 }
 function save(filename, data) {
+  if (VS) return blobToB64(data).then(function (x) { return VS.call('file.save', { filename: filename, text: x.text, b64: x.b64 }); })
+    .then(function (r) { if (r) toast('Gespeichert: ' + r); }, function (e) { toast('Speichern nicht möglich: ' + (e && e.message || e)); });
   return getDownloads().then(function (d) {
     if (!d) {
       if (window.claude) { toast('Speichern ist hier nicht verfügbar – nutze „Kopieren“.'); return; }

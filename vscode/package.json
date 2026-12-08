@@ -1,0 +1,53 @@
+{
+  "name": "pslink-job-studio",
+  "displayName": "PSLink Job Studio",
+  "description": "TPG PSLink Jobs in YAML bearbeiten, prüfen und als JSON exportieren – das PSLink Job Studio in VS Code.",
+  "version": "1.20.0",
+  "publisher": "tpg",
+  "license": "UNLICENSED",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://gitea.az.ontpg.com/rtilgner/MocUp---PSLink-Cloud-Studio.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "onWebviewPanel:pslinkStudio"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "pslinkStudio.open",
+        "title": "PSLink Job Studio öffnen",
+        "category": "PSLink"
+      },
+      {
+        "command": "pslinkStudio.showStorage",
+        "title": "Speicherort der Studio-Daten anzeigen",
+        "category": "PSLink"
+      }
+    ],
+    "configuration": {
+      "title": "PSLink Job Studio",
+      "properties": {
+        "pslinkStudio.exportFolder": {
+          "type": "string",
+          "default": "",
+          "description": "Basisordner für „In lokalen Ordner speichern“ (ersetzt ~). Leer: erster Workspace-Ordner, sonst das Benutzerverzeichnis."
+        },
+        "pslinkStudio.languageModel": {
+          "type": "string",
+          "default": "",
+          "description": "Bevorzugtes VS-Code-Sprachmodell (Familie oder ID, z. B. gpt-4.1). Leer: erstes verfügbares."
+        }
+      }
+    }
+  },
+  "icon": "icon.png"
+}

@@ -1,15 +1,20 @@
 {
   "name": "tpg-pslink-cloud-studio",
-  "version": "1.19.0",
+  "version": "1.20.0",
   "private": true,
   "description": "Studio zum Bearbeiten von TPG PSLink Jobs in YAML mit JSON-Export",
   "scripts": {
     "build": "node scripts/build.js",
     "test": "node --test",
-    "start": "node scripts/serve.js"
+    "start": "node scripts/serve.js",
+    "build:vscode": "node scripts/build.js && node scripts/build-vscode.js && cd vscode && npx --yes @vscode/vsce@3.2.1 package --no-dependencies --allow-missing-repository --skip-license"
   },
   "devDependencies": {
     "acorn": "^8.12.1",
-    "js-yaml": "4.1.0"
+    "codemirror": "5.65.16",
+    "dompurify": "3.1.6",
+    "js-yaml": "4.1.0",
+    "jszip": "3.10.1",
+    "marked": "12.0.2"
   }
 }

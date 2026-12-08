@@ -1,2 +1,5 @@
 node_modules/
 .DS_Store
+vscode/*.vsix
+vscode/media/vendor/
+vscode/media/index.html

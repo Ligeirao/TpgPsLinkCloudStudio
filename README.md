@@ -128,3 +128,8 @@ npm start            # http://localhost:5173
 
 Daten aus Claude übernehmen: in der Claude-Version „Alle Jobs als ZIP“ exportieren, lokal „Studio-ZIP importieren“.
 
+
+
+## VS Code
+
+Das Studio gibt es auch als VS-Code-Erweiterung: `npm run build:vscode` erzeugt `vscode/pslink-job-studio-<version>.vsix`, Installation über „Erweiterungen → … → Aus VSIX installieren…“. Details in `vscode/README.md`.

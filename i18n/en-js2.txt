@@ -223,3 +223,6 @@ LM Studio (lokal)|LM Studio (local)
 Eigener Endpunkt|Custom endpoint
 Senden an |Send to 
 Manuell – Prompt kopieren|Manual – copy prompt
+Gespeichert in VS Code|Saved in VS Code
+Speichern nicht möglich: |Cannot save: 
+VS Code|VS Code

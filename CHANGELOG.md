@@ -2,6 +2,16 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.20.0 – 2026-12-08
+
+- **VS-Code-Erweiterung** (`vscode/`): Das Studio läuft in einem Editor-Tab („PSLink: PSLink Job Studio öffnen“). Bauen mit `npm run build:vscode`, Ergebnis `vscode/pslink-job-studio-<version>.vsix`.
+  - Dauerhafter Speicher im Speicher der Erweiterung (statt Browser).
+  - Speichern über den VS-Code-Dialog; „In lokalen Ordner speichern“ schreibt nach `<Workspace>/PSLink/<Mandant>`.
+  - Dataverse-Anmeldung über das Microsoft-Konto in VS Code (optional mit eigener Entra-App per Client-ID).
+  - KI-Modell „VS Code“ nutzt in VS Code registrierte Sprachmodelle inkl. Dataverse-Werkzeugen; Azure OpenAI und „Anderes LLM“ funktionieren ebenfalls.
+  - Alle Bibliotheken lokal enthalten, kein CDN nötig.
+- Bibliotheken (CodeMirror, marked, DOMPurify, JSZip) als feste devDependencies.
+
 ## 1.19.0 – 2026-12-08
 
 - KI-Assistent nur mit gewähltem Modell: ohne verfügbares Modell (oder mit „Aus“) ist der Tab „KI-Assistent“ ausgeblendet; „Automatisch“ fällt nicht mehr auf den manuellen Modus zurück.

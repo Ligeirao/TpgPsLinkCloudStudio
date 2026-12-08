@@ -77,7 +77,7 @@
         var id = 't' + (++vsSeq);
         var tm = setTimeout(function () { if (vsPending[id]) { delete vsPending[id]; rej(err('auth', 'Keine Antwort von VS Code auf die Anmeldung.')); } }, 120000);
         vsPending[id] = { res: function (t) { clearTimeout(tm); res(t); }, rej: function (e) { clearTimeout(tm); rej(e); } };
-        api.postMessage({ type: 'auth.token', id: id, resource: url, tenantId: link.aadTenant || '', interactive: !!interactive });
+        api.postMessage({ type: 'auth.token', id: id, resource: url, tenantId: link.aadTenant || '', clientId: link.clientId || '', interactive: !!interactive });
       });
     }
     if (!configured(link)) return Promise.reject(err('config', 'Für „' + (link.name || '?') + '“ fehlen Tenant-ID und Client-ID (Mandanten-Dialog).'));
