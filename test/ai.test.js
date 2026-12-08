@@ -12,3 +12,16 @@ test('Verlauf wird für den manuellen Modus flach gemacht', () => {
   const t = AI.flatten([{ role: 'user', content: 'A' }, { role: 'assistant', content: 'B' }, { role: 'user', content: 'C' }], 'SYS');
   assert.match(t, /^SYS\n\n### Frage\nA\n\n### Antwort\nB\n\n### Frage\nC$/);
 });
+
+test('AI: ohne Wahl und ohne Modell kein Assistent; off -> null; Vorlagen', async () => {
+  const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  delete require.cache[require.resolve('../src/ai.js')];
+  const A = require('../src/ai.js');
+  assert.equal(await A.resolve(), null);
+  A.setMode('off'); assert.equal(await A.resolve(), null);
+  A.setMode(''); A.providers.openai.saveConfig({ endpoint: 'http://localhost:11434/v1', deployment: 'gpt-oss:20b', noKey: true });
+  assert.equal((await A.resolve()).id, 'openai');
+  A.setMode('manual'); assert.equal((await A.resolve()).id, 'manual');
+  assert.ok(A.presets.some(p => p.id === 'mistral') && A.presets.some(p => p.id === 'ollama'));
+  delete global.localStorage;
+});

@@ -63,9 +63,22 @@
   }
 
   /* ---------- Azure OpenAI / OpenAI-kompatibel ---------- */
-  var AZ_KEY = 'pslink-studio-ai-azure';
-  function loadAzure() { try { return JSON.parse(localStorage.getItem(AZ_KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function saveAzure(c) { try { localStorage.setItem(AZ_KEY, JSON.stringify(c || {})); return true; } catch (e) { return false; } }
+  function store(key) {
+    return {
+      load: function () { try { return JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { return {}; } },
+      save: function (c) { try { localStorage.setItem(key, JSON.stringify(c || {})); return true; } catch (e) { return false; } }
+    };
+  }
+  /** Vorlagen für weitere Sprachmodelle mit OpenAI-kompatibler Schnittstelle. */
+  var PRESETS = [
+    { id: 'openai', label: 'OpenAI', endpoint: 'https://api.openai.com/v1', model: 'gpt-4.1' },
+    { id: 'mistral', label: 'Mistral AI (EU)', endpoint: 'https://api.mistral.ai/v1', model: 'mistral-large-latest' },
+    { id: 'gemini', label: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash' },
+    { id: 'openrouter', label: 'OpenRouter (viele Modelle)', endpoint: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-sonnet-4.5' },
+    { id: 'ollama', label: 'Ollama (lokal)', endpoint: 'http://localhost:11434/v1', model: 'gpt-oss:20b', noKey: true },
+    { id: 'lmstudio', label: 'LM Studio (lokal)', endpoint: 'http://localhost:1234/v1', model: '', noKey: true },
+    { id: 'custom', label: 'Eigener Endpunkt', endpoint: '', model: '' }
+  ];
   /** Endpunkt-URL normalisieren: Basis-URL oder vollständige chat/completions-URL. */
   function azureUrl(c) {
     var u = String(c.endpoint || '').trim().replace(/\/+$/, '');
@@ -103,15 +116,16 @@
     }
     return pump();
   }
-  function azureProvider() {
+  function compatProvider(id, label, key) {
+    var st = store(key);
     return {
-      id: 'azure', label: 'Azure OpenAI', supportsTools: true,
-      config: loadAzure, saveConfig: saveAzure, url: function () { return azureUrl(loadAzure()); },
-      available: function () { var c = loadAzure(); return Promise.resolve(!!(azureUrl(c) && (c.apiKey || c.noKey))); },
+      id: id, label: label, supportsTools: true, configurable: true,
+      config: st.load, saveConfig: st.save, url: function () { return azureUrl(st.load()); },
+      available: function () { var c = st.load(); return Promise.resolve(!!(azureUrl(c) && (c.apiKey || c.noKey))); },
       chat: function (input, opts) {
         opts = opts || {};
-        var c = loadAzure(), url = azureUrl(c);
-        if (!url) return Promise.reject(err('not_available', 'Azure OpenAI ist nicht eingerichtet (Endpunkt fehlt).'));
+        var c = st.load(), url = azureUrl(c);
+        if (!url) return Promise.reject(err('not_available', label + ' ist nicht eingerichtet (Endpunkt fehlt).'));
         var msgs = toMessages(input, opts.system);
         var tools = (opts.tools || []).map(function (t) { return { type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema || { type: 'object', properties: {} } } }; });
         var byName = {}; (opts.tools || []).forEach(function (t) { byName[t.name] = t; });
@@ -230,24 +244,26 @@
   }
 
   var MODE_KEY = 'pslink-studio-ai-provider';
-  var providers = { claude: claudeProvider(), azure: azureProvider(), vscode: vscodeProvider(), manual: manualProvider() };
+  var providers = { claude: claudeProvider(), azure: compatProvider('azure', 'Azure OpenAI', 'pslink-studio-ai-azure'),
+    openai: compatProvider('openai', 'Anderes LLM', 'pslink-studio-ai-openai'), vscode: vscodeProvider(), manual: manualProvider() };
   function getMode() { try { return localStorage.getItem(MODE_KEY) || ''; } catch (e) { return ''; } }
   function setMode(m) { try { localStorage.setItem(MODE_KEY, m); } catch (e) {} }
-  /** Gewählten Anbieter liefern; ohne Wahl: VS Code > Claude > Azure (eingerichtet) > manuell. */
+  /** Gewählten Anbieter liefern; 'off' -> null; ohne Wahl: VS Code > Claude > Azure > anderes LLM (eingerichtet), sonst null (kein Assistent). */
   function resolve() {
     var m = getMode();
+    if (m === 'off') return Promise.resolve(null);
     if (m && providers[m]) return Promise.resolve(providers[m]);
-    var order = ['vscode', 'claude', 'azure'];
+    var order = ['vscode', 'claude', 'azure', 'openai'];
     var i = 0;
     function next() {
-      if (i >= order.length) return Promise.resolve(providers.manual);
+      if (i >= order.length) return Promise.resolve(null);
       var p = providers[order[i++]];
       return p.available().then(function (ok) { return ok ? p : next(); }, next);
     }
     return next();
   }
 
-  var api = { providers: providers, resolve: resolve, getMode: getMode, setMode: setMode, azureUrl: azureUrl, flatten: flatten, toMessages: toMessages };
+  var api = { presets: PRESETS, providers: providers, resolve: resolve, getMode: getMode, setMode: setMode, azureUrl: azureUrl, flatten: flatten, toMessages: toMessages };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSAI = api;
 })(typeof window !== 'undefined' ? window : globalThis);

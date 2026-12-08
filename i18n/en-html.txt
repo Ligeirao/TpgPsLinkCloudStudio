@@ -85,3 +85,6 @@ Leerzeichen entfernen|spaces – remove
 lesen|read
 abgleichen|match
 schreiben|write
+KI-Modell wählen und einrichten – ohne Modell ist der KI-Assistent ausgeblendet|Choose and set up the AI model – without a model the AI assistant is hidden
+KI-Modell …|AI model …
+KI-Modell|AI model

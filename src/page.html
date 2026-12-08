@@ -353,7 +353,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
     <aside class="pane explorer">
       <div class="scroll">
         <div class="sec">
-          <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button><button class="btn sm ghost" type="button" id="btnKb" title="Skills: Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant">Skills</button></div>
+          <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button><button class="btn sm ghost" type="button" id="btnKb" title="Skills: Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant">Skills</button><button class="btn sm ghost" type="button" id="btnAiCfg" title="KI-Modell wählen und einrichten – ohne Modell ist der KI-Assistent ausgeblendet">KI-Modell</button></div>
           <label class="check refswitch" for="chkShowRefs"><input type="checkbox" id="chkShowRefs"> Referenzjobs anzeigen <span class="badge" id="refCount"></span></label>
           <div id="jobList"></div>
           <div class="jobmeta" id="jobMeta" hidden>
@@ -448,16 +448,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
             <button type="button" data-mode="ask" aria-pressed="true">Fragen</button>
             <button type="button" data-mode="doc" aria-pressed="false">Dokumentation</button>
           </div>
-          <label class="check" for="aiProvider">KI
-            <select id="aiProvider" title="Welches Sprachmodell der Assistent verwendet">
-              <option value="">Automatisch</option>
-              <option value="claude">Claude</option>
-              <option value="azure">Azure OpenAI</option>
-              <option value="vscode">VS Code (Copilot)</option>
-              <option value="manual">Manuell – Prompt kopieren</option>
-            </select>
-          </label>
-          <button class="btn sm ghost" type="button" id="btnAiSettings" hidden>Einrichten</button>
+          <button class="btn sm ghost" type="button" id="btnAiSettings" title="Welches Sprachmodell der Assistent verwendet">KI-Modell …</button>
           <span class="spacer"></span>
           <label class="check"><input type="checkbox" id="chkSubs" checked> Subjobs einbeziehen</label>
         </div>
@@ -2450,19 +2441,26 @@ function docPrompt(lang, withSubs) {
 var AI = window.PSAI;
 function inClaudeView() { return !!(window.claude && window.claude.use); }
 function currentProvider() {
-  return AI.resolve().then(function (p) { S.aiProv = p; return p.available().then(function (ok) { updateAiUi(p, ok); return p; }); });
+  return AI.resolve().then(function (p) {
+    S.aiProv = p;
+    if (!p) { updateAiUi(null, false); return Promise.reject(Object.assign(new Error('Kein KI-Modell gewählt.'), { code: 'off' })); }
+    return p.available().then(function (ok) { updateAiUi(p, ok); return p; });
+  });
 }
+function refreshAi() { currentProvider().catch(function () {}); }
 function updateAiUi(p, ok) {
-  $('#aiProvider').value = AI.getMode();
-  $('#btnAsk').textContent = p.manual ? 'Prompt kopieren …' : p.label + ' fragen';
+  var tab = $('.tab[data-tab="ai"]');
+  tab.hidden = !p;
+  if (!p) { if (tab.getAttribute('aria-selected') === 'true') activateTab('json'); return; }
+  $('#btnAiSettings').textContent = 'KI: ' + aiLabel(p) + ' …';
+  $('#btnAsk').textContent = p.manual ? 'Prompt kopieren …' : 'Senden an ' + (p.id === 'openai' ? aiLabel(p).split(' · ')[0] : p.label);
   $('#btnDoc').textContent = p.manual ? 'Prompt kopieren …' : 'Dokumentation erstellen';
-  $('#btnAiSettings').hidden = p.id !== 'azure';
   var h = $('#aiUnavailable'), msg = '';
   if (p.manual) msg = 'Manueller Modus: „Prompt kopieren …“ legt Frage und Job-Kontext in die Zwischenablage. In Microsoft 365 Copilot (oder einem anderen Chat) einfügen, die Antwort kopieren und hier einfügen.';
   else if (!ok && p.id === 'claude') msg = 'Claude ist in dieser Ansicht nicht verfügbar. Wähle oben einen anderen Anbieter oder „Manuell – Prompt kopieren“.';
-  else if (!ok && p.id === 'azure') msg = 'Azure OpenAI ist noch nicht eingerichtet – „Einrichten“.' + (inClaudeView() ? ' Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an Azure; nutze dafür die lokale index.html oder VS Code.' : '');
+  else if (!ok && p.configurable) msg = aiLabel(p) + ' ist noch nicht eingerichtet – „KI-Modell …“ öffnen.' + (inClaudeView() ? ' Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an Azure; nutze dafür die lokale index.html oder VS Code.' : '');
   else if (!ok && p.id === 'vscode') msg = 'VS Code (Copilot) steht nur in der VS-Code-Erweiterung des Studios zur Verfügung.';
-  else if (ok && p.id === 'azure' && inClaudeView()) msg = 'Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an Azure. Azure OpenAI funktioniert in der lokalen index.html, als eigene Webseite oder in VS Code.';
+  else if (ok && p.configurable && inClaudeView()) msg = 'Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an externe Modelle. ' + aiLabel(p) + ' funktioniert in der lokalen index.html, als eigene Webseite oder in VS Code.';
   h.textContent = msg; h.hidden = !msg;
 }
 function aiErrText(e, p) {
@@ -2484,27 +2482,65 @@ function pasteDialog(title, text, onOk) {
   }]]);
   setTimeout(function () { ta.focus(); }, 30);
 }
-function azureSettings() {
-  var p = AI.providers.azure, c = p.config();
+function aiLabel(p) {
+  if (p.id !== 'openai') return p.label;
+  var c = p.config(), pr = AI.presets.filter(function (x) { return x.id === c.preset; })[0];
+  return (pr && pr.id !== 'custom' ? pr.label : 'Anderes LLM') + (c.deployment ? ' · ' + c.deployment : '');
+}
+var AI_MODES = [['off', 'Aus – kein KI-Assistent'], ['', 'Automatisch (erstes verfügbare)'], ['claude', 'Claude (in Claude)'], ['azure', 'Azure OpenAI / Foundry'], ['openai', 'Anderes LLM (OpenAI, Mistral, Gemini, Ollama …)'], ['vscode', 'VS Code (Copilot)'], ['manual', 'Manuell – Prompt kopieren']];
+function aiModelDialog() {
+  var sel = el('select', { id: 'aiModeSel' });
+  AI_MODES.forEach(function (m) { sel.appendChild(el('option', { value: m[0], text: m[1] })); });
+  sel.value = AI.getMode();
+  var info = el('div', { cls: 'note' });
+  function upd() {
+    var m = sel.value;
+    info.textContent = m === 'off' ? 'Der Tab „KI-Assistent“ wird ausgeblendet. Prüfung, Ablauf und Export funktionieren weiter.'
+      : m === '' ? 'Das Studio nimmt das erste verfügbare Modell (VS Code, Claude, Azure, anderes LLM). Ist keines verfügbar, bleibt der KI-Assistent ausgeblendet.'
+      : m === 'manual' ? 'Prompt kopieren, in einem beliebigen Chat (z. B. Microsoft 365 Copilot) einfügen und die Antwort zurückkopieren.'
+      : (m === 'azure' || m === 'openai') ? 'Mit „Einrichten“ Endpunkt, Modell und Schlüssel hinterlegen. Der Schlüssel bleibt nur in diesem Browser.' : '';
+  }
+  sel.addEventListener('change', upd); upd();
+  var form = el('div', { cls: 'tform' }, [el('label', { for: 'aiModeSel' }, ['KI-Modell', sel]), info]);
+  function apply() { AI.setMode(sel.value); refreshAi(); }
+  showModal('KI-Modell', 'Welches Sprachmodell der KI-Assistent verwendet. Ohne Modell ist der Assistent ausgeblendet.', form, [
+    ['Abbrechen', closeModal],
+    ['Einrichten …', function () { var m = sel.value; if (m !== 'azure' && m !== 'openai') { toast('Für dieses Modell ist nichts einzurichten'); return; } AI.setMode(m); llmSettings(m); }],
+    ['Übernehmen', function () { apply(); closeModal(); var m = sel.value; if ((m === 'azure' || m === 'openai') && !AI.providers[m].url()) llmSettings(m); }]
+  ]);
+}
+function llmSettings(id) {
+  var p = AI.providers[id || 'azure'], c = p.config(), other = p.id === 'openai';
   function inp(id, label, val, type, ph) { var x = el('input', { type: type || 'text', id: id, value: val || '', placeholder: ph || '', autocomplete: 'off', spellcheck: 'false' }); return [el('label', { for: id }, [label, x]), x]; }
-  var ep = inp('azEndpoint', 'Endpunkt (Basis-URL oder vollständige …/chat/completions-URL)', c.endpoint, 'text', 'https://<ressource>.openai.azure.com');
+  var ep = inp('azEndpoint', 'Endpunkt (Basis-URL oder vollständige …/chat/completions-URL)', c.endpoint, 'text', other ? 'https://api.mistral.ai/v1' : 'https://<ressource>.openai.azure.com');
+  var ps = null;
+  if (other) {
+    ps = el('select', { id: 'azPreset' });
+    AI.presets.forEach(function (x) { ps.appendChild(el('option', { value: x.id, text: x.label })); });
+    ps.value = c.preset || 'custom';
+    ps.addEventListener('change', function () {
+      var x = AI.presets.filter(function (y) { return y.id === ps.value; })[0]; if (!x || x.id === 'custom') return;
+      ep[1].value = x.endpoint; dp[1].value = x.model; nk.checked = !!x.noKey;
+    });
+  }
   var dp = inp('azDeployment', 'Deployment bzw. Modellname', c.deployment, 'text', 'z. B. gpt-4.1');
   var av = inp('azVersion', 'API-Version (nur bei …/deployments/…-URLs)', c.apiVersion, 'text', '2024-10-21');
   var ky = inp('azKey', 'API-Schlüssel', c.apiKey, 'password', '');
   var nk = el('input', { type: 'checkbox', id: 'azNoKey' }); nk.checked = !!c.noKey;
   var out = el('div', { cls: 'note' });
-  function read() { return { endpoint: ep[1].value.trim(), deployment: dp[1].value.trim(), apiVersion: av[1].value.trim(), apiKey: ky[1].value.trim(), noKey: nk.checked }; }
-  var form = el('div', { cls: 'tform' }, [ep[0], dp[0], av[0], ky[0],
+  function read() { return { preset: ps ? ps.value : undefined, endpoint: ep[1].value.trim(), deployment: dp[1].value.trim(), apiVersion: av[1].value.trim(), apiKey: ky[1].value.trim(), noKey: nk.checked }; }
+  var form = el('div', { cls: 'tform' }, (ps ? [el('label', { for: 'azPreset' }, ['Anbieter', ps])] : []).concat([ep[0], dp[0]], other ? [] : [av[0]], [ky[0],
     el('label', { cls: 'check', for: 'azNoKey', style: 'display:flex;gap:6px;align-items:center' }, [nk, 'Ohne Schlüssel (Zugriff über ein Gateway/Proxy mit eigener Anmeldung)']),
     el('div', { cls: 'note', text: 'Der Schlüssel bleibt nur in diesem Browser bzw. dieser App (lokaler Speicher) – nicht im gemeinsamen Speicher, nicht im Repo. Für den Test eine eigene Azure-Ressource mit Kostenlimit verwenden; für den Betrieb besser Anmeldung über Entra ID statt Schlüssel.' }),
-    out]);
-  showModal('Azure OpenAI einrichten', 'Azure OpenAI bzw. Azure AI Foundry im eigenen Tenant – oder jeder OpenAI-kompatible Endpunkt.', form, [
+    other ? el('div', { cls: 'note', text: 'Jedes Modell mit OpenAI-kompatibler Chat-Completions-Schnittstelle. Ob Daten die EU verlassen, hängt vom Anbieter ab (z. B. Mistral: EU; lokale Modelle: gar nicht). Werkzeuge (Dataverse) nur, wenn das Modell Function Calling unterstützt. Manche Anbieter erlauben keine Aufrufe direkt aus dem Browser (CORS) – dann über einen Proxy.' }) : null,
+    out].filter(Boolean)));
+  showModal(other ? 'Anderes LLM einrichten' : 'Azure OpenAI einrichten', other ? 'OpenAI, Mistral, Gemini, OpenRouter, Ollama, LM Studio oder ein eigener OpenAI-kompatibler Endpunkt.' : 'Azure OpenAI bzw. Azure AI Foundry im eigenen Tenant – oder jeder OpenAI-kompatible Endpunkt.', form, [
     ['Abbrechen', closeModal],
     ['Verbindung testen', function () {
       p.saveConfig(read()); out.textContent = 'Teste ' + (AI.azureUrl(read()) || '–') + ' …';
       p.chat('Antworte nur mit: OK', {}).then(function (r) { out.textContent = '✓ Antwort erhalten: „' + String(r.text).trim().slice(0, 80) + '“'; }, function (e) { out.textContent = '✗ ' + aiErrText(e, p); });
     }],
-    ['Speichern', function () { p.saveConfig(read()); closeModal(); currentProvider(); toast('Azure OpenAI gespeichert (nur lokal)'); }]
+    ['Speichern', function () { p.saveConfig(read()); AI.setMode(p.id); closeModal(); refreshAi(); toast(aiLabel(p) + ' gespeichert (nur lokal)'); }]
   ]);
 }
 function mdRender(target, text) {
@@ -2763,7 +2799,7 @@ bindMenu('#btnImport', '#menuImport'); bindMenu('#btnExport', '#menuExport'); bi
 function activateTab(name) {
   $$('.tab').forEach(function (t) { t.setAttribute('aria-selected', String(t.getAttribute('data-tab') === name)); });
   $$('[data-panel]').forEach(function (p) { p.hidden = p.getAttribute('data-panel') !== name; });
-  if (name === 'ai') currentProvider();
+  if (name === 'ai') refreshAi();
 }
 $$('.tab').forEach(function (t) { t.addEventListener('click', function () { activateTab(t.getAttribute('data-tab')); }); });
 $$('.seg button').forEach(function (b) {
@@ -2984,8 +3020,8 @@ $('#btnCopilotAsk').addEventListener('click', function () {
   copyText(askPrompt(q, $('#chkSubs').checked), 'Prompt');
 });
 $('#btnDoc').addEventListener('click', makeDoc);
-$('#aiProvider').addEventListener('change', function (e) { AI.setMode(e.target.value); currentProvider().then(function (p) { if (p.id === 'azure' && !AI.azureUrl(p.config())) azureSettings(); }); });
-$('#btnAiSettings').addEventListener('click', azureSettings);
+$('#btnAiSettings').addEventListener('click', aiModelDialog);
+$('#btnAiCfg').addEventListener('click', aiModelDialog);
 $('#btnPasteAnswer').addEventListener('click', function () {
   if (!S.current) return;
   var q = $('#askInput').value.trim();
@@ -2998,7 +3034,7 @@ $('#btnPasteDoc').addEventListener('click', function () {
   if (!S.current) return; var id = S.current;
   pasteDialog('Dokumentation einfügen', 'Markdown einfügen – wird mit dem Job gespeichert.', function (v) { S.jobs[id].doc = v; saveJob(id); renderDoc(); toast('Dokumentation gespeichert'); });
 });
-currentProvider();
+refreshAi();
 $('#btnCopilotDoc').addEventListener('click', function () { if (S.current) copyText(docPrompt($('#docLang').value, $('#chkSubs').checked), 'Prompt'); });
 $('#btnDocCopy').addEventListener('click', function () { var d = S.current && S.jobs[S.current].doc; if (d) copyText(d, 'Markdown'); else toast('Noch keine Dokumentation'); });
 $('#btnDocSave').addEventListener('click', function () { var d = S.current && S.jobs[S.current].doc; if (d) save(safeName(jobName(S.current)) + '.md', d); else toast('Noch keine Dokumentation'); });

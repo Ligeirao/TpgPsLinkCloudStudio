@@ -108,6 +108,7 @@ Der KI-Assistent ist nicht an ein Modell gebunden (`src/ai.js`). Im KI-Tab wähl
 |---|---|---|
 | Claude | in der Claude-Ansicht / Desktop-App | inkl. lesender Dataverse-Werkzeuge über den Connector |
 | Azure OpenAI / Azure AI Foundry | lokale `index.html`, eigene Webseite, VS Code | Endpunkt, Deployment und Schlüssel unter „Einrichten“; Schlüssel nur lokal im Browser. In der Claude-Ansicht blockiert der Browser Aufrufe an fremde Server. |
+| Anderes LLM (OpenAI, Mistral, Gemini, OpenRouter, Ollama, LM Studio, eigener Endpunkt) | lokale `index.html`, eigene Webseite, VS Code | OpenAI-kompatible Schnittstelle; Vorlage, Modell und Schlüssel unter „KI-Modell“. Ohne gewähltes/verfügbares Modell ist der KI-Assistent ausgeblendet. |
 | VS Code (Copilot) | geplante VS-Code-Erweiterung | Webview-Brücke `lm.request`/`lm.delta`/`lm.tool`/`lm.done`, Protokoll in `src/ai.js` |
 | Manuell | überall | Prompt mit Job-Kontext kopieren (z. B. für Microsoft 365 Copilot), Antwort bzw. Dokumentation wieder einfügen |
 

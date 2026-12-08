@@ -188,3 +188,38 @@ schreiben|write
 Skills für den KI-Assistenten|Skills for the AI assistant
 Skills nicht gespeichert: |Skills not saved: 
 (keine Skills gepflegt)|(no skills maintained)
+KI-Modell …|AI model …
+KI-Modell|AI model
+KI: |AI: 
+ …| …
+Kein KI-Modell gewählt.|No AI model selected.
+Anderes LLM|Other LLM
+Aus – kein KI-Assistent|Off – no AI assistant
+Automatisch (erstes verfügbare)|Automatic (first available)
+Claude (in Claude)|Claude (in Claude)
+Azure OpenAI / Foundry|Azure OpenAI / Foundry
+Anderes LLM (OpenAI, Mistral, Gemini, Ollama …)|Other LLM (OpenAI, Mistral, Gemini, Ollama …)
+Der Tab „KI-Assistent“ wird ausgeblendet. Prüfung, Ablauf und Export funktionieren weiter.|The “AI assistant” tab is hidden. Checks, flow and export keep working.
+Das Studio nimmt das erste verfügbare Modell (VS Code, Claude, Azure, anderes LLM). Ist keines verfügbar, bleibt der KI-Assistent ausgeblendet.|The studio uses the first available model (VS Code, Claude, Azure, other LLM). If none is available, the AI assistant stays hidden.
+Prompt kopieren, in einem beliebigen Chat (z. B. Microsoft 365 Copilot) einfügen und die Antwort zurückkopieren.|Copy the prompt, paste it into any chat (e.g. Microsoft 365 Copilot) and copy the answer back.
+Mit „Einrichten“ Endpunkt, Modell und Schlüssel hinterlegen. Der Schlüssel bleibt nur in diesem Browser.|Use “Set up” to enter endpoint, model and key. The key stays in this browser only.
+Welches Sprachmodell der KI-Assistent verwendet. Ohne Modell ist der Assistent ausgeblendet.|Which language model the AI assistant uses. Without a model the assistant is hidden.
+Einrichten …|Set up …
+Übernehmen|Apply
+Für dieses Modell ist nichts einzurichten|Nothing to set up for this model
+ ist noch nicht eingerichtet – „KI-Modell …“ öffnen.| is not set up yet – open “AI model …”.
+Hinweis: In der Claude-Ansicht blockiert der Browser Aufrufe an externe Modelle. |Note: in the Claude view the browser blocks calls to external models. 
+ funktioniert in der lokalen index.html, als eigene Webseite oder in VS Code.| works in the local index.html, as its own web page or in VS Code.
+Anbieter|Provider
+Jedes Modell mit OpenAI-kompatibler Chat-Completions-Schnittstelle. Ob Daten die EU verlassen, hängt vom Anbieter ab (z. B. Mistral: EU; lokale Modelle: gar nicht). Werkzeuge (Dataverse) nur, wenn das Modell Function Calling unterstützt. Manche Anbieter erlauben keine Aufrufe direkt aus dem Browser (CORS) – dann über einen Proxy.|Any model with an OpenAI-compatible chat completions API. Whether data leaves the EU depends on the provider (e.g. Mistral: EU; local models: not at all). Tools (Dataverse) only if the model supports function calling. Some providers do not allow calls directly from the browser (CORS) – use a proxy then.
+Anderes LLM einrichten|Set up other LLM
+OpenAI, Mistral, Gemini, OpenRouter, Ollama, LM Studio oder ein eigener OpenAI-kompatibler Endpunkt.|OpenAI, Mistral, Gemini, OpenRouter, Ollama, LM Studio or your own OpenAI-compatible endpoint.
+ gespeichert (nur lokal)| saved (local only)
+ ist nicht eingerichtet (Endpunkt fehlt).| is not set up (endpoint missing).
+Mistral AI (EU)|Mistral AI (EU)
+OpenRouter (viele Modelle)|OpenRouter (many models)
+Ollama (lokal)|Ollama (local)
+LM Studio (lokal)|LM Studio (local)
+Eigener Endpunkt|Custom endpoint
+Senden an |Send to 
+Manuell – Prompt kopieren|Manual – copy prompt

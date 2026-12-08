@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.19.0 – 2026-12-08
+
+- KI-Assistent nur mit gewähltem Modell: ohne verfügbares Modell (oder mit „Aus“) ist der Tab „KI-Assistent“ ausgeblendet; „Automatisch“ fällt nicht mehr auf den manuellen Modus zurück.
+- Neuer Dialog „KI-Modell“ (Button neben „Skills“ und im KI-Tab) zum Wählen und Einrichten.
+- Weitere Sprachmodelle: „Anderes LLM“ für jede OpenAI-kompatible Schnittstelle, mit Vorlagen für OpenAI, Mistral AI (EU), Google Gemini, OpenRouter, Ollama und LM Studio (lokal) sowie eigene Endpunkte.
+
 ## 1.18.1 – 2026-12-08
 
 - „Wissen“ / „Knowledge“ heißt jetzt **„Skills“** (Knopf, Dialog, KI-Kontext).
