@@ -1306,7 +1306,8 @@ function renderKb() {
   var stat = el('div', { cls: 'note' });
   function count() {
     var len = instructionText(kbSel === 'global' ? '' : kbSel).length;
-    stat.textContent = (kbSel === 'global' ? 'Gilt für alle Mandanten.' : 'Gilt nur für „' + S.tenants[kbSel].name + '“ und geht bei Widersprüchen den globalen Regeln vor.') + ' Wird bei jeder KI-Frage mitgeschickt. Als Copilot-Instruktion: ' + len.toLocaleString('de-CH') + ' Zeichen' + (len > 8000 ? ' – über dem Limit von 8000 für Copilot Studio' : '') + '.';
+    var own = ta.value.length, base = instructionText('__none__').length - '(keine Wissensbasis gepflegt)'.length;
+    stat.textContent = (kbSel === 'global' ? 'Gilt für alle Mandanten.' : 'Gilt nur für „' + S.tenants[kbSel].name + '“ und geht bei Widersprüchen den globalen Regeln vor.') + ' Wird bei jeder KI-Frage mitgeschickt. Dieses Feld: ' + own.toLocaleString('de-CH') + ' Zeichen. Als Copilot-Instruktion insgesamt ' + len.toLocaleString('de-CH') + ' von 8000 Zeichen (davon ' + base.toLocaleString('de-CH') + ' feste Grundanleitung mit Notation und PSLink-Regeln)' + (len > 8000 ? ' – über dem Limit von Copilot Studio' : '') + '.';
   }
   function flush() { clearTimeout(kbTimer); if (ta.value !== kbText(kbSel)) saveKb(kbSel, ta.value); }
   ta.addEventListener('input', function () { count(); clearTimeout(kbTimer); var k = kbSel; kbTimer = setTimeout(function () { saveKb(k, ta.value); }, 600); });

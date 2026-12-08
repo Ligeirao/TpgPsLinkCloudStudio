@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.17.1 – 2026-12-08
+
+- Wissen: Zeichenanzeige getrennt in „Dieses Feld“ und „Copilot-Instruktion insgesamt (davon feste Grundanleitung)“ – vorher wirkte die Zahl bei leerem Feld wie ein Fehler.
+
 ## 1.17.0 – 2026-12-07
 
 - **Wissen für den KI-Assistenten** (Knopf „Wissen“ neben „Mandanten“): Arbeitsweise, Namenskonventionen, Regeln, NQuery-Hinweise und Beispiele in Markdown – **global** für alle Mandanten und **pro Mandant**; Mandantenregeln gehen bei Widersprüchen vor. Wird bei jeder KI-Frage und Dokumentation mitgeschickt, mit Vorlage zum Einstieg.

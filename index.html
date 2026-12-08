@@ -659,7 +659,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 
 <div class="app" id="app">
   <header class="top">
-    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-07 13:03 UTC">v1.17.0</span></div>
+    <div class="brand"><span class="mark">PSL</span><b>PSLink Job Studio</b><span class="ver" id="ver" title="Build 2026-12-08 14:21 UTC">v1.17.1</span></div>
     <span class="crumb" id="crumb"></span>
     <span class="spacer"></span>
     <span class="status" id="status"><span class="dot"></span><span>Lade Arbeitsbereich…</span></span>
@@ -3935,7 +3935,8 @@ function renderKb() {
   var stat = el('div', { cls: 'note' });
   function count() {
     var len = instructionText(kbSel === 'global' ? '' : kbSel).length;
-    stat.textContent = (kbSel === 'global' ? 'Gilt für alle Mandanten.' : 'Gilt nur für „' + S.tenants[kbSel].name + '“ und geht bei Widersprüchen den globalen Regeln vor.') + ' Wird bei jeder KI-Frage mitgeschickt. Als Copilot-Instruktion: ' + len.toLocaleString('de-CH') + ' Zeichen' + (len > 8000 ? ' – über dem Limit von 8000 für Copilot Studio' : '') + '.';
+    var own = ta.value.length, base = instructionText('__none__').length - '(keine Wissensbasis gepflegt)'.length;
+    stat.textContent = (kbSel === 'global' ? 'Gilt für alle Mandanten.' : 'Gilt nur für „' + S.tenants[kbSel].name + '“ und geht bei Widersprüchen den globalen Regeln vor.') + ' Wird bei jeder KI-Frage mitgeschickt. Dieses Feld: ' + own.toLocaleString('de-CH') + ' Zeichen. Als Copilot-Instruktion insgesamt ' + len.toLocaleString('de-CH') + ' von 8000 Zeichen (davon ' + base.toLocaleString('de-CH') + ' feste Grundanleitung mit Notation und PSLink-Regeln)' + (len > 8000 ? ' – über dem Limit von Copilot Studio' : '') + '.';
   }
   function flush() { clearTimeout(kbTimer); if (ta.value !== kbText(kbSel)) saveKb(kbSel, ta.value); }
   ta.addEventListener('input', function () { count(); clearTimeout(kbTimer); var k = kbSel; kbTimer = setTimeout(function () { saveKb(k, ta.value); }, 600); });
@@ -4978,7 +4979,7 @@ function studioManifest(ids) {
   var jobs = {}, tenants = {}, want = {};
   ids.forEach(function (id) { familyOf(id).forEach(function (k) { want[k] = 1; }); want[id] = 1; });
   Object.keys(want).forEach(function (id) { var j = S.jobs[id]; if (!j) return; jobs[id] = { yaml: j.yaml, master: j.master || '', tenant: j.tenant || '', ref: !!j.ref, doc: j.doc || '' }; if (j.tenant && S.tenants[j.tenant]) tenants[j.tenant] = S.tenants[j.tenant]; });
-  return { format: 'pslink-studio', version: '1.17.0', exportedAt: new Date().toISOString(), kb: { global: S.kb.global || '' }, tenants: tenants, jobs: jobs };
+  return { format: 'pslink-studio', version: '1.17.1', exportedAt: new Date().toISOString(), kb: { global: S.kb.global || '' }, tenants: tenants, jobs: jobs };
 }
 function zipFor(ids) {
   var zip = new JSZip(), b = buildExport(ids, true);
