@@ -87,19 +87,19 @@ test('Autovervollständigung: Aktionen, Felder (Pflicht/optional), Werte', () =>
 });
 
 test('Subjob-Dokumente werden zu einem Job zusammengeführt', () => {
-  const master = C.newJobYaml('M').replace('run: start', 'run: sub1');
+  const master = C.newJobYaml('M') + '      - ExecuteBlock: C1_Start\n        run: sub1\n';
   const sub = C.newSubjobYaml('S', 'sub1');
   assert.equal(C.docKind(master), 'job');
   assert.equal(C.docKind(sub), 'sub');
   assert.equal(C.subjobName(sub), 'S');
   assert.deepEqual(C.yamlToBlocks(sub).issues, []);
   const r = C.combineJobs([{ key: 'm', text: master }, { key: 's', text: sub }]);
-  assert.deepEqual(r.job.blocks.map(b => b.id), ['1', 'start', 'sub1']);
+  assert.deepEqual(r.job.blocks.map(b => b.id), ['1', 'sub1']);
   assert.equal(r.issues.filter(i => i.level === 'error').length, 0);
-  const d = C.combineJobs([{ key: 'm', text: master }, { key: 's', text: sub.replace('block: sub1', 'block: start') }]);
+  const d = C.combineJobs([{ key: 'm', text: master }, { key: 's', text: sub.replace('block: sub1', 'block: "1"') }]);
   assert.ok(d.issues.some(i => i.key === 's' && /doppelt/.test(i.msg)));
   assert.ok(d.issues.some(i => i.key === 'm' && /sub1/.test(i.msg)));
-  const conv = C.toSubjobYaml(C.newJobYaml('Alt'), 'Alt');
+  const conv = C.toSubjobYaml(C.newJobYaml('Alt') + '      - Query: Q\n        query: SELECT 1\n        into: "@X"\n', 'Alt');
   assert.equal(C.docKind(conv), 'sub');
   assert.deepEqual(C.yamlToBlocks(conv).issues, []);
 });
@@ -112,7 +112,12 @@ test('Subjob und eigenständiger Job lassen sich ineinander umwandeln', () => {
   assert.equal(r.job.metadata.name, 'S');
   assert.deepEqual(r.job.blocks.map(b => b.id), ['sub1']);
   assert.ok(C.isUntouchedNewJob(C.newJobYaml('X'), 'X'));
-  assert.ok(!C.isUntouchedNewJob(C.newJobYaml('X').replace('tpg_name', 'tpg_subject'), 'X'));
+  assert.ok(!C.isUntouchedNewJob(C.newJobYaml('X') + '      - Query: Q\n        query: SELECT 1\n', 'X'));
+  const legacy = C.newJobYaml('X') + ['      - ExecuteBlock: C1_Start', '        run: start', '', '  - block: start', '    actions:', '      - QueryOData: ODATA_Projekte', '        system: PPP', '        entity: tpg_projects', '        select: tpg_projectid,tpg_name', '        into: "@Projekte"', ''].join('\n');
+  assert.ok(C.isUntouchedNewJob(legacy, 'X'));
+  const empty = C.yamlToJob(C.newJobYaml('X'));
+  assert.deepEqual(empty.job.blocks, [{ id: '1', actions: [] }]);
+  assert.equal(empty.issues.filter(i => i.level === 'error').length, 0);
 });
 
 test('YAML-Fehler werden verständlich erklärt und lassen sich beheben', () => {

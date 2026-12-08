@@ -308,3 +308,4 @@ Zugang|Access
 Claude (Anthropic-API) ist nicht eingerichtet (API-Schlüssel fehlt).|Claude (Anthropic API) is not set up (API key missing).
 Die Anthropic-API ist von hier aus nicht erreichbar. In der Claude-Ansicht sind Aufrufe an fremde Server gesperrt (dort „Claude (in Claude)“ wählen). Sonst: Netzwerk, Proxy und Endpunkt prüfen.|The Anthropic API cannot be reached from here. In the Claude view calls to other servers are blocked (choose "Claude (in Claude)" there). Otherwise check network, proxy and endpoint.
 Fehler im Antwortstrom|Error in the response stream
+ hat noch keine Aktionen – nach „actions:“ mit „- “ eine Action einfügen.| has no actions yet – add an action after "actions:" with "- ".

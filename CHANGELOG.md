@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.22.1 – 2026-12-08
+
+- Neuer Job startet ohne Beispiel-Actions: Kopf, `job:`, `blocks:` und der erste Block bis `actions:`. Ein Block ohne Actions ist eine Warnung, kein Fehler.
+
 ## 1.22.0 – 2026-12-08
 
 - **Claude als eigenständiges Modell:** neuer Anbieter „Claude (Anthropic-API / Foundry)“ – über api.anthropic.com, Claude in Microsoft Foundry oder ein Gateway. Mit Streaming und Werkzeugen (Dataverse, `pslink_verify`). Damit läuft Claude auch in VS Code und in der lokalen Version.

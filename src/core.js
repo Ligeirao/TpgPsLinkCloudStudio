@@ -90,7 +90,9 @@
         if (b.type !== undefined && b.type !== null && typeof b.type !== 'string') add('error', 'Block ' + bid + ': „type“ muss Text sein (z. B. projectDesktop).', { block: bid });
         if (b.outputParameterNames !== undefined && !(Array.isArray(b.outputParameterNames) && b.outputParameterNames.every(function (x) { return typeof x === 'string'; }))) add('error', 'Block ' + bid + ': „outputParameterNames“ muss eine Liste von Namen sein.', { block: bid });
         var acts = [];
-        if (!Array.isArray(b.actions)) {
+        if (b.actions === null) {
+          add('warn', 'Block ' + bid + ' hat noch keine Aktionen – nach „actions:“ mit „- “ eine Action einfügen.', { block: bid });
+        } else if (!Array.isArray(b.actions)) {
           add('error', 'Block ' + bid + ' hat keine Aktionen.', { block: bid });
         } else if (!b.actions.filter(function (x) { return x != null; }).length) {
           add('warn', 'Block ' + bid + ' hat keine Aktionen.', { block: bid });
@@ -205,7 +207,8 @@
   /** Unveränderte Vorlage eines neuen Jobs? */
   function isUntouchedNewJob(text, name) {
     var strip = function (t) { return String(t).replace(/^\s{2}id:.*$/m, '').replace(/^\s{2}name:.*$/m, ''); };
-    return strip(text) === strip(newJobYaml(name));
+    var t = strip(text), n = strip(newJobYaml(name));
+    return t === n || t === n + OLD_NEW_TAIL;
   }
   function newSubjobYaml(name, blockId) {
     return [
@@ -991,19 +994,11 @@
       '  # ── Block 1 · Einstieg ──',
       '  - block: "1"',
       '    actions:',
-      '      - ExecuteBlock: C1_Start',
-      '        run: start',
-      '',
-      '  - block: start',
-      '    actions:',
-      '      - QueryOData: ODATA_Projekte',
-      '        system: PPP',
-      '        entity: tpg_projects',
-      '        select: tpg_projectid,tpg_name',
-      '        into: "@Projekte"',
       ''
     ].join('\n');
   }
+  // Vorlage bis v1.22 (mit Beispiel-Actions) – damit unveränderte alte neue Jobs weiter erkannt werden
+  var OLD_NEW_TAIL = ['      - ExecuteBlock: C1_Start', '        run: start', '', '  - block: start', '    actions:', '      - QueryOData: ODATA_Projekte', '        system: PPP', '        entity: tpg_projects', '        select: tpg_projectid,tpg_name', '        into: "@Projekte"', ''].join('\n');
 
   /* ------------------------------------------------------------------ */
   /* Autocomplete                                                         */
