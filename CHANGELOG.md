@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.21.1 – 2026-12-08
+
+- Mandanten-Dialog: Der Bereich „Über Claude-Connector“ erscheint nur noch in der Claude-Ansicht; lokal und in VS Code gilt der direkte Zugang.
+- VS Code: Der Dialog nennt die nötigen Umleitungs-URIs der App-Registrierung inkl. `ms-appx-web://Microsoft.AAD.BrokerPlugin/<Client-ID>` für die Windows-Anmeldung (WAM); Fehler AADSTS50011 wird mit konkreter Anleitung gemeldet.
+
 ## 1.21.0 – 2026-12-08
 
 - **Import/Export verlustfrei:** Unbekannte Actions werden nicht mehr übersprungen, sondern in Rohform (`input:`/`output:`) übernommen. `job:` kennt jetzt `parameters`, `requires` und `clientSystemLinks`, Blöcke kennen `type` (z. B. `projectDesktop`), `outputParameterNames` und `output`. `description` ist optional, Zielparameter dürfen ohne `@` stehen. Leerzeilen am Ende von Texten bleiben erhalten. Prüfung: alle 105 Beispieljobs der Workgroup kommen nach Import und Export inhaltlich identisch zurück.

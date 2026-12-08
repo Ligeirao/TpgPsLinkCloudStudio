@@ -286,3 +286,5 @@ Als Referenzjobs importieren|Import as reference jobs
 z. B. Workgroup-Beispiele|e.g. workgroup examples
 Gelernt aus den Referenzjobs|Learned from the reference jobs
  Warnungen| warnings
+In VS Code meldest du dich mit deinem Microsoft-Konto in VS Code an. Ohne Client-ID nutzt VS Code seine eigene App (ggf. Admin-Zustimmung für Dynamics CRM nötig). Mit Client-ID braucht eure App-Registrierung unter „Authentifizierung → Mobile- und Desktopanwendungen“ diese Umleitungs-URIs:|In VS Code you sign in with your Microsoft account in VS Code. Without a client ID VS Code uses its own app (may need admin consent for Dynamics CRM). With a client ID your app registration needs these redirect URIs under "Authentication → Mobile and desktop applications":
+Außerdem „Öffentliche Clientflows zulassen“ auf Ja. Die erste Adresse gilt für die Windows-Anmeldung (WAM).|Also set "Allow public client flows" to Yes. The first address is for the Windows sign-in (WAM).

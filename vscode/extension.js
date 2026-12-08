@@ -118,7 +118,13 @@ async function authToken(p, m) {
     const s = await vscode.authentication.getSession('microsoft', scopes, m.interactive ? { createIfNone: true } : { silent: true });
     if (!s) return reply({ error: 'Nicht angemeldet – im Mandanten-Dialog „Anmelden & testen“ wählen.' });
     reply({ token: s.accessToken, account: s.account && s.account.label });
-  } catch (e) { reply({ error: 'Anmeldung fehlgeschlagen: ' + (e && e.message || e) }); }
+  } catch (e) {
+    const msg = String(e && e.message || e);
+    if (/AADSTS50011|redirect/i.test(msg) && m.clientId) {
+      return reply({ error: 'Umleitungs-URI fehlt in der App-Registrierung ' + m.clientId + '. Unter Authentifizierung → Plattform „Mobile- und Desktopanwendungen“ eintragen: ms-appx-web://Microsoft.AAD.BrokerPlugin/' + m.clientId + ', https://vscode.dev/redirect und http://localhost; „Öffentliche Clientflows zulassen“ = Ja.' });
+    }
+    reply({ error: 'Anmeldung fehlgeschlagen: ' + msg });
+  }
 }
 
 /* ---------- Sprachmodelle (vscode.lm) ---------- */

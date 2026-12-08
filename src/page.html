@@ -1982,10 +1982,11 @@ function renderTenantForm() {
       l.connector = conn.value;
       conn.addEventListener('change', function () { l.connector = conn.value; });
       var cbox = el('div', { cls: 'cbox' });
-      meta.appendChild(el('div', { cls: 'label', text: 'Über Claude-Connector', style: 'margin-top:4px' }));
-      meta.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:1 1 220px' }, ['Connector in Claude', conn]),
+      // Claude-Connector nur in der Claude-Ansicht – außerhalb (lokal, VS Code) gilt der direkte Zugang
+      if (inClaudeView()) meta.appendChild(el('div', { cls: 'label', text: 'Über Claude-Connector', style: 'margin-top:4px' }));
+      if (inClaudeView()) meta.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:1 1 220px' }, ['Connector in Claude', conn]),
         el('button', { type: 'button', cls: 'btn sm primary', text: 'Über Connector aktualisieren…', onclick: function () { if (!l.name) { toast('Zuerst den Systemlink benennen'); return; } saveDraft(true).then(function () { planConnectorRefresh(tenantSel, l, cbox); }); } })]));
-      meta.appendChild(el('div', { cls: 'note' }, ['Der Connector muss in Claude auf dieselbe Umgebung zeigen (' + (l.url || 'Umgebungs-URL') + '/api/mcp). Das Studio nutzt nur lesende Tools. Für einen weiteren Kunden: in Claude einen Custom Connector anlegen und seinen Namen im Studio freischalten lassen.']));
+      if (inClaudeView()) meta.appendChild(el('div', { cls: 'note' }, ['Der Connector muss in Claude auf dieselbe Umgebung zeigen (' + (l.url || 'Umgebungs-URL') + '/api/mcp). Das Studio nutzt nur lesende Tools. Für einen weiteren Kunden: in Claude einen Custom Connector anlegen und seinen Namen im Studio freischalten lassen.']));
       // Direkter Zugang (außerhalb von Claude)
       var dbox = el('div', { cls: 'cbox' });
       function fld(k, lab, ph, w) { var x = el('input', { type: 'text', value: l[k] || '', placeholder: ph, autocomplete: 'off', spellcheck: 'false' }); x.addEventListener('input', function () { l[k] = x.value.trim(); }); return el('label', { style: 'flex:' + (w || '1 1 200px') }, [lab, x]); }
@@ -1995,7 +1996,12 @@ function renderTenantForm() {
       direct.appendChild(el('div', { cls: 'row' }, [fld('aadTenant', 'Tenant-ID oder Domäne', 'contoso.onmicrosoft.com'), fld('clientId', 'Client-ID der App-Registrierung', '00000000-0000-…'), fld('account', 'Konto (optional)', 'name@firma.ch', '1 1 160px')]));
       var stat = el('div', { cls: 'note' });
       direct.appendChild(stat);
-      if (W.inVsCode()) stat.textContent = 'In VS Code meldest du dich über VS Code an – Tenant/Client-ID sind hier optional.';
+      if (W.inVsCode()) {
+        stat.textContent = '';
+        stat.appendChild(el('div', { text: 'In VS Code meldest du dich mit deinem Microsoft-Konto in VS Code an. Ohne Client-ID nutzt VS Code seine eigene App (ggf. Admin-Zustimmung für Dynamics CRM nötig). Mit Client-ID braucht eure App-Registrierung unter „Authentifizierung → Mobile- und Desktopanwendungen“ diese Umleitungs-URIs:' }));
+        ['ms-appx-web://Microsoft.AAD.BrokerPlugin/' + (l.clientId || '<Client-ID>'), 'https://vscode.dev/redirect', 'http://localhost'].forEach(function (u) { stat.appendChild(el('div', null, [el('code', { text: u })])); });
+        stat.appendChild(el('div', { text: 'Außerdem „Öffentliche Clientflows zulassen“ auf Ja. Die erste Adresse gilt für die Windows-Anmeldung (WAM).' }));
+      }
       else if (inClaudeView()) stat.textContent = 'In der Claude-Ansicht sind direkte Aufrufe gesperrt – hier gilt der Connector oben. Die Angaben werden für die lokale Version bzw. VS Code gespeichert.';
       else if (!W.canBrowserLogin()) stat.textContent = 'Für die Anmeldung das Studio über „npm start“ öffnen (http://localhost:5173) statt die Datei direkt.';
       else { stat.textContent = 'Redirect-URI für die App-Registrierung (Single-Page-Application): ' + W.redirectUri(); W.signedInAs(l).then(function (u) { if (u) stat.textContent = 'Angemeldet als ' + u + ' · Redirect-URI: ' + W.redirectUri(); }); }
