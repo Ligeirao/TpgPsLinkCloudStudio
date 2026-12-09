@@ -258,7 +258,7 @@ in einem Referenzjob bekannt – Tippfehler? Bekannte Actions: Autovervollständ
 “ steht in allen Referenzjobs dieser Action, fehlt hier.|" is present in all reference jobs for this action but missing here.
 Die Workgroup-Prüfung (Verifier) läuft, sobald die Fehler oben behoben sind.|The workgroup check (verifier) runs once the errors above are fixed.
 Job-Spezifikation (Struktur, alle Actions, Regeln)|Job specification (structure, all actions, rules)
-NQuery-Verträge der Actions (Eingaben, Typen)|NQuery contracts of the actions (inputs, types)
+NQuery in den Actions (Felder, Auswertung, Typen)|NQuery in actions (fields, evaluation, types)
 NQuery-Referenz (Syntax, Funktionen)|NQuery reference (syntax, functions)
 Standard-Skills der Workgroup |Workgroup standard skills 
  (schreibgeschützt, gehen mit jeder KI-Frage mit)| (read-only, sent with every AI question)

@@ -1404,7 +1404,7 @@ var KB_TEMPLATE = [
 ].join('\n');
 function kbText(key) { return key === 'global' ? (S.kb.global || '') : ((S.tenants[key] && S.tenants[key].kb) || ''); }
 /* Workgroup-Spezifikation als Standard-Skills (nur für die KI, nicht in der Copilot-Instruktion) */
-var WG_DOCS = [['spec', 'Job-Spezifikation (Struktur, alle Actions, Regeln)', true], ['contracts', 'NQuery-Verträge der Actions (Eingaben, Typen)', false], ['nquery', 'NQuery-Referenz (Syntax, Funktionen)', false]];
+var WG_DOCS = [['spec', 'Job-Spezifikation (Struktur, alle Actions, Regeln)', true], ['contracts', 'NQuery in den Actions (Felder, Auswertung, Typen)', false], ['nquery', 'NQuery-Referenz (Syntax, Funktionen)', false]];
 function wgDocsSel() {
   var d = {}; try { d = JSON.parse(lsGet(LS_WGDOCS) || '{}') || {}; } catch (e) { d = {}; }
   var o = {}; WG_DOCS.forEach(function (x) { o[x[0]] = d[x[0]] === undefined ? x[2] : !!d[x[0]]; }); return o;

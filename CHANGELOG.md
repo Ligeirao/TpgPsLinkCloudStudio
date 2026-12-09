@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.22.2 – 2026-12-09
+
+- Skills-Dialog: Der Workgroup-Skill heißt jetzt „NQuery in den Actions (Felder, Auswertung, Typen)“ statt „NQuery-Verträge der Actions“.
+
 ## 1.22.1 – 2026-12-08
 
 - Neuer Job startet ohne Beispiel-Actions: Kopf, `job:`, `blocks:` und der erste Block bis `actions:`. Ein Block ohne Actions ist eine Warnung, kein Fehler.
