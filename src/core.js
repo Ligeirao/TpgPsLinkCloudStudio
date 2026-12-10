@@ -598,6 +598,7 @@
       });
       return lines.join('\n');
     }
+    if (fix.kind === 'literal') { lines[fix.line - 1] = lines[fix.line - 1].replace(/:(\s*)>/, ':$1|'); return lines.join('\n'); }
     if (fix.kind === 'colon') { var l0 = lines[fix.line - 1]; lines[fix.line - 1] = l0.replace(/^(\s*[A-Za-z_@][\w.@-]*)\s+/, '$1: '); return lines.join('\n'); }
     if (fix.kind === 'indent') {
       for (var i = fix.line - 1; i < fix.line - 1 + fix.count && i < lines.length; i++) {

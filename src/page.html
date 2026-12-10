@@ -440,6 +440,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
         </div>
         <button class="btn sm" type="button" id="btnBlock">+ Block</button>
         <button class="btn sm" type="button" id="btnComment" title="Strg+/ bzw. Cmd+/"># Ein-/Auskommentieren</button>
+        <button class="btn sm" type="button" id="btnFmtQuery" title="Abfrage am Cursor mehrzeilig bzw. wieder einzeilig – Strg+Alt+F">⇅ Abfrage formatieren</button>
         <button class="btn sm ghost" type="button" id="btnFold">Alles einklappen</button>
         <button class="btn sm ghost" type="button" id="btnUnfold">Ausklappen</button>
         <span class="spacer"></span>
@@ -561,6 +562,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 /*@inline src/core.js*/
 </script>
 <script>
+/*@inline src/query.js*/
+</script>
+<script>
 /*@inline src/dataverse.js*/
 </script>
 <script>
@@ -572,7 +576,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 <script>
 (function () {
 'use strict';
-var C = window.PSCore;
+var C = window.PSCore, Q = window.PSQuery;
 var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 function el(tag, attrs, kids) {
@@ -816,6 +820,7 @@ function initEditor() {
       'Shift-Tab': function (cm) { cm.indentSelection('subtract'); },
       'Ctrl-Space': function (cm) { openHints(cm, 'manual'); },
       'Ctrl-I': function (cm) { openHints(cm, 'manual'); },
+      'Ctrl-Alt-F': function () { formatQueryAtCursor(); }, 'Cmd-Alt-F': function () { formatQueryAtCursor(); },
       'Enter': function (cm) { cm.execCommand('newlineAndIndent'); setTimeout(function () { openHints(cm, 'auto'); }, 0); },
       'Ctrl-S': function () { flushSave(); toast('Gespeichert'); }, 'Cmd-S': function () { flushSave(); toast('Gespeichert'); }
     }
@@ -825,7 +830,7 @@ function initEditor() {
   editor.on('inputRead', function (cm, change) {
     if (change.origin !== '+input' || cm.state.completionActive) return;
     var t = change.text.join('\n');
-    if (/^[-\w@ "]$/.test(t)) openHints(cm, 'typing');
+    if (/^[-\w@ "]$/.test(t) || (t === '.' && Q.fieldKind(Q.fieldAt(cm.getValue().split('\n'), cm.getCursor().line, cm.getCursor().ch)))) openHints(cm, 'typing');
   });
   // Eingefügte YAML-Zeilen an die Einrückung der Cursorzeile anpassen
   editor.on('beforeChange', function (cm, ch) {
@@ -872,7 +877,7 @@ function hintContext(text) {
   return ctx;
 }
 function renderHint(elt, data, cur) {
-  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: { block: 'BLOCK', param: '@', value: 'WERT', dvcol: 'SPALTE', dvnav: 'LOOKUP', dvset: 'TABELLE' }[cur.kind] || 'FELD' }));
+  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: { block: 'BLOCK', param: '@', value: 'WERT', dvcol: 'SPALTE', dvnav: 'LOOKUP', dvset: 'TABELLE', kw: 'WORT', fn: 'FUNKTION' }[cur.kind] || 'FELD' }));
   elt.appendChild(el('span', { cls: 'hn', text: cur.text }));
   if (cur.req === true) elt.appendChild(el('span', { cls: 'hreq', text: 'Pflicht' }));
   if (cur.req === false) elt.appendChild(el('span', { cls: 'hopt', text: 'optional' }));
@@ -891,10 +896,22 @@ function applyHint(cm, data, cur) {
   else if (curPos) cm.setCursor(curPos);
   else cm.setCursor({ line: lnNo + lines.length - 1, ch: (lines.length > 1 ? base.length : data.from.ch) + lines[lines.length - 1].length });
 }
+var heapCache = { job: null, heap: {} };
 function psHint(cm) {
   var c = cm.getCursor();
-  var tid = curTenant(), mb = tid ? metaByLink(tid) : null;
-  var r = (mb && Object.keys(mb).length ? D.complete(cm.getValue(), c.line, c.ch, mb) : null) || C.complete(cm.getValue(), c.line, c.ch, hintContext(cm.getValue()));
+  var tid = curTenant(), mb = tid ? metaByLink(tid) : null, text = cm.getValue();
+  var hasMeta = mb && Object.keys(mb).length;
+  // innerhalb einer Abfrage: NQuery/SQL/OData-Vorschläge je nach Action und Feld
+  var qk = Q.fieldKind(Q.fieldAt(text.split('\n'), c.line, c.ch)), r = null;
+  if (qk) {
+    var job = S.parsed && S.parsed.job;
+    if (heapCache.job !== job) heapCache = { job: job, heap: job ? Q.heapColumns(job) : {} };
+    var hc = hintContext(text);
+    var qctx = { params: hc.params, heap: heapCache.heap, functions: WG && WG.functions };
+    r = (qk === 'odata' && hasMeta ? D.complete(text, c.line, c.ch, mb) : null) || Q.completeInQuery(text, c.line, c.ch, qctx);
+    if (!r) return null;
+  }
+  r = r || (hasMeta ? D.complete(text, c.line, c.ch, mb) : null) || C.complete(text, c.line, c.ch, hintContext(text));
   if (!r || !r.items.length) return null;
   return {
     from: { line: c.line, ch: r.from }, to: { line: c.line, ch: r.to },
@@ -1101,6 +1118,18 @@ function reparse() {
   dv.issues = dv.issues.concat(std);
   dv.issues.forEach(function (i) { i.ln = C.lineOf(index, i); if (i.ln != null && i.token) i.ln = tokenLine(lines, i.ln, i.token); if (i.ln != null && i.field && !i.token) i.ln = tokenLine(lines, i.ln, i.field); });
   extra.forEach(function (i) { i.ln = i.other ? null : (i.line ? i.line - 1 : null); });
+  // Abfragen: "--" in zusammengefaltetem Block, SQL-Grundprüfung bei QueryDatabase
+  Q.foldedComments(text).forEach(function (fc) {
+    issues.push({ level: 'warn', msg: '„' + fc.key + '“ ist zusammengefaltet („>“) und enthält „--“ (Zeile ' + fc.at + '): Beim Verbinden der Zeilen wird alles danach zum Kommentar. Mit „|“ bleiben die Zeilenumbrüche erhalten.', ln: fc.line - 1, fix: { kind: 'literal', line: fc.line, label: 'in „|“ umwandeln' } });
+  });
+  if (job) (job.blocks || []).forEach(function (b) {
+    if (fam && (owner[b.id] || root) !== me) return;
+    for (var qi = 0; qi + 1 < (b.actions || []).length; qi += 2) {
+      if (b.actions[qi] !== 'QueryDatabase') continue;
+      var qd = b.actions[qi + 1] || {};
+      Q.sqlProblems(qd.input && qd.input.query).forEach(function (msg) { var it = { level: 'warn', msg: 'SQL in QueryDatabase „' + qd.id + '“: ' + msg, block: b.id, action: qd.id }; it.ln = C.lineOf(index, it); issues.push(it); });
+    }
+  });
   issues = issues.concat(dv.issues, extra);
   S.parsed = { job: job, issues: issues, an: an, index: index, dv: dv.status, fam: fam, sub: sub, orphan: sub && !fam, ok: !!fam && !!job && !issues.some(function (i) { return i.level === 'error'; }) };
   renderAll();
@@ -2628,6 +2657,9 @@ function importText(text, fname) {
     var canon = function (x) { return JSON.stringify(x, function (k, v) { return v && typeof v === 'object' && !Array.isArray(v) ? Object.keys(v).sort().reduce(function (o, kk) { o[kk] = v[kk]; return o; }, {}) : v; }); };
     var same = check.job && canon(check.job) === canon(obj);
     if (r.problems.length) toast(r.problems[0]);
+    // lange Abfragen mehrzeilig darstellen – nur wenn das JSON danach exakt gleich bleibt
+    var folded = Q.foldYaml(r.yaml);
+    if (folded !== r.yaml) { var c2 = C.yamlToJob(folded); if (c2.job && canon(c2.job) === canon(check.job)) r.yaml = folded; }
     return { yaml: r.yaml, exact: same };
   }
   return { yaml: text, exact: true };
@@ -3346,6 +3378,19 @@ C.TYPES.forEach(function (t) {
 insMenu.addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) insertAction(b.getAttribute('data-type')); });
 $('#btnBlock').addEventListener('click', insertBlock);
 $('#btnComment').addEventListener('click', function () { if (S.current) { editor.focus(); editor.execCommand('toggleComment'); } });
+$('#btnFmtQuery').addEventListener('click', function () { formatQueryAtCursor(); });
+/** Abfrage am Cursor: einzeilig -> mehrzeilig (">-"), mehrzeilig -> einzeilig. */
+function formatQueryAtCursor() {
+  if (!S.current) return;
+  var c = editor.getCursor(), r = Q.toggleFormat(editor.getValue(), c.line);
+  if (r.error) { toast(r.error); return; }
+  editor.operation(function () {
+    editor.replaceRange(r.lines.join('\n'), { line: r.from, ch: 0 }, { line: r.to, ch: editor.getLine(r.to).length }, '+fmt');
+  });
+  editor.setCursor({ line: r.from, ch: editor.getLine(r.from).length });
+  editor.focus();
+  toast(r.lines.length > 1 ? 'Mehrzeilig – im JSON bleibt es eine Zeile' : (r.changed ? 'Auf eine Zeile gebracht (Zeilenumbrüche durch Leerzeichen ersetzt)' : 'Auf eine Zeile gebracht'));
+}
 $('#btnFold').addEventListener('click', function () {
   editor.operation(function () { for (var i = 0; i < editor.lineCount(); i++) { if (/^\s{6}-\s/.test(editor.getLine(i))) editor.foldCode({ line: i, ch: 0 }, null, 'fold'); } });
 });

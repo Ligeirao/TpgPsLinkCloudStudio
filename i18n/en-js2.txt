@@ -357,3 +357,69 @@ Dataverse-Umgebung, die der MS-Project-Client nutzt. Im Job unter job: clientSys
 ] eintragen; QueryOData/MaintainOData mit impersonationClientType: projectDesktop greifen darüber zu.|]; QueryOData/MaintainOData with impersonationClientType: projectDesktop use it.
 Für QueryDatabase. Verbindungsdaten liegen nur in PSLink, hier nur der Alias (optional Server/Datenbank als Info).|For QueryDatabase. Connection details live in PSLink only; here just the alias (optionally server/database as info).
 Optionaler HTTP-Systemlink für ExecutePowerShell (im Skript als $systemLinkURI). Der Job braucht requires: [powershell-execution].|Optional HTTP system link for ExecutePowerShell (available in the script as $systemLinkURI). The job needs requires: [powershell-execution].
+Cursor steht nicht in einem Textfeld.|The cursor is not in a text field.
+Text konnte nicht gelesen werden.|The text could not be read.
+Die Abfrage enthält Kommentare mit „--“ – auf eine Zeile gebracht würde der Rest auskommentiert. Kommentare zuerst entfernen.|The query contains "--" comments – on one line the rest would be commented out. Remove the comments first.
+Die Abfrage enthält „--“ – mehrzeilig nur mit Zeilenumbrüchen („|-“) möglich; bitte von Hand umbrechen.|The query contains "--" – multi-line only with line breaks ("|-"); please break it by hand.
+Nur einfache Textwerte lassen sich umbrechen.|Only simple text values can be broken into lines.
+Keine Stelle zum Umbrechen gefunden (z. B. FROM, WHERE, JOIN).|No place to break found (e.g. FROM, WHERE, JOIN).
+Kein Text.|Not a text.
+gleich|equal
+ungleich|not equal
+größer|greater
+größer gleich|greater or equal
+kleiner|less
+kleiner gleich|less or equal
+Text enthält|text contains
+Text beginnt mit|text starts with
+Text endet mit|text ends with
+in Liste|in list
+mit Zeichen links auffüllen, z. B. PadLeft(12, TO_CHAR('0'))|pad left with a character, e.g. PadLeft(12, TO_CHAR('0'))
+rechts auffüllen|pad right
+Leerzeichen entfernen|remove spaces
+Teiltext (Start, Länge)|substring (start, length)
+ersetzen (alt, neu)|replace (old, new)
+Länge|length
+Anzahl Zeilen|number of rows
+Wert der Spalte (Index) in der ersten Zeile|value of the column (index) in the first row
+nur wenn als Parameter übergeben|only if passed as a parameter
+Zeile links|left row
+Zeile rechts|right row
+neu anlegen|create
+ändern|update
+löschen|delete
+Werte links (ohne left_)|left values (without left_)
+neue Werte (ohne right_)|new values (without right_)
+aktuelle Zeile von table|current row of table
+Zeile der Quelle|source row
+Ressource in MS Project|resource in MS Project
+Spalte von |column of 
+ Spalten| columns
+Parameter (ohne @)|parameter (without @)
+Funktion|function
+Spalte|column
+WORT|WORD
+FUNKTION|FUNCTION
+Text in Hochkommas (') wird nicht geschlossen.|Text in single quotes (') is not closed.
+Name in eckigen Klammern [ ] wird nicht geschlossen.|Name in square brackets [ ] is not closed.
+Kommentar /* … wird nicht mit */ geschlossen.|Comment /* … is not closed with */.
+Schließende Klammer „)“ ohne öffnende.|Closing bracket ")" without opening one.
+Eine Klammer „(“ wird nicht geschlossen.|One bracket "(" is not closed.
+ Klammern „(“ werden nicht geschlossen.| brackets "(" are not closed.
+Komma direkt vor | Comma right before 
+ – vermutlich ein überzähliges Komma in der Spaltenliste.| – probably a superfluous comma in the column list.
+Komma direkt vor „)“.|Comma right before ")".
+“ ist zusammengefaltet („>“) und enthält „--“ (Zeile |" is folded (">") and contains "--" (line 
+): Beim Verbinden der Zeilen wird alles danach zum Kommentar. Mit „|“ bleiben die Zeilenumbrüche erhalten.|): when the lines are joined, everything after it becomes a comment. With "|" the line breaks are kept.
+in „|“ umwandeln|convert to "|"
+SQL in QueryDatabase „|SQL in QueryDatabase "
+Mehrzeilig – im JSON bleibt es eine Zeile|Multi-line – it stays one line in the JSON
+Auf eine Zeile gebracht (Zeilenumbrüche durch Leerzeichen ersetzt)|Joined into one line (line breaks replaced by spaces)
+Auf eine Zeile gebracht|Joined into one line
+⇅ Abfrage formatieren|⇅ Format query
+Abfrage am Cursor mehrzeilig bzw. wieder einzeilig – Strg+Alt+F|Query at the cursor multi-line or back to one line – Ctrl+Alt+F
+“: |": 
+SPALTE|COLUMN
+TABELLE|TABLE
+WERT|VALUE
+FELD|FIELD

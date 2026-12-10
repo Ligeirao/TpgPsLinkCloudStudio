@@ -33,13 +33,22 @@ function build() {
   const catalog = learn(jobs);
   const docs = {};
   [['spec', 'spec/full-spec.md'], ['nquery', 'spec/nquery-reference.md'], ['contracts', 'spec/nquery-action-contracts.md']].forEach(([k, f]) => { const p = path.join(dir, f); if (fs.existsSync(p)) docs[k] = fs.readFileSync(p, 'utf8'); });
+  // NQuery-Funktionen (Abschnitt 11 der NQuery-Referenz) für die Autovervollständigung
+  const functions = [];
+  if (docs.nquery) {
+    const sec = docs.nquery.split(/^## 11\./m)[1] || '';
+    const code = (/```\n([\s\S]*?)```/.exec(sec) || [])[1] || '';
+    const byName = {};
+    code.split('\n').forEach((l) => { const m = /^([A-Z_][A-Z0-9_]*)\((.*)\)\s*:\s*(.+)$/.exec(l.trim()); if (!m) return; (byName[m[1]] = byName[m[1]] || []).push(l.trim()); });
+    Object.keys(byName).sort().forEach((n) => functions.push({ name: n, sigs: byName[n] }));
+  }
   const chg = fs.existsSync(path.join(dir, 'CHANGELOG.md')) ? fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8') : '';
   const ver = (/^##\s*\[?v?([0-9][^\]\s]*)/m.exec(chg) || [])[1] || '';
   let extVer = '';
   try { extVer = JSON.parse(fs.readFileSync(path.join(dir, 'vscode-extension', 'package.json'), 'utf8')).version || ''; } catch (e) { /* optional */ }
   const info = { version: extVer || ver, examples: jobs.length, builtAt: new Date().toISOString().slice(0, 10) };
-  const data = JSON.stringify({ catalog, docs, info }).replace(/</g, '\\u003c');
-  const script = bundle + '\n;(function(){var d=' + data + ';PSWorkgroup.catalog=d.catalog;PSWorkgroup.docs=d.docs;PSWorkgroup.info=d.info;})();';
+  const data = JSON.stringify({ catalog, docs, info, functions }).replace(/</g, '\\u003c');
+  const script = bundle + '\n;(function(){var d=' + data + ';PSWorkgroup.catalog=d.catalog;PSWorkgroup.docs=d.docs;PSWorkgroup.info=d.info;PSWorkgroup.functions=d.functions;})();';
   return { script: script.replace(/<\/script/gi, '<\\/script'), info };
 }
 

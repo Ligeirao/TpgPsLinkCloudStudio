@@ -2,6 +2,13 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.24.0 – 2026-12-10
+
+- **Mehrzeilige Abfragen:** „⇅ Abfrage formatieren“ (Strg+Alt+F) bricht die Abfrage am Cursor vor SELECT, FROM, JOIN, WHERE, GROUP BY, ORDER BY … um (YAML `>-`, im JSON bleibt es eine Zeile) bzw. bringt sie wieder auf eine Zeile. Beim JSON-Import werden lange Abfragen automatisch so dargestellt – nur wenn das JSON danach exakt gleich bleibt (geprüft an allen 105 Workgroup-Beispielen).
+- Warnung mit „Beheben“, wenn ein zusammengefalteter Block („>“) `--`-Kommentare enthält (würde den Rest auskommentieren) → Umwandlung in `|`.
+- **Vorschläge innerhalb von Abfragen** je nach Action und Feld: NQuery-Schlüsselwörter und alle 61 eingebauten Funktionen mit Signatur (aus dem Workgroup-Standard), Parameter, nach `@Tabelle.` deren Spalten sowie `RowCount()`/`Col()`, `_left.`/`_right.` (AnalyzeDifferences), `_entity.`/`_entity_NewValue.` (MaintainOData), `_table.` (SendMail), .NET-Methoden wie `PadLeft`, OData-Operatoren im QueryOData-Filter, SQL-Schlüsselwörter in QueryDatabase. Spalten erkennt das Studio aus QueryOData-`select`, SELECT-Listen und AnalyzeDifferences.
+- **SQL-Prüfung für QueryDatabase:** eindeutige Strukturfehler (offene Klammern, Texte, `[Namen]`, Kommentare, Komma vor FROM/`)`). Bewusst keine volle T-SQL-Grammatik: ein getesteter Parser meldete bei 6 von 22 echten Workgroup-Abfragen Fehler, obwohl sie gültig sind.
+
 ## 1.23.1 – 2026-12-10
 
 - Neue Systemlink-Typen im Mandanten: **SQL-Datenbank** (QueryDatabase), **PowerShell (HTTP)** (ExecutePowerShell, optional) und **MS Project Client** (Dataverse-Umgebung des MS-Project-Clients für `clientSystemLinks` und Impersonation; Metadaten und Prüfungen wie bei Dataverse).
