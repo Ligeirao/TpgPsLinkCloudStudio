@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.23.1 – 2026-12-10
+
+- Neue Systemlink-Typen im Mandanten: **SQL-Datenbank** (QueryDatabase), **PowerShell (HTTP)** (ExecutePowerShell, optional) und **MS Project Client** (Dataverse-Umgebung des MS-Project-Clients für `clientSystemLinks` und Impersonation; Metadaten und Prüfungen wie bei Dataverse).
+- Prüfung: QueryDatabase und ExecutePowerShell werden gegen den passenden Systemlink-Typ geprüft; Aliase in `clientSystemLinks` müssen im Mandanten existieren.
+
 ## 1.23.0 – 2026-12-10
 
 - **Neue Ablauf-Ansicht** im Stil der Workgroup-Oberfläche: Blöcke als Karten mit allen Actions (Typ, ID, Ziel bzw. Ausgabe), Pfeile ab der aufrufenden Action (ruft auf / wenn ja / sonst / Schleife), Client-Blöcke (`projectDesktop`) und Subjobs gekennzeichnet, Fehler/Warnungen als Punkt an Block bzw. Action.

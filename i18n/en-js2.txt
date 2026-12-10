@@ -342,3 +342,18 @@ Tokens: |Tokens:
  Ausgabe| output
  Runden| rounds
 Prüft YAML in Studio-Notation mit der Studio-Prüfung und dem Workgroup-Verifier (Schema, Actions, NQuery-Typen, Parameterfluss). Entweder ein vollständiger Job (job: + blocks:) oder eine Blockliste ("- block: …"), die an den aktuellen Job angehängt geprüft wird. Vor jedem Vorschlag aufrufen und Fehler beheben.|Checks YAML in studio notation with the studio checks and the workgroup verifier (schema, actions, NQuery types, parameter flow). Either a complete job (job: + blocks:) or a block list ("- block: …") that is checked appended to the current job. Call it before every proposal and fix errors.
+SQL-Datenbank|SQL database
+PowerShell (HTTP)|PowerShell (HTTP)
+ erwartet einen Systemlink vom Typ | expects a system link of type 
+ oder | or 
+“ ist im Mandanten als |" is set up in the client as 
+ angelegt.| .
+ nicht – als Typ „MS Project Client“ anlegen.| – add it with type "MS Project Client".
+“ ist als |" is set up as 
+, erwartet wird „MS Project Client“ bzw. Dataverse.|, expected "MS Project Client" or Dataverse.
+server.database.windows.net / Datenbank (Info)|server.database.windows.net / database (info)
+https://api.firma.ch (Basis-URL, optional)|https://api.company.com (base URL, optional)
+Dataverse-Umgebung, die der MS-Project-Client nutzt. Im Job unter job: clientSystemLinks: projectDesktop: [|Dataverse environment used by the MS Project client. In the job add under job: clientSystemLinks: projectDesktop: [
+] eintragen; QueryOData/MaintainOData mit impersonationClientType: projectDesktop greifen darüber zu.|]; QueryOData/MaintainOData with impersonationClientType: projectDesktop use it.
+Für QueryDatabase. Verbindungsdaten liegen nur in PSLink, hier nur der Alias (optional Server/Datenbank als Info).|For QueryDatabase. Connection details live in PSLink only; here just the alias (optionally server/database as info).
+Optionaler HTTP-Systemlink für ExecutePowerShell (im Skript als $systemLinkURI). Der Job braucht requires: [powershell-execution].|Optional HTTP system link for ExecutePowerShell (available in the script as $systemLinkURI). The job needs requires: [powershell-execution].

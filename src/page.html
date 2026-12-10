@@ -112,7 +112,7 @@ body.resizing .CodeMirror, body.resizing iframe { pointer-events: none; }
 .link { border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; background: var(--sunk); }
 .link .row > * { flex: 1 1 140px; }
 .link .row > .nm { flex: 0 1 110px; }
-.link .row > .ty { flex: 0 1 130px; }
+.link .row > .ty { flex: 0 1 170px; }
 .link .meta { font-size: 12.5px; color: var(--muted); display: grid; gap: 6px; }
 .link .meta b { color: var(--ink); font-weight: 600; }
 .link code { font: 11.5px var(--f-mono); background: var(--panel); border: 1px solid var(--line); padding: 2px 5px; border-radius: 3px; overflow-wrap: anywhere; user-select: all; }
@@ -1204,7 +1204,7 @@ function renderJobs() {
     var g = el('div', { cls: 'tgroup' });
     if (groups.length > 1 || tid || Object.keys(S.tenants).length) {
       var t = S.tenants[tid];
-      var dvl = t ? t.links.filter(function (l) { return l.type === 'Dataverse'; }) : [];
+      var dvl = t ? t.links.filter(function (l) { return isDvType(l.type); }) : [];
       var loaded = dvl.filter(function (l) { return S.snapInfo[snapKey(tid, l.name)]; }).length;
       g.appendChild(el('div', { cls: 'thead' }, [
         el('span', { cls: 'tn', text: t ? t.name : 'Ohne Mandant', title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
@@ -1277,7 +1277,7 @@ function quickCheck(id) {
 function tenantOf(id) { var t = S.jobs[id] && S.jobs[id].tenant; return t && S.tenants[t] ? t : ''; }
 function curTenant() { return S.current ? tenantOf(S.current) : ''; }
 function snapKey(tid, link) { return (tid + '__' + link).replace(/[^\w.\-~:@+]/g, '-'); }
-function dvLinks(tid) { var t = S.tenants[tid]; return t ? t.links.filter(function (l) { return l.type === 'Dataverse' && l.name; }) : []; }
+function dvLinks(tid) { var t = S.tenants[tid]; return t ? t.links.filter(function (l) { return isDvType(l.type) && l.name; }) : []; }
 function metaByLink(tid) {
   var out = {};
   dvLinks(tid).forEach(function (l) { var s = S.snaps[snapKey(tid, l.name)]; if (s) out[l.name] = s; });
@@ -1367,7 +1367,10 @@ function ensureSnaps(tid) {
   });
 }
 // Systemlinks der Aktionen gegen die Systemlinks des Mandanten prüfen
-var LINK_TYPES = { QueryOData: 'Dataverse', MaintainOData: 'Dataverse', ExecuteSapRfc: 'SAP' };
+/* Systemlink-Typen im Mandanten. „MS Project Client“ ist eine Dataverse-Umgebung, die der MS-Project-Client nutzt (clientSystemLinks, Impersonation). */
+var SYSLINK_TYPES = [['Dataverse', 'Dataverse'], ['MS Project Client', 'MS Project Client'], ['SAP', 'SAP'], ['SQL-Datenbank', 'SQL-Datenbank'], ['PowerShell', 'PowerShell (HTTP)']];
+function isDvType(t) { return t === 'Dataverse' || t === 'MS Project Client'; }
+var LINK_TYPES = { QueryOData: ['Dataverse', 'MS Project Client'], MaintainOData: ['Dataverse', 'MS Project Client'], ExecuteSapRfc: ['SAP'], QueryDatabase: ['SQL-Datenbank'], ExecutePowerShell: ['PowerShell'] };
 function systemLinkIssues(job) {
   var tid = curTenant(), out = [];
   if (!tid || (S.jobs[S.current] && S.jobs[S.current].ref)) return out;
@@ -1379,14 +1382,23 @@ function systemLinkIssues(job) {
       if (!LINK_TYPES[type] || typeof link !== 'string') continue;
       var l = links.filter(function (x) { return x.name === link; })[0];
       if (!l) {
-        var same = links.filter(function (x) { return x.type === LINK_TYPES[type]; }).map(function (x) { return x.name; });
+        var same = links.filter(function (x) { return LINK_TYPES[type].indexOf(x.type) >= 0; }).map(function (x) { return x.name; });
         var cand = same.length ? same : names;
         out.push({ level: 'error', msg: type + ' „' + d.id + '“: Systemlink „' + link + '“ gibt es im Mandanten ' + S.tenants[tid].name + ' nicht.' + (cand.length ? ' Meintest du ' + cand.map(function (n) { return '„' + n + '“'; }).join(' oder ') + '?' : ' Im Mandanten ist kein Systemlink angelegt.'), block: b.id, action: d.id, token: link });
-      } else if (l.type !== LINK_TYPES[type] && !seen[type + link]) {
+      } else if (LINK_TYPES[type].indexOf(l.type) < 0 && !seen[type + link]) {
         seen[type + link] = 1;
-        out.push({ level: 'warn', msg: type + ' „' + d.id + '“ erwartet einen ' + LINK_TYPES[type] + '-Systemlink, „' + link + '“ ist im Mandanten als ' + l.type + ' angelegt.', block: b.id, action: d.id, token: link });
+        out.push({ level: 'warn', msg: type + ' „' + d.id + '“ erwartet einen Systemlink vom Typ ' + LINK_TYPES[type].join(' oder ') + ', „' + link + '“ ist im Mandanten als ' + l.type + ' angelegt.', block: b.id, action: d.id, token: link });
       }
     }
+  });
+  // clientSystemLinks: die Aliase müssen im Mandanten existieren
+  var csl = job.metadata && job.metadata.clientSystemLinks;
+  if (csl && typeof csl === 'object') Object.keys(csl).forEach(function (ct) {
+    (Array.isArray(csl[ct]) ? csl[ct] : []).forEach(function (alias) {
+      var l = links.filter(function (x) { return x.name === alias; })[0];
+      if (!l) out.push({ level: 'error', msg: 'clientSystemLinks.' + ct + ': Systemlink „' + alias + '“ gibt es im Mandanten ' + S.tenants[tid].name + ' nicht – als Typ „MS Project Client“ anlegen.', line: (S.parsed && S.parsed.index && S.parsed.index.jobLine != null ? S.parsed.index.jobLine + 1 : 1), token: alias });
+      else if (!isDvType(l.type)) out.push({ level: 'warn', msg: 'clientSystemLinks.' + ct + ': „' + alias + '“ ist als ' + l.type + ' angelegt, erwartet wird „MS Project Client“ bzw. Dataverse.', token: alias, line: 1 });
+    });
   });
   return out;
 }
@@ -1909,7 +1921,7 @@ function openProbe(blockId, actionId) {
   if (act.type !== 'QueryOData') { toast('Probelauf gibt es nur für QueryOData'); return; }
   var inp = act.def.input || {}, tid = curTenant();
   var link = tid ? S.tenants[tid].links.filter(function (l) { return l.name === inp.systemLink; })[0] : null;
-  if (!link || link.type !== 'Dataverse') { toast(tid ? 'Systemlink „' + inp.systemLink + '“ ist im Mandanten nicht als Dataverse eingerichtet' : 'Job zuerst einem Mandanten zuordnen'); return; }
+  if (!link || !isDvType(link.type)) { toast(tid ? 'Systemlink „' + inp.systemLink + '“ ist im Mandanten nicht als Dataverse eingerichtet' : 'Job zuerst einem Mandanten zuordnen'); return; }
   if (!inClaudeView() && (W.configured(link) || W.inVsCode())) return openDirectProbe(inp, link, act, actionId);
   var server = link.connector || DV_CONNECTORS[0];
   var snap = S.snaps[snapKey(tid, link.name)] || null;
@@ -2004,13 +2016,16 @@ function renderTenantForm() {
   d.links.forEach(function (l, i) {
     var nm = el('input', { type: 'text', value: l.name, 'aria-label': 'Systemlink-Name', placeholder: 'PPP' });
     nm.addEventListener('input', function () { l.name = nm.value.trim(); });
-    var ty = el('select', { 'aria-label': 'Typ' }, [el('option', { value: 'Dataverse', text: 'Dataverse' }), el('option', { value: 'SAP', text: 'SAP' })]);
+    var ty = el('select', { 'aria-label': 'Typ' }, SYSLINK_TYPES.map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
     ty.value = l.type; ty.addEventListener('change', function () { l.type = ty.value; renderTenantForm(); });
-    var url = el('input', { type: 'text', value: l.url || '', 'aria-label': 'Umgebungs-URL', placeholder: l.type === 'Dataverse' ? 'https://firma.crm17.dynamics.com' : 'optional' });
+    var url = el('input', { type: 'text', value: l.url || '', 'aria-label': 'Umgebungs-URL', placeholder: isDvType(l.type) ? 'https://firma.crm17.dynamics.com' : l.type === 'SQL-Datenbank' ? 'server.database.windows.net / Datenbank (Info)' : l.type === 'PowerShell' ? 'https://api.firma.ch (Basis-URL, optional)' : 'optional' });
     url.addEventListener('input', function () { l.url = url.value.trim().replace(/\/+$/, ''); });
     var rm = el('button', { type: 'button', cls: 'btn sm ghost danger', text: 'Entfernen', onclick: function () { d.links.splice(i, 1); renderTenantForm(); } });
     var box = el('div', { cls: 'link' }, [el('div', { cls: 'row' }, [el('label', { cls: 'nm' }, ['Systemlink', nm]), el('label', { cls: 'ty' }, ['Typ', ty]), el('label', null, ['Umgebung', url]), rm])]);
-    if (l.type === 'Dataverse') {
+    if (l.type === 'MS Project Client') box.appendChild(el('div', { cls: 'note', text: 'Dataverse-Umgebung, die der MS-Project-Client nutzt. Im Job unter job: clientSystemLinks: projectDesktop: [' + (l.name || 'Name') + '] eintragen; QueryOData/MaintainOData mit impersonationClientType: projectDesktop greifen darüber zu.' }));
+    if (l.type === 'SQL-Datenbank') box.appendChild(el('div', { cls: 'note', text: 'Für QueryDatabase. Verbindungsdaten liegen nur in PSLink, hier nur der Alias (optional Server/Datenbank als Info).' }));
+    if (l.type === 'PowerShell') box.appendChild(el('div', { cls: 'note', text: 'Optionaler HTTP-Systemlink für ExecutePowerShell (im Skript als $systemLinkURI). Der Job braucht requires: [powershell-execution].' }));
+    if (isDvType(l.type)) {
       var key = snapKey(tenantSel, l.name), inf = S.snapInfo[key];
       var meta = el('div', { cls: 'meta' });
       meta.appendChild(el('div', null, inf ? [el('b', { text: inf.sets + (inf.sets === 1 ? ' Tabelle' : ' Tabellen') }), ' geladen am ' + new Date(inf.loadedAt).toLocaleString('de-CH') + (inf.partial ? ' · ' + (inf.src === 'web' ? 'direkt' : 'über Connector') + ' (Auswahl, Verzeichnis: ' + (inf.catalog || 0) + ' Tabellen)' : inf.defs ? ' · mit Primärnamen und Anzeigenamen' : ' · ohne EntityDefinitions (Primärnamen fehlen)')] : ['Noch keine Metadaten geladen.']));
