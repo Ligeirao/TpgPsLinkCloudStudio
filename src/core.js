@@ -810,9 +810,9 @@
   }
   function targetsOf(t, d) {
     var i = d.input || {}, r = [];
-    if (t === 'ExecuteBlock' && i.blockId) r.push({ block: i.blockId, how: 'ruft auf' });
-    if (t === 'If') { if (i.thenBlockId) r.push({ block: i.thenBlockId, how: 'wenn ja' }); if (i.elseBlockId) r.push({ block: i.elseBlockId, how: 'sonst' }); }
-    if (t === 'For' && i.doBlockId) r.push({ block: i.doBlockId, how: 'Schleife' });
+    if (t === 'ExecuteBlock' && i.blockId) r.push({ block: i.blockId, how: 'ruft auf', kind: 'call' });
+    if (t === 'If') { if (i.thenBlockId) r.push({ block: i.thenBlockId, how: 'wenn ja', kind: 'yes' }); if (i.elseBlockId) r.push({ block: i.elseBlockId, how: 'sonst', kind: 'no' }); }
+    if (t === 'For' && i.doBlockId) r.push({ block: i.doBlockId, how: 'Schleife', kind: 'loop' });
     return r;
   }
 
@@ -829,7 +829,7 @@
         a.outs.forEach(function (p) { known[p] = 1; });
         res.counts[t] = (res.counts[t] || 0) + 1; res.actionCount++;
       }
-      var blk = { id: b.id, actions: acts };
+      var blk = { id: b.id, type: b.type || '', actions: acts };
       res.blocks.push(blk);
       if (!res.byId[b.id]) res.byId[b.id] = blk;
     });

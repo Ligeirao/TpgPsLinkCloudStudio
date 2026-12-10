@@ -309,3 +309,36 @@ Claude (Anthropic-API) ist nicht eingerichtet (API-Schlüssel fehlt).|Claude (An
 Die Anthropic-API ist von hier aus nicht erreichbar. In der Claude-Ansicht sind Aufrufe an fremde Server gesperrt (dort „Claude (in Claude)“ wählen). Sonst: Netzwerk, Proxy und Endpunkt prüfen.|The Anthropic API cannot be reached from here. In the Claude view calls to other servers are blocked (choose "Claude (in Claude)" there). Otherwise check network, proxy and endpoint.
 Fehler im Antwortstrom|Error in the response stream
  hat noch keine Aktionen – nach „actions:“ mit „- “ eine Action einfügen.| has no actions yet – add an action after "actions:" with "- ".
+Der Ablauf erscheint, sobald das YAML gültig ist.|The flow appears once the YAML is valid.
+ – im Subjob „| – in sub job "
+ – wird von keinem Block aufgerufen| – not called by any block
+ · Klick springt zum Block| · click jumps to the block
+ · Klick springt zur Action| · click jumps to the action
+ – Klick springt zur aufrufenden Action| – click jumps to the calling action
+nicht erreicht|not reached
+keine Actions|no actions
+Verkleinern|Zoom out
+Vergrößern|Zoom in
+Einpassen|Fit
+Ganzen Ablauf einpassen|Fit the whole flow
+↕ Senkrecht|↕ Vertical
+↔ Waagerecht|↔ Horizontal
+Von oben nach unten anordnen – passt in schmale Fenster|Arrange top to bottom – fits narrow panes
+Von links nach rechts anordnen|Arrange left to right
+Breite Ansicht|Wide view
+Breite Ansicht schließen (Esc)|Close wide view (Esc)
+Ablauf groß über dem Editor anzeigen|Show the flow large over the editor
+ruft auf|calls
+wenn ja|if true
+sonst|else
+Schleife|loop
+Einstieg|Entry
+Tokens: |Tokens: 
+ Eingabe| input
+ (davon | (
+ aus dem Cache, | from cache, 
+ %)| %)
+ für Folgefragen zwischengespeichert)| cached for follow-up questions)
+ Ausgabe| output
+ Runden| rounds
+Prüft YAML in Studio-Notation mit der Studio-Prüfung und dem Workgroup-Verifier (Schema, Actions, NQuery-Typen, Parameterfluss). Entweder ein vollständiger Job (job: + blocks:) oder eine Blockliste ("- block: …"), die an den aktuellen Job angehängt geprüft wird. Vor jedem Vorschlag aufrufen und Fehler beheben.|Checks YAML in studio notation with the studio checks and the workgroup verifier (schema, actions, NQuery types, parameter flow). Either a complete job (job: + blocks:) or a block list ("- block: …") that is checked appended to the current job. Call it before every proposal and fix errors.

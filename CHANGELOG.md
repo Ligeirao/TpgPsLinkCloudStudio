@@ -2,6 +2,13 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.23.0 – 2026-12-10
+
+- **Neue Ablauf-Ansicht** im Stil der Workgroup-Oberfläche: Blöcke als Karten mit allen Actions (Typ, ID, Ziel bzw. Ausgabe), Pfeile ab der aufrufenden Action (ruft auf / wenn ja / sonst / Schleife), Client-Blöcke (`projectDesktop`) und Subjobs gekennzeichnet, Fehler/Warnungen als Punkt an Block bzw. Action.
+  - Waagerecht oder senkrecht (senkrecht passt in schmale Fenster: Ebenen untereinander, Pfeile in einer Bahn rechts), Zoom (Buttons, Strg+Mausrad), Einpassen, Verschieben mit der Maus, „Breite Ansicht“ über dem Editor (Esc schließt).
+  - Klick auf Blockkopf, Action, Pfeil oder Fehlerpunkt springt zur passenden YAML-Zeile (auch in Subjobs). Umgekehrt wird die Action unter dem Cursor im Ablauf hervorgehoben.
+- **Prompt-Caching:** Der gleichbleibende Teil (Rolle, Notation, Skills, Workgroup-Spezifikation, Referenzjobs) steht als System-Teil vorne; Claude über die Anthropic-API markiert ihn für den Cache, Azure OpenAI/OpenAI cachen automatisch. Unter jeder Antwort steht der Verbrauch: Eingabe, davon aus dem Cache, Ausgabe.
+
 ## 1.22.2 – 2026-12-09
 
 - Skills-Dialog: Der Workgroup-Skill heißt jetzt „NQuery in den Actions (Felder, Auswertung, Typen)“ statt „NQuery-Verträge der Actions“.

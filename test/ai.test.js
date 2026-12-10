@@ -38,13 +38,14 @@ test('AI: Claude über Anthropic-API – Streaming, Werkzeug-Runde, Header', asy
   global.fetch = async (url, o) => {
     const body = JSON.parse(o.body); calls.push({ url, headers: o.headers, body });
     if (calls.length === 1) return sse([
+      { type: 'message_start', message: { usage: { input_tokens: 100, cache_creation_input_tokens: 200, cache_read_input_tokens: 0, output_tokens: 1 } } },
       { type: 'content_block_start', index: 0, content_block: { type: 'text' } },
       { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Ich prüfe.' } },
       { type: 'content_block_start', index: 1, content_block: { type: 'tool_use', id: 'tu1', name: 'pslink_verify' } },
       { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '{"yaml":' } },
       { type: 'content_block_delta', index: 1, delta: { type: 'input_json_delta', partial_json: '"x"}' } },
-      { type: 'message_delta', delta: { stop_reason: 'tool_use' } }]);
-    return sse([{ type: 'content_block_start', index: 0, content_block: { type: 'text' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Fertig.' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' } }]);
+      { type: 'message_delta', delta: { stop_reason: 'tool_use' }, usage: { output_tokens: 40 } }]);
+    return sse([{ type: 'message_start', message: { usage: { input_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 1000 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Fertig.' } }, { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 30 } }]);
   };
   let got = null;
   const r = await A.providers.anthropic.chat('Frage', { system: 'SYS', tools: [{ name: 'pslink_verify', description: 'd', inputSchema: { type: 'object' }, execute: (i) => { got = i; return { ok: true }; } }] });
@@ -52,10 +53,31 @@ test('AI: Claude über Anthropic-API – Streaming, Werkzeug-Runde, Header', asy
   assert.deepEqual(got, { yaml: 'x' });
   assert.equal(calls[0].headers['x-api-key'], 'sk-test');
   assert.equal(calls[0].headers['anthropic-dangerous-direct-browser-access'], 'true');
-  assert.equal(calls[0].body.system, 'SYS');
+  assert.deepEqual(calls[0].body.system, [{ type: 'text', text: 'SYS', cache_control: { type: 'ephemeral' } }]);
+  assert.deepEqual(r.usage, { input: 1300, cached: 1000, written: 200, output: 70, rounds: 2 });
   assert.equal(calls[0].body.tools[0].input_schema.type, 'object');
   assert.equal(calls[1].body.messages[1].content[1].type, 'tool_use');
   assert.equal(calls[1].body.messages[2].content[0].type, 'tool_result');
   assert.equal(calls[1].body.messages[2].content[0].tool_use_id, 'tu1');
+  delete global.fetch; delete global.localStorage;
+});
+
+test('AI: OpenAI/Azure – System vorne, Verbrauch mit Cache-Treffern', async () => {
+  const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  delete require.cache[require.resolve('../src/ai.js')];
+  const A = require('../src/ai.js');
+  A.providers.openai.saveConfig({ endpoint: 'https://api.openai.com/v1', deployment: 'gpt-4.1', apiKey: 'k' });
+  let body = null;
+  global.fetch = async (url, o) => { body = JSON.parse(o.body); return new Response([
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'Hallo' } }] }),
+    'data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] }),
+    'data: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 5000, completion_tokens: 20, prompt_tokens_details: { cached_tokens: 4096 } } }),
+    'data: [DONE]'].join('\n\n') + '\n\n', { status: 200 }); };
+  const r = await A.providers.openai.chat('Frage', { system: 'SYS' });
+  assert.equal(body.messages[0].role, 'system');
+  assert.equal(body.messages[0].content, 'SYS');
+  assert.deepEqual(body.stream_options, { include_usage: true });
+  assert.equal(r.text, 'Hallo');
+  assert.deepEqual(r.usage, { input: 5000, cached: 4096, written: 0, output: 20, rounds: 1 });
   delete global.fetch; delete global.localStorage;
 });

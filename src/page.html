@@ -223,11 +223,47 @@ pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-sp
 .cm-s-pslink .cm-indent-odd { background: var(--err-soft); box-shadow: inset 0 -2px 0 var(--err); }
 .link details.direct { margin-top: 8px; border-top: 1px dashed var(--line); padding-top: 6px; }
 .link details.direct summary { cursor: pointer; font-size: 12px; color: var(--muted); }
-.diagram { padding: 12px; }
-.diagram svg { display: block; max-width: none; }
-.diagram .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-.diagram .legend i { display: inline-block; width: 22px; height: 0; border-top: 2px solid var(--t-ctrl); vertical-align: middle; margin-right: 4px; }
-.diagram .legend i.yes { border-color: var(--ok); } .diagram .legend i.no { border-color: var(--err); border-top-style: dashed; } .diagram .legend i.loop { border-color: var(--t-diff); }
+#diagramOut { display: flex; flex-direction: column; overflow: hidden; }
+.diagram { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.diagram.wide { position: fixed; inset: 16px; z-index: 60; background: var(--panel); border: 1px solid var(--line, #dde2e6); border-radius: 10px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.fl-bar { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--line, #e3e7ea); font-size: 12px; }
+.fl-bar .zl { min-width: 44px; text-align: center; color: var(--muted); font: 500 11px var(--f-mono); }
+.fl-bar .fl-wide { margin-left: auto; }
+.fl-leg { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; color: var(--muted); width: 100%; }
+.fl-leg i { display: inline-block; width: 18px; border-top: 2px solid var(--t-ctrl); margin-right: -6px; }
+.fl-leg i.yes { border-color: var(--ok); } .fl-leg i.no { border-color: var(--err); border-top-style: dashed; } .fl-leg i.loop { border-color: var(--t-diff); }
+.fl-vp { flex: 1; min-height: 320px; overflow: auto; cursor: grab; background-image: radial-gradient(var(--line, #d9dee2) 1px, transparent 1px); background-size: 18px 18px; }
+.fl-vp.drag { cursor: grabbing; user-select: none; }
+.fl-size { position: relative; }
+.fl-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.fl-edges { position: absolute; left: 0; top: 0; overflow: visible; }
+.fl-edge .ln { fill: none; stroke: var(--t-ctrl); stroke-width: 1.6; }
+.fl-edge .hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; pointer-events: stroke; }
+.fl-edge.yes .ln { stroke: var(--ok); } .fl-edge.no .ln { stroke: var(--err); stroke-dasharray: 5 4; } .fl-edge.loop .ln { stroke: var(--t-diff); }
+.fl-edge:hover .ln { stroke-width: 2.6; }
+.fl-edge .lb { font: 500 10px var(--f-mono); fill: var(--muted); }
+.fc { position: absolute; background: var(--panel, #fff); border: 1px solid var(--line, #d5dbe0); border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06); cursor: default; }
+.fc.sub { border-style: dashed; }
+.fc.client { border-color: #8a63d2; }
+.fc.client .fch { background: color-mix(in srgb, #8a63d2 14%, var(--panel, #fff)); }
+.fc.dead { opacity: .62; }
+.fc.cur { box-shadow: 0 0 0 2px var(--accent, #0f7a92); }
+.fch { display: flex; align-items: center; gap: 6px; width: 100%; height: 34px; padding: 0 10px; border: 0; border-bottom: 1px solid var(--line, #e3e7ea); background: var(--sunk); font: 600 12.5px var(--f-mono); color: inherit; text-align: left; cursor: pointer; }
+.fch .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fch .bd { flex: none; font: 500 10px/1.6 var(--f-ui); padding: 0 6px; border-radius: 9px; background: var(--line, #e3e7ea); color: var(--muted); }
+.fch .bd.start { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.fch .bd.cl { background: color-mix(in srgb, #8a63d2 20%, transparent); color: #6a45b5; }
+.fch .bd.dd { background: color-mix(in srgb, var(--err) 14%, transparent); color: var(--err); }
+.fcr { display: grid; grid-template-columns: 4px auto auto minmax(0,1fr) auto; gap: 7px; align-items: center; width: 100%; height: 24px; padding: 0 10px 0 0; border: 0; background: none; font: 11.5px var(--f-mono); color: inherit; text-align: left; cursor: pointer; }
+.fcr:hover { background: var(--sunk); }
+.fcr.cur { background: color-mix(in srgb, var(--accent, #0f7a92) 14%, transparent); }
+.fcr.empty { display: block; padding: 0 10px; color: var(--muted); cursor: default; }
+.fcr .sw { align-self: stretch; background: var(--c, var(--t-ctrl)); }
+.fcr .ty { font-weight: 600; }
+.fcr .id { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90px; }
+.fcr .tg { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.mk { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--warn, #c98a12); margin-left: auto; }
+.mk.error { background: var(--err); }
 .dg-node { cursor: pointer; }
 .dg-node rect.box { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.2; }
 .dg-node.entry rect.box { stroke: var(--accent); stroke-width: 2; }
@@ -784,6 +820,7 @@ function initEditor() {
       'Ctrl-S': function () { flushSave(); toast('Gespeichert'); }, 'Cmd-S': function () { flushSave(); toast('Gespeichert'); }
     }
   });
+  editor.on('cursorActivity', function () { clearTimeout(flowHlTimer); flowHlTimer = setTimeout(function () { highlightFlow(false); }, 120); });
   editor.getWrapperElement().hidden = true;
   editor.on('inputRead', function (cm, change) {
     if (change.origin !== '+input' || cm.state.completionActive) return;
@@ -2296,81 +2333,198 @@ function actLink(block, action) {
   return s;
 }
 /* Ablauf als Diagramm: Blöcke und Aufrufe (ExecuteBlock, If, For) */
+/* ------------------------------------------------------------------ */
+/* Ablauf: Blöcke als Karten mit Actions, Pfeile ab der aufrufenden Action */
+/* ------------------------------------------------------------------ */
+var FLOW = { dir: 'lr', zoom: 1 };
+try { var _fl = JSON.parse(lsGet('pslink-studio-flow') || '{}'); if (_fl.dir === 'tb' || _fl.dir === 'lr') FLOW.dir = _fl.dir; if (_fl.zoom > 0.2 && _fl.zoom <= 2) FLOW.zoom = _fl.zoom; } catch (e) { /* Standard */ }
+function saveFlow() { lsSet('pslink-studio-flow', JSON.stringify({ dir: FLOW.dir, zoom: FLOW.zoom })); }
 function renderDiagram() {
-  var host = $('#diagramOut'); if (!host) return; host.textContent = '';
-  if (!S.parsed || !S.parsed.an || !S.parsed.an.blocks.length) { host.appendChild(el('p', { cls: 'note', text: S.parsed && S.parsed.job === null ? 'Das Diagramm erscheint, sobald das YAML gültig ist.' : 'Keine Blöcke.', style: 'padding:16px' })); return; }
+  var host = $('#diagramOut'); if (!host) return;
+  var oldVp = host.querySelector('.fl-vp'), keep = oldVp ? { l: oldVp.scrollLeft, t: oldVp.scrollTop } : null;
+  var wasWide = !!host.querySelector('.diagram.wide');
+  host.textContent = '';
+  if (!S.parsed || !S.parsed.an || !S.parsed.an.blocks.length) { host.appendChild(el('p', { cls: 'note', text: S.parsed && S.parsed.job === null ? 'Der Ablauf erscheint, sobald das YAML gültig ist.' : 'Keine Blöcke.', style: 'padding:16px' })); return; }
   var an = S.parsed.an, owner = (S.parsed.fam && S.lastOwner) || {}, me = S.current, root = S.parsed.fam ? S.parsed.fam.root : me;
-  var ids = []; an.blocks.forEach(function (b) { if (ids.indexOf(b.id) < 0) ids.push(b.id); });
-  // Kanten
+  var ids = [], seen = {};
+  an.blocks.forEach(function (b) { if (!seen[b.id]) { seen[b.id] = 1; ids.push(b.id); } });
+  // Kanten ab der Action
   var edges = [];
-  an.blocks.forEach(function (b) {
-    var n = 0;
-    b.actions.forEach(function (a) { a.targets.forEach(function (tg) { n++; edges.push({ from: b.id, to: tg.block, how: tg.how, kind: tg.how === 'wenn ja' ? 'yes' : tg.how === 'sonst' ? 'no' : tg.how === 'Schleife' ? 'loop' : 'call', order: n, action: a.id, missing: !an.byId[tg.block] }); }); });
+  ids.forEach(function (id) {
+    an.byId[id].actions.forEach(function (a, ai) {
+      a.targets.forEach(function (tg) { edges.push({ from: id, ai: ai, action: a.id, to: tg.block, kind: tg.kind || 'call', how: tg.how, missing: !an.byId[tg.block] }); });
+    });
   });
   // Ebenen per Breitensuche ab dem Einstieg
-  var level = {}, q = [an.entry]; level[an.entry] = 0;
-  while (q.length) { var cur = q.shift(); edges.forEach(function (e) { if (e.from === cur && !e.missing && level[e.to] === undefined) { level[e.to] = level[cur] + 1; q.push(e.to); } }); }
+  var level = {}, q = [an.entry], order = [an.entry]; level[an.entry] = 0;
+  while (q.length) { var cur = q.shift(); edges.forEach(function (e) { if (e.from === cur && !e.missing && level[e.to] === undefined) { level[e.to] = level[cur] + 1; q.push(e.to); order.push(e.to); } }); }
   var maxL = 0; ids.forEach(function (id) { if (level[id] !== undefined && level[id] > maxL) maxL = level[id]; });
   var dead = ids.filter(function (id) { return level[id] === undefined; });
-  var cols = []; ids.forEach(function (id) { var l = level[id] !== undefined ? level[id] : maxL + 1; (cols[l] = cols[l] || []).push(id); });
-  var W = 210, H = 62, GX = 90, GY = 22, PAD = 24, TOP = 30;
-  var pos = {}, height = 0;
-  cols.forEach(function (c, ci) { (c || []).forEach(function (id, ri) { pos[id] = { x: PAD + ci * (W + GX), y: TOP + ri * (H + GY) }; height = Math.max(height, TOP + (ri + 1) * (H + GY)); }); });
-  var width = PAD * 2 + cols.length * W + (cols.length - 1) * GX;
+  // Reihenfolge innerhalb einer Ebene = Reihenfolge der Aufrufe (weniger Kreuzungen)
+  var cols = []; order.concat(dead).forEach(function (id) { var l = level[id] !== undefined ? level[id] : maxL + 1; (cols[l] = cols[l] || []).push(id); });
+  // Maße und Layout
+  var CW = 280, HH = 34, RH = 24, GX = 86, GY = 24, PAD = 20;
+  function hOf(id) { return HH + Math.max(1, an.byId[id].actions.length) * RH + 8; }
+  var pos = {}, W = 0, H = 0;
+  if (FLOW.dir === 'lr') {
+    cols.forEach(function (c, ci) { var y = PAD; (c || []).forEach(function (id) { pos[id] = { x: PAD + ci * (CW + GX), y: y }; y += hOf(id) + GY; H = Math.max(H, y); }); });
+    W = PAD * 2 + cols.length * CW + (cols.length - 1) * GX;
+  } else {
+    // senkrecht: Ebenen untereinander, breite Ebenen umbrechen, damit es in schmale Fenster passt
+    var avail = (wasWide ? window.innerWidth - 40 : (host.clientWidth || 600)) / Math.max(FLOW.zoom, 0.25), perRow = Math.max(1, Math.floor((avail - PAD * 2 + 40) / (CW + 40)));
+    var y0 = PAD;
+    cols.forEach(function (c) {
+      c = c || [];
+      for (var r = 0; r < c.length; r += perRow) {
+        var mh = 0;
+        c.slice(r, r + perRow).forEach(function (id, ri) { pos[id] = { x: PAD + ri * (CW + 40), y: y0 }; mh = Math.max(mh, hOf(id)); W = Math.max(W, PAD * 2 + (ri + 1) * CW + ri * 40); });
+        y0 += mh + (r + perRow < c.length ? GY : GX * 0.7);
+      }
+    });
+    H = y0; W += 70;
+  }
+  H += PAD;
+  // Probleme je Block/Action (nur aktuelles Dokument)
+  var prob = {};
+  (S.parsed.issues || []).forEach(function (i) {
+    if ((i.level !== 'error' && i.level !== 'warn') || i.block === undefined || i.other) return;
+    var k = i.block + '|' + (i.action !== undefined ? i.action : ''), cur = prob[k];
+    if (!cur || (cur.level === 'warn' && i.level === 'error')) prob[k] = i;
+  });
   var NS = 'http://www.w3.org/2000/svg';
   function sv(tag, attrs, text) { var e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); if (text != null) e.textContent = text; return e; }
-  var svg = sv('svg', { width: width, height: height + 10, viewBox: '0 0 ' + width + ' ' + (height + 10), role: 'img', 'aria-label': 'Ablaufdiagramm der Blöcke' });
+  function goto(id, actionId, line) {
+    var k = owner[id] || root;
+    var doJump = function () { jumpTo(line != null ? line : C.lineOf(S.parsed.index, actionId !== undefined ? { block: id, action: actionId } : { block: id })); };
+    if (k !== me && S.jobs[k]) { selectJob(k); setTimeout(doJump, 60); } else doJump();
+  }
+  var stage = el('div', { cls: 'fl-stage', style: 'width:' + W + 'px;height:' + H + 'px' });
+  var svg = sv('svg', { width: W, height: H, 'class': 'fl-edges', 'aria-hidden': 'true' });
   var defs = sv('defs');
   [['call', 'var(--t-ctrl)'], ['yes', 'var(--ok)'], ['no', 'var(--err)'], ['loop', 'var(--t-diff)']].forEach(function (m) {
-    var mk = sv('marker', { id: 'dg-arr-' + m[0], viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
+    var mk = sv('marker', { id: 'fl-arr-' + m[0], viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' });
     mk.appendChild(sv('path', { d: 'M0,0 L10,5 L0,10 z', style: 'fill:' + m[1] })); defs.appendChild(mk);
   });
   svg.appendChild(defs);
-  cols.forEach(function (c, ci) { if (c) svg.appendChild(sv('text', { x: PAD + ci * (W + GX), y: 16, 'class': 'dg-col' }, ci === 0 ? 'Einstieg' : (dead.length && ci === cols.length - 1 && level[c[0]] === undefined) ? 'Nicht erreicht' : 'Ebene ' + ci)); });
-  // Kanten zeichnen
-  var gE = sv('g');
+  stage.appendChild(svg);
+  // Kanten
+  var laneN = 0;
   edges.forEach(function (e) {
     if (e.missing || !pos[e.from] || !pos[e.to]) return;
-    var a = pos[e.from], b = pos[e.to], d, lx, ly;
-    if (e.from === e.to) { d = 'M' + (a.x + W - 30) + ',' + a.y + ' C' + (a.x + W + 30) + ',' + (a.y - 40) + ' ' + (a.x + W + 40) + ',' + (a.y + 20) + ' ' + (a.x + W) + ',' + (a.y + 22); lx = a.x + W + 12; ly = a.y - 14; }
-    else if (b.x > a.x) { var x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, mx = (x1 + x2) / 2; d = 'M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + mx + ',' + y2 + ' ' + x2 + ',' + y2; lx = mx; ly = (y1 + y2) / 2 - 4; }
-    else { var x1b = a.x + W / 2, y1b = a.y + H, x2b = b.x + W / 2, y2b = b.y + H; var dy = Math.max(y1b, y2b) + 30; d = 'M' + x1b + ',' + y1b + ' C' + x1b + ',' + dy + ' ' + x2b + ',' + dy + ' ' + x2b + ',' + y2b; lx = (x1b + x2b) / 2; ly = dy - 4; }
-    gE.appendChild(sv('path', { d: d, 'class': 'dg-edge ' + e.kind, 'marker-end': 'url(#dg-arr-' + e.kind + ')' }));
-    var lab = sv('text', { x: lx, y: ly, 'text-anchor': 'middle', 'class': 'dg-elabel' }, e.order + ' · ' + (e.kind === 'call' ? e.action : e.how));
-    lab.appendChild(sv('title', {}, e.action + ' (' + e.how + ')')); gE.appendChild(lab);
-  });
-  svg.appendChild(gE);
-  // Knoten
-  ids.forEach(function (id) {
-    var p = pos[id], b = an.byId[id], k = owner[id] || root, isSubOwn = k !== root;
-    var cls = 'dg-node' + (id === an.entry ? ' entry' : '') + (isSubOwn ? ' sub' : '') + (level[id] === undefined ? ' dead' : '') + (k === me ? ' here' : '');
-    var g = sv('g', { 'class': cls, transform: 'translate(' + p.x + ',' + p.y + ')', tabindex: '0', role: 'button', 'aria-label': 'Block ' + id });
-    g.appendChild(sv('rect', { 'class': 'box', width: W, height: H, rx: 7 }));
-    var counts = {}; b.actions.forEach(function (a) { counts[a.type] = (counts[a.type] || 0) + 1; });
-    var types = Object.keys(counts);
-    types.slice(0, 8).forEach(function (t, i) { g.appendChild(sv('rect', { x: 10 + i * 14, y: H - 16, width: 10, height: 6, rx: 2, style: 'fill:var(--c,var(--t-ctrl))', 'class': 'c-' + t })); });
-    g.appendChild(sv('text', { x: 10, y: 21, 'class': 't' }, id.length > 24 ? id.slice(0, 23) + '…' : id));
-    var sub = b.actions.length + (b.actions.length === 1 ? ' Aktion' : ' Aktionen') + (isSubOwn ? ' · ' + jobName(k) : '');
-    g.appendChild(sv('text', { x: 10, y: 37, 'class': 'm' }, sub.length > 34 ? sub.slice(0, 33) + '…' : sub));
-    g.appendChild(sv('title', {}, id + '\n' + types.map(function (t) { return counts[t] + '× ' + t; }).join(', ') + (isSubOwn ? '\nim Subjob „' + jobName(k) + '“' : '') + (level[id] === undefined ? '\nwird von keinem Block aufgerufen' : '')));
-    function go() {
-      if (k !== me && S.jobs[k]) { selectJob(k); setTimeout(function () { jumpTo(C.lineOf(S.parsed.index, { block: id })); }, 60); }
-      else jumpTo(C.lineOf(S.parsed.index, { block: id }));
+    var a = pos[e.from], b = pos[e.to];
+    var x1 = a.x + CW, y1 = a.y + HH + e.ai * RH + RH / 2, x2, y2, d;
+    if (FLOW.dir === 'lr') {
+      x2 = b.x; y2 = b.y + HH / 2;
+      if (x2 > x1) { var mx = x1 + Math.max(30, (x2 - x1) / 2); d = 'M' + x1 + ',' + y1 + ' C' + mx + ',' + y1 + ' ' + (x2 - Math.max(30, (x2 - x1) / 2)) + ',' + y2 + ' ' + x2 + ',' + y2; }
+      else { d = 'M' + x1 + ',' + y1 + ' C' + (x1 + 70) + ',' + y1 + ' ' + (x2 - 70) + ',' + y2 + ' ' + x2 + ',' + y2; }
+    } else {
+      // senkrecht: Pfeile laufen in einer Bahn rechts neben den Karten (keine Linien quer über Karten)
+      x2 = b.x + CW; y2 = b.y + HH / 2;
+      var lane = Math.max(a.x, b.x) + CW + 14 + (laneN++ % 10) * 5, r = 6, dn = y2 > y1 ? 1 : -1;
+      d = 'M' + x1 + ',' + y1 + ' H' + (lane - r) + ' Q' + lane + ',' + y1 + ' ' + lane + ',' + (y1 + dn * r) + ' V' + (y2 - dn * r) + ' Q' + lane + ',' + y2 + ' ' + (lane - r) + ',' + y2 + ' H' + (x2 + 1);
     }
-    g.addEventListener('click', go);
-    g.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); go(); } });
+    var g = sv('g', { 'class': 'fl-edge ' + e.kind, tabindex: '-1' });
+    g.appendChild(sv('path', { d: d, 'class': 'hit' }));
+    g.appendChild(sv('path', { d: d, 'class': 'ln', 'marker-end': 'url(#fl-arr-' + e.kind + ')' }));
+    if (e.kind !== 'call' && FLOW.dir === 'lr') g.appendChild(sv('text', { x: x2 - 8, y: y2 - 6, 'text-anchor': 'end', 'class': 'lb' }, e.kind === 'yes' ? 'wenn ja' : e.kind === 'no' ? 'sonst' : 'Schleife'));
+    g.appendChild(sv('title', {}, e.from + ' › ' + e.action + ' → ' + e.to + ' (' + e.how + ') – Klick springt zur aufrufenden Action'));
+    g.addEventListener('click', function (ev) { ev.stopPropagation(); goto(e.from, e.action); });
     svg.appendChild(g);
   });
-  var missing = edges.filter(function (e) { return e.missing; });
-  var wrap = el('div', { cls: 'diagram' }, [
-    el('div', { cls: 'legend' }, [el('span', null, [el('i'), 'ruft auf']), el('span', null, [el('i', { cls: 'yes' }), 'If: wenn ja']), el('span', null, [el('i', { cls: 'no' }), 'If: sonst']), el('span', null, [el('i', { cls: 'loop' }), 'For: Schleife']),
-      el('span', { text: 'Zahl = Reihenfolge im Block · gestrichelter Rahmen = Block aus Subjob · Klick springt zum Block' })]),
-    el('div', { style: 'overflow:auto' }, [svg])
+  // Karten
+  ids.forEach(function (id) {
+    var p = pos[id], b = an.byId[id], k = owner[id] || root, isSubOwn = k !== root;
+    var card = el('div', { cls: 'fc' + (id === an.entry ? ' entry' : '') + (isSubOwn ? ' sub' : '') + (level[id] === undefined ? ' dead' : '') + (b.type ? ' client' : '') + (k === me ? ' here' : ''), style: 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + CW + 'px', 'data-block': id });
+    var bp = prob[id + '|'];
+    var head = el('button', { type: 'button', cls: 'fch', title: 'Block ' + id + (isSubOwn ? ' – im Subjob „' + jobName(k) + '“' : '') + (level[id] === undefined ? ' – wird von keinem Block aufgerufen' : '') + ' · Klick springt zum Block' }, [
+      el('span', { cls: 'nm', text: id }),
+      id === an.entry ? el('span', { cls: 'bd start', text: 'Einstieg' }) : null,
+      b.type ? el('span', { cls: 'bd cl', text: b.type }) : null,
+      isSubOwn ? el('span', { cls: 'bd sj', text: jobName(k) }) : null,
+      level[id] === undefined ? el('span', { cls: 'bd dd', text: 'nicht erreicht' }) : null,
+      bp ? el('span', { cls: 'mk ' + bp.level, title: bp.msg }) : null
+    ].filter(Boolean));
+    head.addEventListener('click', function (ev) { ev.stopPropagation(); goto(id); });
+    card.appendChild(head);
+    if (!b.actions.length) card.appendChild(el('div', { cls: 'fcr empty', text: 'keine Actions' }));
+    b.actions.forEach(function (a, ai) {
+      var tgt = a.targets.length ? '→ ' + a.targets.map(function (t) { return t.block; }).join(', ') : (a.outs.length ? '→ @' + a.outs.join(', @') : '');
+      var ap = prob[id + '|' + a.id];
+      var row = el('button', { type: 'button', cls: 'fcr', 'data-action': a.id === undefined ? '' : String(a.id), title: a.type + ' „' + a.id + '“' + (tgt ? ' ' + tgt : '') + (ap ? '\n' + ap.msg : '') + ' · Klick springt zur Action' }, [
+        el('span', { cls: 'sw c-' + a.type }),
+        el('span', { cls: 'ty', text: a.type }),
+        el('span', { cls: 'id', text: a.id == null ? '' : String(a.id) }),
+        el('span', { cls: 'tg', text: tgt }),
+        ap ? el('span', { cls: 'mk ' + ap.level, title: ap.msg }) : null
+      ].filter(Boolean));
+      row.addEventListener('click', function (ev) { ev.stopPropagation(); goto(id, a.id, ap && ap.ln != null && k === me ? ap.ln : undefined); });
+      card.appendChild(row);
+    });
+    stage.appendChild(card);
+  });
+  // Ansicht mit Zoom
+  var sizer = el('div', { cls: 'fl-size' }, [stage]);
+  var vp = el('div', { cls: 'fl-vp' }, [sizer]);
+  function applyZoom() { stage.style.transform = 'scale(' + FLOW.zoom + ')'; sizer.style.width = Math.ceil(W * FLOW.zoom) + 'px'; sizer.style.height = Math.ceil(H * FLOW.zoom) + 'px'; zl.textContent = Math.round(FLOW.zoom * 100) + ' %'; }
+  function setZoom(z, cx, cy) {
+    z = Math.max(0.25, Math.min(2, z)); var old = FLOW.zoom; if (z === old) return;
+    cx = cx == null ? vp.clientWidth / 2 : cx; cy = cy == null ? vp.clientHeight / 2 : cy;
+    var px = (vp.scrollLeft + cx) / old, py = (vp.scrollTop + cy) / old;
+    FLOW.zoom = z; applyZoom(); vp.scrollLeft = px * z - cx; vp.scrollTop = py * z - cy; saveFlow();
+  }
+  function fit() { var z = Math.min((vp.clientWidth - 8) / W, wrap.classList.contains('wide') ? (vp.clientHeight - 8) / H : 9, 1.2); setZoom(Math.max(0.25, z)); vp.scrollLeft = 0; vp.scrollTop = 0; }
+  var zl = el('span', { cls: 'zl' });
+  function tb(label, title, fn, cls) { var bt = el('button', { type: 'button', cls: 'btn sm ghost' + (cls ? ' ' + cls : ''), text: label, title: title }); bt.addEventListener('click', fn); return bt; }
+  var wrap = el('div', { cls: 'diagram' + (wasWide ? ' wide' : '') });
+  var bar = el('div', { cls: 'fl-bar' }, [
+    tb('−', 'Verkleinern', function () { setZoom(FLOW.zoom / 1.2); }), zl, tb('+', 'Vergrößern', function () { setZoom(FLOW.zoom * 1.2); }),
+    tb('Einpassen', 'Ganzen Ablauf einpassen', fit),
+    tb(FLOW.dir === 'lr' ? '↕ Senkrecht' : '↔ Waagerecht', FLOW.dir === 'lr' ? 'Von oben nach unten anordnen – passt in schmale Fenster' : 'Von links nach rechts anordnen', function () { FLOW.dir = FLOW.dir === 'lr' ? 'tb' : 'lr'; saveFlow(); renderDiagram(); var v = $('#diagramOut .fl-vp'); if (v) { v.scrollLeft = 0; v.scrollTop = 0; } }),
+    tb(wasWide ? 'Schließen' : 'Breite Ansicht', wasWide ? 'Breite Ansicht schließen (Esc)' : 'Ablauf groß über dem Editor anzeigen', function () { wrap.classList.toggle('wide'); renderDiagram(); }, 'fl-wide'),
+    el('span', { cls: 'fl-leg' }, [el('i'), 'ruft auf', el('i', { cls: 'yes' }), 'wenn ja', el('i', { cls: 'no' }), 'sonst', el('i', { cls: 'loop' }), 'Schleife'])
   ]);
+  wrap.appendChild(bar); wrap.appendChild(vp);
+  var missing = edges.filter(function (e) { return e.missing; });
   if (missing.length) wrap.appendChild(el('p', { cls: 'err', text: 'Aufrufe ohne Ziel: ' + missing.map(function (e) { return e.from + ' › ' + e.action + ' → ' + e.to; }).join(', ') }));
   if (dead.length) wrap.appendChild(el('p', { cls: 'note', text: 'Nicht erreicht: ' + dead.join(', ') + ' – wird von keinem Block aufgerufen.' }));
   host.appendChild(wrap);
+  applyZoom();
+  if (keep) { vp.scrollLeft = keep.l; vp.scrollTop = keep.t; }
+  // Verschieben mit gedrückter Maus, Zoom mit Strg+Mausrad
+  var drag = null;
+  vp.addEventListener('pointerdown', function (ev) { if (ev.button !== 0 || ev.target.closest('.fc') || ev.target.closest('.fl-edge')) return; drag = { x: ev.clientX, y: ev.clientY, l: vp.scrollLeft, t: vp.scrollTop }; vp.setPointerCapture(ev.pointerId); vp.classList.add('drag'); });
+  vp.addEventListener('pointermove', function (ev) { if (!drag) return; vp.scrollLeft = drag.l - (ev.clientX - drag.x); vp.scrollTop = drag.t - (ev.clientY - drag.y); });
+  vp.addEventListener('pointerup', function () { drag = null; vp.classList.remove('drag'); });
+  vp.addEventListener('wheel', function (ev) { if (!ev.ctrlKey && !ev.metaKey) return; ev.preventDefault(); var r = vp.getBoundingClientRect(); setZoom(FLOW.zoom * (ev.deltaY < 0 ? 1.1 : 1 / 1.1), ev.clientX - r.left, ev.clientY - r.top); }, { passive: false });
+  highlightFlow(true);
 }
+/* Cursor im YAML -> Block/Action im Ablauf hervorheben */
+function flowLocAt(line) {
+  var idx = S.parsed && S.parsed.index; if (!idx) return null;
+  var b = null; idx.blocks.forEach(function (x) { if (x.line <= line) b = x; });
+  if (!b) return null;
+  var a = null; b.actions.forEach(function (x) { if (x.line <= line) a = x; });
+  return { block: b.id, action: a ? a.id : undefined };
+}
+var flowHlTimer = null;
+function highlightFlow(noScroll) {
+  var host = $('#diagramOut'); if (!host || !editor) return;
+  host.querySelectorAll('.fc.cur, .fcr.cur').forEach(function (x) { x.classList.remove('cur'); });
+  var loc = flowLocAt(editor.getCursor().line); if (!loc) return;
+  var card = Array.prototype.filter.call(host.querySelectorAll('.fc'), function (c) { return c.getAttribute('data-block') === loc.block; })[0];
+  if (!card) return;
+  card.classList.add('cur');
+  var row = loc.action !== undefined ? Array.prototype.filter.call(card.querySelectorAll('.fcr'), function (r) { return r.getAttribute('data-action') === String(loc.action); })[0] : null;
+  if (row) row.classList.add('cur');
+  if (noScroll) return;
+  var vp = host.querySelector('.fl-vp'); if (!vp || !vp.offsetParent) return;
+  var t = (row || card).getBoundingClientRect(), v = vp.getBoundingClientRect();
+  if (t.top < v.top || t.bottom > v.bottom || t.left < v.left || t.right > v.right) {
+    vp.scrollLeft += (t.left + t.width / 2) - (v.left + v.width / 2);
+    vp.scrollTop += (t.top + t.height / 2) - (v.top + v.height / 2);
+  }
+}
+document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { var w = $('#diagramOut .diagram.wide'); if (w) { w.classList.remove('wide'); renderDiagram(); } } });
 function renderFlow() {
   var host = $('#flowOut'); host.textContent = '';
   if (!S.parsed || !S.parsed.an) return;
@@ -2601,14 +2755,6 @@ function contextFor(id, withSubs, question) {
   var root = comboRoot(id), orphanSub = isSub(root);
   var r = orphanSub ? { job: null, issues: C.yamlToBlocks(j.yaml).issues } : (function () { var c = buildCombined(root); return { job: c.job, issues: c.issues }; })();
   var t = S.tenants[j.tenant];
-  var kbp = kbPrompt(j.tenant); if (kbp) parts.push(kbp);
-  var wgp = wgDocsPrompt(); if (wgp) parts.push(wgp);
-  var refs = Object.keys(S.jobs).filter(function (k) { return k !== id && S.jobs[k].ref; });
-  if (refs.length) {
-    var rb = 40000;
-    parts.push('Referenzjobs (gültige Muster und Aktionen; ihre Feldnamen gelten für andere Kunden und sind NICHT auf diesen Mandanten übertragbar): ' + refs.map(jobName).join(', '));
-    refs.forEach(function (k) { var y = S.jobs[k].yaml; if (y.length < rb) { parts.push('=== Referenzjob: ' + jobName(k) + ' ===\n```yaml\n' + y + '\n```'); rb -= y.length; } });
-  }
   if (j.ref) parts.push('Hinweis: Dieser Job ist selbst ein Referenzjob eines anderen Kunden; Feldnamen nicht gegen den Mandanten werten.');
   if (t) {
     parts.push('Mandant: ' + t.name + ' · Systemlinks: ' + t.links.map(function (l) { return l.name + ' = ' + l.type + (l.url ? ' (' + l.url + ')' : ''); }).join(', '));
@@ -2634,17 +2780,33 @@ function contextFor(id, withSubs, question) {
   }
   return parts.join('\n\n');
 }
+/**
+ * Gleichbleibender Teil des Prompts (für Prompt-Caching vorne): Rolle + Notation, Skills (global + Mandant),
+ * Workgroup-Spezifikation, Referenzjobs. Ändert sich nur, wenn Skills oder Referenzjobs geändert werden.
+ */
+function stableContext(id) {
+  var j = S.jobs[id] || {}, parts = [preamble()];
+  var kbp = kbPrompt(j.tenant); if (kbp) parts.push(kbp);
+  var wgp = wgDocsPrompt(); if (wgp) parts.push(wgp);
+  var refs = Object.keys(S.jobs).filter(function (k) { return S.jobs[k].ref; }).sort(function (a, b) { return jobName(a).localeCompare(jobName(b)); });
+  if (refs.length) {
+    var rb = 40000;
+    parts.push('Referenzjobs (gültige Muster und Aktionen; ihre Feldnamen gelten für andere Kunden und sind NICHT auf diesen Mandanten übertragbar): ' + refs.map(jobName).join(', '));
+    refs.forEach(function (k) { var y = S.jobs[k].yaml; if (y.length < rb) { parts.push('=== Referenzjob: ' + jobName(k) + ' ===\n```yaml\n' + y + '\n```'); rb -= y.length; } });
+  }
+  return parts.join('\n\n');
+}
 function preamble() {
   return 'Du bist Experte für TPG PSLink, ein Integrationswerkzeug, das Daten zwischen SAP und Microsoft Dataverse (Projekt-Portfolio „PPP“) synchronisiert. Ein PSLink-Job besteht aus Blöcken mit Aktionen, die der Reihe nach laufen; Parameter (@Name) sind In-Memory-Tabellen oder Werte.\n\n' + NOTATION +
     '\n\nWenn Dataverse-Metadaten mitgegeben sind, verwendest du für Entitäten, Spalten, Lookups und Schlüssel ausschließlich Namen daraus (z. B. die Primärname-Spalte für „Name“). Fehlt etwas in den Metadaten, sag es. Schlägst du Aktionen oder Blöcke vor, gib sie als ```yaml-Codeblock in Studio-Notation aus (Aktionen mit 6 Leerzeichen vor „-“; einen vollständigen Job mit job: und blocks:; einen Subjob nur als Blockliste ohne job:/blocks:).';
 }
-function askPrompt(question, withSubs) {
-  return preamble() + '\n\n' + contextFor(S.current, withSubs, question) +
+function askPrompt(question, withSubs, split) {
+  return (split ? '' : stableContext(S.current) + '\n\n') + contextFor(S.current, withSubs, question) +
     '\n\nBeantworte die Frage des Entwicklers auf Deutsch, präzise und fachlich. Nenne Block- und Aktions-IDs (Format Block › Aktion), wenn du auf Stellen verweist. Wenn etwas aus dem Job nicht hervorgeht, sag das statt zu raten. Verwende Markdown sparsam.\n\nFrage: ' + question;
 }
-function docPrompt(lang, withSubs) {
+function docPrompt(lang, withSubs, split) {
   var de = lang !== 'en';
-  return preamble() + '\n\n' + contextFor(S.current, withSubs) + '\n\n' + (de ?
+  return (split ? '' : stableContext(S.current) + '\n\n') + contextFor(S.current, withSubs) + '\n\n' + (de ?
     'Erstelle eine technische Dokumentation dieses Jobs auf Deutsch in Markdown für Entwickler und Betrieb. Gliederung mit ##-Überschriften:\n1. Zweck (2–4 Sätze)\n2. Einordnung (Master/Subjobs, Einstieg)\n3. Ablauf: Tabelle mit Spalten Schritt | Block › Aktion | Was passiert\n4. Datenquellen (gelesene Entitäten, Filter)\n5. Transformationen und Abgleichslogik (Match-Bedingung, Create/Update/Delete-Regeln)\n6. Schreiboperationen (Entität, Schlüssel, Relationen)\n7. Benachrichtigungen (Mails, Empfänger, Zweck; Debug-Mails kennzeichnen)\n8. Parameter (wichtigste Zwischentabellen)\n9. Auffälligkeiten und Risiken (z. B. Debug-Code, harte Werte, doppelte Abfragen, mögliche Fehlerquellen)\nNutze die Kommentare im YAML als Hinweise auf Absicht. Erfinde nichts, was nicht im Job steht. Beginne direkt mit einer #-Überschrift mit dem Jobnamen.'
     : 'Write technical documentation for this job in English Markdown for developers and operations. Use ## headings:\n1. Purpose (2–4 sentences)\n2. Context (master/sub jobs, entry block)\n3. Flow: table with columns Step | Block › Action | What happens\n4. Data sources (entities read, filters)\n5. Transformations and matching logic (match condition, create/update/delete rules)\n6. Write operations (entity, keys, relations)\n7. Notifications (mails, recipients, purpose; flag debug mails)\n8. Parameters (key intermediate tables)\n9. Observations and risks (debug code, hard-coded values, duplicate queries, likely failure points)\nUse the YAML comments as hints about intent. Do not invent anything not in the job. Start directly with a # heading containing the job name.');
 }
@@ -2824,10 +2986,18 @@ function renderChat() {
 function aiBusy(on) {
   $('#btnAsk').disabled = on; $('#btnDoc').disabled = on; $('#btnStop').hidden = !on;
 }
+function fmtN(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2019'); }
+function usageText(u) {
+  var t = 'Tokens: ' + fmtN(u.input) + ' Eingabe';
+  if (u.cached) t += ' (davon ' + fmtN(u.cached) + ' aus dem Cache, ' + Math.round(u.cached / Math.max(1, u.input) * 100) + ' %)';
+  else if (u.written) t += ' (' + fmtN(u.written) + ' für Folgefragen zwischengespeichert)';
+  t += ' · ' + fmtN(u.output) + ' Ausgabe' + (u.rounds > 1 ? ' · ' + u.rounds + ' Runden' : '');
+  return t;
+}
 function chatInput(q, withSubs) {
   var history = S.chat.filter(function (m) { return m.content; }).map(function (m) { return { role: m.role, content: m.content }; });
-  if (!history.length) return askPrompt(q, withSubs);
-  history[0] = { role: 'user', content: askPrompt(history[0].content, withSubs) };
+  if (!history.length) return askPrompt(q, withSubs, true);
+  history[0] = { role: 'user', content: askPrompt(history[0].content, withSubs, true) };
   return history.concat([{ role: 'user', content: q }]);
 }
 function ask() {
@@ -2836,7 +3006,7 @@ function ask() {
   var withSubs = $('#chkSubs').checked;
   currentProvider().then(function (p) {
     if (p.manual) {
-      copyText(p.prompt(chatInput(q, withSubs)), 'Prompt');
+      copyText(p.prompt(chatInput(q, withSubs), { system: stableContext(S.current) }), 'Prompt');
       pasteDialog('Antwort einfügen', 'Der Prompt ist in der Zwischenablage. In Microsoft 365 Copilot (oder einem anderen Chat) einfügen und die Antwort hierher kopieren.', function (v) {
         S.chat.push({ role: 'user', content: q }); S.chat.push({ role: 'assistant', content: v, who: 'Extern (manuell)' });
         $('#askInput').value = ''; renderChat();
@@ -2853,7 +3023,7 @@ function ask() {
       var dv = !p.supportsTools ? null : mcp ? dvToolsFor(S.current, am) : dvWebToolsFor(S.current, am);
       var vt = p.supportsTools ? verifyToolFor(am) : null;
       if (vt) dv = dv ? { tools: dv.tools.concat(vt.tools), hint: dv.hint + ' ' + vt.hint, finish: dv.finish } : vt;
-      var opts = { signal: ctl.signal, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } };
+      var opts = { system: stableContext(S.current), signal: ctl.signal, onText: function (u) { am.content = u.text; if (am.el) mdRender(am.el, u.text || 'Denkt nach…'); } };
       if (dv) {
         opts.tools = dv.tools;
         if (typeof input === 'string') input = input + '\n\n' + dv.hint;
@@ -2861,6 +3031,7 @@ function ask() {
       }
       return p.chat(input, opts).then(function (r) {
         am.content = r.text + (r.truncated ? '\n\n_(Antwort gekürzt)_' : '');
+        if (r.usage) am.steps = (am.steps || []).concat(usageText(r.usage));
         if (dv) { if (r.usedTools === false) am.steps = (am.steps || []).concat('Werkzeuge (Dataverse, Prüfung) sind in dieser Ansicht nicht verfügbar – Antwort ohne Live-Daten und ohne Prüfung.'); dv.finish(); }
         renderChat();
       });
@@ -3044,7 +3215,7 @@ function makeDoc() {
     }
     var ctl = new AbortController(); S.aiBusy = ctl; aiBusy(true);
     var host = $('#docOut'); host.textContent = p.label + ' schreibt die Dokumentation…';
-    p.chat(docPrompt(lang, withSubs), { signal: ctl.signal, quality: 'complex', onText: function (u) { if (S.current === id) mdRender(host, u.text || 'Denkt nach…'); } })
+    p.chat(docPrompt(lang, withSubs, true), { system: stableContext(id), signal: ctl.signal, quality: 'complex', onText: function (u) { if (S.current === id) mdRender(host, u.text || 'Denkt nach…'); } })
       .then(function (r) { if (S.jobs[id]) { S.jobs[id].doc = r.text; saveJob(id); } if (S.current === id) renderDoc(); toast('Dokumentation gespeichert'); },
         function (e) { if (S.current === id) { renderDoc(); toast(aiErrText(e, p)); } })
       .then(function () { S.aiBusy = null; aiBusy(false); });
