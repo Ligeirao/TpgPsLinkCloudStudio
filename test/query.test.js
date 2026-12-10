@@ -79,3 +79,18 @@ test('Workgroup-Beispiele: Import mit mehrzeiligen Abfragen bleibt verlustfrei',
   });
   assert.ok(n > 50 && folded > 10, 'gefaltet: ' + folded + ' von ' + n);
 });
+
+test('SQL Server: Versionen – Funktionen und Azure-Einschränkungen', () => {
+  const q = "SELECT STRING_AGG(Name, ', ') AS n, GREATEST(a, b) FROM [Srv].[db].[dbo].[T] WHERE x = 'STRING_AGG('";
+  assert.deepStrictEqual(Q.sqlVersionProblems(q, ''), []);
+  const p16 = Q.sqlVersionProblems(q, '2016').join('\n');
+  assert.match(p16, /STRING_AGG gibt es erst ab SQL Server 2017/);
+  assert.match(p16, /GREATEST gibt es erst ab SQL Server 2022/);
+  assert.equal(Q.sqlVersionProblems(q, '2022').length, 0);
+  assert.match(Q.sqlVersionProblems(q, 'azure-db').join('\n'), /Vierteilige Namen/);
+  const y = ['      - QueryDatabase: D', '        input:', '          query: SELECT GRE'].join('\n');
+  const r19 = Q.completeInQuery(y, 2, 27, { sqlVersion: '2019' });
+  assert.ok(!r19 || !r19.items.some((i) => i.label === 'GREATEST'));
+  assert.ok(Q.completeInQuery(y, 2, 27, { sqlVersion: '2022' }).items.some((i) => i.label === 'GREATEST'));
+  assert.ok(Q.completeInQuery(y, 2, 27, {}).items.some((i) => i.label === 'GREATEST' && /ab SQL Server 2022/.test(i.detail)));
+});

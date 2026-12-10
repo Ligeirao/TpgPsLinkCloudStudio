@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.24.1 – 2026-12-10
+
+- Systemlink „SQL-Datenbank“ mit **Version** (unbekannt, SQL Server 2016/2017/2019/2022, Azure SQL Database, Azure SQL Managed Instance).
+  - Vorschläge in QueryDatabase zeigen SQL-Server-Funktionen mit „ab Version“; ist die Version bekannt, nur die vorhandenen.
+  - Prüfung warnt bei Funktionen, die es in der Version noch nicht gibt (z. B. STRING_AGG vor 2017, GREATEST vor 2022), und bei Azure SQL Database vor datenbankübergreifenden Namen, OPENQUERY/OPENROWSET und USE.
+
 ## 1.24.0 – 2026-12-10
 
 - **Mehrzeilige Abfragen:** „⇅ Abfrage formatieren“ (Strg+Alt+F) bricht die Abfrage am Cursor vor SELECT, FROM, JOIN, WHERE, GROUP BY, ORDER BY … um (YAML `>-`, im JSON bleibt es eine Zeile) bzw. bringt sie wieder auf eine Zeile. Beim JSON-Import werden lange Abfragen automatisch so dargestellt – nur wenn das JSON danach exakt gleich bleibt (geprüft an allen 105 Workgroup-Beispielen).

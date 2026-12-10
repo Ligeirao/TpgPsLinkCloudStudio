@@ -312,6 +312,11 @@
     if (kind === 'sql') {
       if (dot >= 0) return null;
       SQL_KEYWORDS.forEach(function (k) { add(k, k, 'kw', 'SQL'); });
+      var vn = verNum(ctx.sqlVersion || '');
+      SQL_FUNCS.forEach(function (fn) {
+        if (ctx.sqlVersion && fn[1] > vn) return; // in dieser Version nicht vorhanden
+        add(fn[0], fn[0] + '(|)', 'fn', (fn[2] ? fn[2] + ' · ' : '') + (fn[1] ? 'ab SQL Server ' + fn[1] : 'SQL Server'));
+      });
       (ctx.params || []).forEach(function (p) { if (tail[0] === '@') add('@' + p, '@' + p, 'param', 'nur wenn als Parameter übergeben'); });
       return items.length ? { from: from, to: ch, items: items.slice(0, 60) } : null;
     }
@@ -361,6 +366,45 @@
     return items.length ? { from: from, to: ch, items: items.slice(0, 80) } : null;
   }
 
+  /* ---------------- SQL Server: Versionen und Funktionen ---------------- */
+  var SQL_VERSIONS = [['', 'unbekannt'], ['2016', 'SQL Server 2016'], ['2017', 'SQL Server 2017'], ['2019', 'SQL Server 2019'], ['2022', 'SQL Server 2022'],
+    ['azure-db', 'Azure SQL Database'], ['azure-mi', 'Azure SQL Managed Instance']];
+  function verNum(v) { return v === 'azure-db' || v === 'azure-mi' ? 9999 : Number(v) || 0; }
+  function verLabel(v) { var x = SQL_VERSIONS.filter(function (y) { return y[0] === v; })[0]; return x ? x[1] : v; }
+  // [Name, ab Version (0 = alle unterstützten), Beschreibung]
+  var SQL_FUNCS = [
+    ['ISNULL', 0, 'Ersatzwert für NULL'], ['COALESCE', 0, 'erster Wert ungleich NULL'], ['NULLIF', 0, ''], ['CAST', 0, 'CAST(x AS typ)'], ['CONVERT', 0, 'CONVERT(typ, x, stil)'],
+    ['GETDATE', 0, 'aktuelles Datum/Zeit'], ['GETUTCDATE', 0, ''], ['SYSDATETIME', 0, ''], ['DATEADD', 0, 'DATEADD(teil, n, datum)'], ['DATEDIFF', 0, 'DATEDIFF(teil, von, bis)'],
+    ['DATEPART', 0, ''], ['DATENAME', 0, ''], ['YEAR', 0, ''], ['MONTH', 0, ''], ['DAY', 0, ''], ['LEN', 0, ''], ['DATALENGTH', 0, ''], ['LEFT', 0, ''], ['RIGHT', 0, ''],
+    ['SUBSTRING', 0, ''], ['CHARINDEX', 0, ''], ['PATINDEX', 0, ''], ['REPLACE', 0, ''], ['STUFF', 0, ''], ['UPPER', 0, ''], ['LOWER', 0, ''], ['LTRIM', 0, ''], ['RTRIM', 0, ''],
+    ['REPLICATE', 0, ''], ['ROUND', 0, ''], ['ABS', 0, ''], ['CEILING', 0, ''], ['FLOOR', 0, ''], ['NEWID', 0, 'neue GUID'], ['COUNT', 0, ''], ['SUM', 0, ''], ['MIN', 0, ''], ['MAX', 0, ''], ['AVG', 0, ''],
+    ['ROW_NUMBER', 0, 'ROW_NUMBER() OVER (…)'], ['RANK', 0, ''], ['DENSE_RANK', 0, ''], ['SCOPE_IDENTITY', 0, ''],
+    ['TRY_CONVERT', 2012, 'NULL statt Fehler'], ['TRY_CAST', 2012, ''], ['TRY_PARSE', 2012, ''], ['FORMAT', 2012, ''], ['CONCAT', 2012, ''], ['IIF', 2012, ''], ['CHOOSE', 2012, ''],
+    ['EOMONTH', 2012, 'Monatsende'], ['DATEFROMPARTS', 2012, ''], ['LAG', 2012, ''], ['LEAD', 2012, ''], ['FIRST_VALUE', 2012, ''], ['LAST_VALUE', 2012, ''],
+    ['STRING_SPLIT', 2016, 'Text in Zeilen zerlegen'], ['OPENJSON', 2016, 'JSON als Tabelle lesen'], ['JSON_VALUE', 2016, ''], ['JSON_QUERY', 2016, ''], ['JSON_MODIFY', 2016, ''], ['ISJSON', 2016, ''],
+    ['COMPRESS', 2016, ''], ['DECOMPRESS', 2016, ''], ['SESSION_CONTEXT', 2016, ''],
+    ['STRING_AGG', 2017, 'Zeilen zu einem Text verbinden'], ['TRIM', 2017, ''], ['CONCAT_WS', 2017, 'verbinden mit Trennzeichen'], ['TRANSLATE', 2017, ''],
+    ['APPROX_COUNT_DISTINCT', 2019, ''],
+    ['GREATEST', 2022, 'größter Wert'], ['LEAST', 2022, 'kleinster Wert'], ['DATE_BUCKET', 2022, ''], ['DATETRUNC', 2022, ''], ['GENERATE_SERIES', 2022, 'Zahlenreihe'],
+    ['JSON_OBJECT', 2022, ''], ['JSON_ARRAY', 2022, ''], ['APPROX_PERCENTILE_CONT', 2022, ''], ['APPROX_PERCENTILE_DISC', 2022, '']];
+
+  /** Hinweise zur Version: Funktionen, die es in dieser Version nicht gibt; Einschränkungen von Azure SQL Database. */
+  function sqlVersionProblems(sql, ver) {
+    if (typeof sql !== 'string' || !ver) return [];
+    var plain = sql.replace(/'(?:[^']|'')*'/g, "''").replace(/--[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, ''), out = [], seen = {}, vn = verNum(ver);
+    SQL_FUNCS.forEach(function (f) {
+      if (!f[1] || f[1] <= vn || seen[f[0]]) return;
+      if (new RegExp('\\b' + f[0] + '\\s*\\(', 'i').test(plain)) { seen[f[0]] = 1; out.push(f[0] + ' gibt es erst ab SQL Server ' + f[1] + ' – der Systemlink ist als ' + verLabel(ver) + ' eingetragen.'); }
+    });
+    if (ver === 'azure-db') {
+      if (/(\[?\w+\]?\.){3}\[?\w+\]?/.test(plain)) out.push('Vierteilige Namen ([Server].[Datenbank].[Schema].[Tabelle]) gehen in Azure SQL Database nicht – dort gibt es keine Verbindungsserver.');
+      else if (/\bFROM\s+\[?\w+\]?\.\[?\w+\]?\.\[?\w+\]?/i.test(plain)) out.push('Dreiteilige Namen ([Datenbank].[Schema].[Tabelle]) auf eine andere Datenbank gehen in Azure SQL Database nicht (nur mit Elastic Query).');
+      if (/\bOPENQUERY\s*\(|\bOPENROWSET\s*\(/i.test(plain)) out.push('OPENQUERY/OPENROWSET auf Verbindungsserver gibt es in Azure SQL Database nicht.');
+      if (/^\s*USE\s+\[?\w+/im.test(plain)) out.push('USE (Datenbank wechseln) geht in Azure SQL Database nicht.');
+    }
+    return out;
+  }
+
   /* ---------------- SQL: einfache Strukturprüfung ---------------- */
   /** Prüft nur Eindeutiges: offene Klammern, Texte, [Namen], Kommentare, Komma vor FROM/). */
   function sqlProblems(sql) {
@@ -398,7 +442,7 @@
   }
 
   var api = { breakQuery: breakQuery, foldYaml: foldYaml, toggleFormat: toggleFormat, fieldAt: fieldAt, fieldKind: fieldKind, selectColumns: selectColumns,
-    heapColumns: heapColumns, completeInQuery: completeInQuery, sqlProblems: sqlProblems, foldedComments: foldedComments, FORMAT_FIELDS: FORMAT_FIELDS };
+    heapColumns: heapColumns, completeInQuery: completeInQuery, sqlProblems: sqlProblems, sqlVersionProblems: sqlVersionProblems, SQL_VERSIONS: SQL_VERSIONS, actionFields: actionFields, foldedComments: foldedComments, FORMAT_FIELDS: FORMAT_FIELDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSQuery = api;
 })(typeof window !== 'undefined' ? window : globalThis);

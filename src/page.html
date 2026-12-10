@@ -908,6 +908,10 @@ function psHint(cm) {
     if (heapCache.job !== job) heapCache = { job: job, heap: job ? Q.heapColumns(job) : {} };
     var hc = hintContext(text);
     var qctx = { params: hc.params, heap: heapCache.heap, functions: WG && WG.functions };
+    if (qk === 'sql' && curTenant() && S.tenants[curTenant()]) {
+      var af = Q.actionFields(text.split('\n'), c.line), sl = S.tenants[curTenant()].links.filter(function (x) { return x.name === af.systemLink && x.type === 'SQL-Datenbank'; })[0];
+      if (sl) qctx.sqlVersion = sl.sqlVersion || '';
+    }
     r = (qk === 'odata' && hasMeta ? D.complete(text, c.line, c.ch, mb) : null) || Q.completeInQuery(text, c.line, c.ch, qctx);
     if (!r) return null;
   }
@@ -1127,7 +1131,8 @@ function reparse() {
     for (var qi = 0; qi + 1 < (b.actions || []).length; qi += 2) {
       if (b.actions[qi] !== 'QueryDatabase') continue;
       var qd = b.actions[qi + 1] || {};
-      Q.sqlProblems(qd.input && qd.input.query).forEach(function (msg) { var it = { level: 'warn', msg: 'SQL in QueryDatabase „' + qd.id + '“: ' + msg, block: b.id, action: qd.id }; it.ln = C.lineOf(index, it); issues.push(it); });
+      var sqlLink = curTenant() && S.tenants[curTenant()] ? S.tenants[curTenant()].links.filter(function (x) { return x.name === (qd.input && qd.input.systemLink); })[0] : null;
+      Q.sqlProblems(qd.input && qd.input.query).concat(Q.sqlVersionProblems(qd.input && qd.input.query, sqlLink && sqlLink.type === 'SQL-Datenbank' ? sqlLink.sqlVersion : '')).forEach(function (msg) { var it = { level: 'warn', msg: 'SQL in QueryDatabase „' + qd.id + '“: ' + msg, block: b.id, action: qd.id }; it.ln = C.lineOf(index, it); issues.push(it); });
     }
   });
   issues = issues.concat(dv.issues, extra);
@@ -2052,7 +2057,12 @@ function renderTenantForm() {
     var rm = el('button', { type: 'button', cls: 'btn sm ghost danger', text: 'Entfernen', onclick: function () { d.links.splice(i, 1); renderTenantForm(); } });
     var box = el('div', { cls: 'link' }, [el('div', { cls: 'row' }, [el('label', { cls: 'nm' }, ['Systemlink', nm]), el('label', { cls: 'ty' }, ['Typ', ty]), el('label', null, ['Umgebung', url]), rm])]);
     if (l.type === 'MS Project Client') box.appendChild(el('div', { cls: 'note', text: 'Dataverse-Umgebung, die der MS-Project-Client nutzt. Im Job unter job: clientSystemLinks: projectDesktop: [' + (l.name || 'Name') + '] eintragen; QueryOData/MaintainOData mit impersonationClientType: projectDesktop greifen darüber zu.' }));
-    if (l.type === 'SQL-Datenbank') box.appendChild(el('div', { cls: 'note', text: 'Für QueryDatabase. Verbindungsdaten liegen nur in PSLink, hier nur der Alias (optional Server/Datenbank als Info).' }));
+    if (l.type === 'SQL-Datenbank') {
+      var sv = el('select', { 'aria-label': 'SQL-Server-Version' }, Q.SQL_VERSIONS.map(function (x) { return el('option', { value: x[0], text: x[1] }); }));
+      sv.value = l.sqlVersion || ''; sv.addEventListener('change', function () { l.sqlVersion = sv.value; });
+      box.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:0 1 260px' }, ['Version (für Vorschläge und Prüfung)', sv])]));
+      box.appendChild(el('div', { cls: 'note', text: 'Für QueryDatabase (Microsoft SQL Server / T-SQL). Verbindungsdaten liegen nur in PSLink, hier nur der Alias. Mit Version schlägt das Studio nur Funktionen vor, die es dort gibt, und warnt z. B. bei STRING_AGG vor SQL Server 2017 oder bei datenbankübergreifenden Abfragen in Azure SQL Database. „unbekannt“ = keine Versionsprüfung.' }));
+    }
     if (l.type === 'PowerShell') box.appendChild(el('div', { cls: 'note', text: 'Optionaler HTTP-Systemlink für ExecutePowerShell (im Skript als $systemLinkURI). Der Job braucht requires: [powershell-execution].' }));
     if (isDvType(l.type)) {
       var key = snapKey(tenantSel, l.name), inf = S.snapInfo[key];

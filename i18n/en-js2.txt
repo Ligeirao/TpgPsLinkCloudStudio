@@ -423,3 +423,27 @@ SPALTE|COLUMN
 TABELLE|TABLE
 WERT|VALUE
 FELD|FIELD
+unbekannt|unknown
+Version (für Vorschläge und Prüfung)|Version (for suggestions and checks)
+Für QueryDatabase (Microsoft SQL Server / T-SQL). Verbindungsdaten liegen nur in PSLink, hier nur der Alias. Mit Version schlägt das Studio nur Funktionen vor, die es dort gibt, und warnt z. B. bei STRING_AGG vor SQL Server 2017 oder bei datenbankübergreifenden Abfragen in Azure SQL Database. „unbekannt“ = keine Versionsprüfung.|For QueryDatabase (Microsoft SQL Server / T-SQL). Connection details live in PSLink only; here just the alias. With a version the studio only suggests functions that exist there and warns e.g. about STRING_AGG before SQL Server 2017 or about cross-database queries in Azure SQL Database. "unknown" = no version check.
+ gibt es erst ab SQL Server | is only available from SQL Server 
+ – der Systemlink ist als | – the system link is set to 
+ eingetragen.| .
+Vierteilige Namen ([Server].[Datenbank].[Schema].[Tabelle]) gehen in Azure SQL Database nicht – dort gibt es keine Verbindungsserver.|Four-part names ([server].[database].[schema].[table]) do not work in Azure SQL Database – there are no linked servers.
+Dreiteilige Namen ([Datenbank].[Schema].[Tabelle]) auf eine andere Datenbank gehen in Azure SQL Database nicht (nur mit Elastic Query).|Three-part names ([database].[schema].[table]) to another database do not work in Azure SQL Database (only with elastic query).
+OPENQUERY/OPENROWSET auf Verbindungsserver gibt es in Azure SQL Database nicht.|OPENQUERY/OPENROWSET to linked servers is not available in Azure SQL Database.
+USE (Datenbank wechseln) geht in Azure SQL Database nicht.|USE (switch database) does not work in Azure SQL Database.
+ab SQL Server |from SQL Server 
+Ersatzwert für NULL|replacement for NULL
+erster Wert ungleich NULL|first non-NULL value
+aktuelles Datum/Zeit|current date/time
+neue GUID|new GUID
+NULL statt Fehler|NULL instead of an error
+Monatsende|end of month
+Text in Zeilen zerlegen|split text into rows
+JSON als Tabelle lesen|read JSON as a table
+Zeilen zu einem Text verbinden|join rows into one text
+verbinden mit Trennzeichen|join with separator
+größter Wert|greatest value
+kleinster Wert|least value
+Zahlenreihe|number series
