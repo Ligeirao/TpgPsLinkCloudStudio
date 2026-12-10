@@ -2,6 +2,17 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.27.0 – 2026-12-10
+
+- **Vorschau-Lauf Stufe 2 – NQuery wird ausgeführt:**
+  - **Query**-Actions laufen jetzt im Studio: `SELECT` mit Ausdrücken und Aliasen, `*` und `T.*`, `WHERE`, `INNER/LEFT/RIGHT/FULL/CROSS JOIN`, abgeleitete Tabellen, `GROUP BY` mit `COUNT/SUM/AVG/MIN/MAX/CONCAT/VAR/STDEV`, `HAVING`, `DISTINCT`, `TOP`, `ORDER BY` (Spalte, Alias, Position, ASC/DESC), `UNION [ALL]`, `INTERSECT`, `EXCEPT`, `WITH` (CTEs). Tabellen kommen vom Heap (Ergebnisse von QueryOData oder früheren Queries).
+  - **Unterabfragen in Ausdrücken:** `(SELECT …)`, `EXISTS`, `IN (SELECT …)`, `ALL/ANY`; SetParameter mit `SELECT …` liefert den Einzelwert.
+  - **AnalyzeDifferences** wird berechnet: Abgleich über `match` (bei Gleichheiten mit Hash-Abgleich), Duplikate, `mapCases` mit `_isCreate/_isUpdate/_isDelete`, `_left`/`_right`. Ergebnis wie im JobRunner: `operations`, `mappings`, `mappedOperations`, `duplicates`; unveränderte Updates fallen weg.
+  - **MaintainOData** (trocken) zeigt pro Entität, wie viele Datensätze angelegt, geändert und gelöscht würden, mit den Tabellen operations und mappings. **SendMail** mit `table` zeigt die Zahl der Mails.
+  - Leere Dataverse-Ergebnisse behalten die Spalten aus `select`.
+- Geprüft gegen alle 105 Beispieljobs der Workgroup (ohne Absturz; Abbrüche nur wegen fehlender Daten oder nicht simulierbarer Actions).
+- Weiterhin nachgefragt: QueryDatabase (SQL), PowerShell, SAP, Client-Blöcke.
+
 ## 1.26.0 – 2026-12-10
 
 - **Vorschau-Lauf (Stufe 1):** Neuer Knopf „▶▶ Vorschau-Lauf“ simuliert den ganzen Job ab dem ersten Block – mit echten Lesezugriffen, ohne zu schreiben.

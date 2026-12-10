@@ -521,7 +521,7 @@ Keine Dataverse-Verbindung für „|No Dataverse connection for “
 “ (Direktzugriff im Mandanten einrichten).|” (set up direct access in the tenant).
 Vorschau-Lauf braucht den Workgroup-Standard (NQuery-Parser)|Preview run needs the workgroup standard (NQuery parser)
 YAML erst gültig machen|Make the YAML valid first
-Der Job läuft ab dem ersten Block durch. Dataverse wird echt gelesen, schreibende Actions (MaintainOData, SendMail …) laufen nur trocken. Was nicht simuliert werden kann, fragt das Studio nach. Ergebnisse sind eine Vorschau, kein JobRunner-Lauf.|The job runs from the first block. Dataverse is read for real, writing actions (MaintainOData, SendMail …) only run dry. Whatever cannot be simulated, the studio asks you for. Results are a preview, not a JobRunner run.
+Der Job läuft ab dem ersten Block durch. Dataverse wird echt gelesen, NQuery-Abfragen und Abgleiche (AnalyzeDifferences) werden im Studio berechnet, schreibende Actions (MaintainOData, SendMail …) laufen nur trocken. Was nicht simuliert werden kann, fragt das Studio nach. Ergebnisse sind eine Vorschau, kein JobRunner-Lauf.|The job runs from the first block. Dataverse is read for real, NQuery queries and comparisons (AnalyzeDifferences) are computed in the studio, writing actions (MaintainOData, SendMail …) only run dry. Whatever cannot be simulated, the studio asks you for. Results are a preview, not a JobRunner run.
 Der Job ist keinem Mandanten zugeordnet – Dataverse-Abfragen werden nachgefragt statt gelesen.|The job is not assigned to a tenant – Dataverse queries are asked for instead of read.
 Höchstens Zeilen pro Dataverse-Abfrage|Maximum rows per Dataverse query
 Vorschau-Lauf · |Preview run · 
@@ -552,3 +552,39 @@ Abgebrochen|Aborted
 Mit Fehler beendet|Ended with error
  unter Annahmen| under assumptions
 Tabelle|Table
+Abfrage|Query
+Ausdruck|Expression
+ ungültig: | invalid: 
+Kein NQuery-Parser für Abfragen.|No NQuery parser for queries.
+Hier wird eine Abfrage (SELECT …) erwartet.|A query (SELECT …) is expected here.
+Spalte oder Parameter „|Column or parameter “
+COUNT(*) außerhalb einer Abfrage.|COUNT(*) outside a query.
+() geht nur in einer Abfrage.|() only works inside a query.
+“ gibt es in „|” does not exist in “
+“ nicht.|”.
+Unterabfrage liefert mehr als eine Zeile.|Subquery returns more than one row.
+Rekursive CTEs werden noch nicht simuliert.|Recursive CTEs are not simulated yet.
+UNION/EXCEPT/INTERSECT: unterschiedliche Spaltenzahl.|UNION/EXCEPT/INTERSECT: different number of columns.
+“ ist kein Tabellen-Parameter.|” is not a table parameter.
+“ gibt es nicht (weder Parameter noch WITH).|” does not exist (neither parameter nor WITH).
+SQL-Abfragen (QueryDatabase) werden im Vorschau-Lauf noch nicht gelesen.|SQL queries (QueryDatabase) are not read in the preview run yet.
+match fehlt.|match is missing.
+match ohne Gleichheit _left.x = _right.y bei |match without equality _left.x = _right.y with 
+ × | × 
+ Zeilen – zu groß für die Simulation.| rows – too large for the simulation.
+mapCases: Spalte „|mapCases: column “
+“ gibt es in right nicht.|” does not exist in right.
+left |left 
+, right |, right 
+ Zeilen → | rows → 
+ anlegen, | create, 
+ ändern, | update, 
+ löschen| delete
+ Duplikate| duplicates
+ Feldwerte| field values
+ Mails.| mails.
+unbekannt (|unknown (
+nicht auswertbar (|cannot be evaluated (
+ Spalte| column
+ Spalte.| column.
+ Spalten.| columns.
