@@ -112,12 +112,13 @@
   /* ---------- Web-API (nur GET) ---------- */
   function get(link, path, opts) {
     opts = opts || {};
+    if (/^https:\/\//.test(path) && path.indexOf(envUrl(link) + '/') !== 0) return Promise.reject(err('input', 'Folgelink zeigt auf einen anderen Server.'));
     return getToken(link, opts.interactive).then(function (tok) {
       var h = { Authorization: 'Bearer ' + tok, Accept: 'application/json', 'OData-MaxVersion': '4.0', 'OData-Version': '4.0' };
       var pref = ['odata.include-annotations="OData.Community.Display.V1.FormattedValue"'];
       if (opts.pageSize) pref.push('odata.maxpagesize=' + opts.pageSize);
       h.Prefer = pref.join(',');
-      return root.fetch(envUrl(link) + API + path, { method: 'GET', headers: h, signal: opts.signal });
+      return root.fetch(/^https:\/\//.test(path) ? path : envUrl(link) + API + path, { method: 'GET', headers: h, signal: opts.signal });
     }).then(function (res) {
       if (res.ok) return res.json();
       return res.text().then(function (t) {
@@ -174,21 +175,35 @@
       })).then(function () { return out; });
     });
   }
-  /** OData-Abfrage (wie QueryOData): { entity, select, filter, expand, orderby, top } → { rows, more } */
+  /** OData-Abfrage (wie QueryOData): { entity | uri, select, filter, expand, orderby, top, skip, raw } → { rows, more }
+   *  opts.maxRows: Seiten über @odata.nextLink nachladen bis zu dieser Zahl (Vorschau-Lauf). */
   function query(link, q, opts) {
-    var ent = String(q.entity || '').trim();
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(ent)) return Promise.reject(err('input', 'Ungültige Entitätsmenge „' + ent + '“.'));
-    var top = Math.max(1, Math.min(Number(q.top) || 20, 100));
+    opts = opts || {};
+    var ent = String(q.entity || '').trim(), uri = String(q.uri || '').trim().replace(/^\//, '');
+    if (uri) { if (/^[a-z]+:\/\//i.test(uri)) return Promise.reject(err('input', 'uri muss relativ sein.')); }
+    else if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(ent)) return Promise.reject(err('input', 'Ungültige Entitätsmenge „' + ent + '“.'));
+    var max = opts.maxRows || 0;
+    var top = max ? (Number(q.top) > 0 ? Math.min(Number(q.top), max) : 0) : Math.max(1, Math.min(Number(q.top) || 20, 100));
     var parts = [];
-    function clean(v) { return String(v || '').trim().replace(/^'(.*)'$/s, '$1').replace(/''/g, "'"); }
+    function clean(v) { return q.raw ? String(v || '') : String(v || '').trim().replace(/^'(.*)'$/s, '$1').replace(/''/g, "'"); }
     if (q.select) parts.push('$select=' + encodeURIComponent(clean(q.select).replace(/\s+/g, '')));
     if (q.filter) parts.push('$filter=' + encodeURIComponent(clean(q.filter)));
     if (q.expand) parts.push('$expand=' + encodeURIComponent(clean(q.expand)));
-    if (q.orderby) parts.push('$orderby=' + encodeURIComponent(clean(q.orderby)));
-    parts.push('$top=' + top);
-    return get(link, ent + '?' + parts.join('&'), { signal: opts && opts.signal }).then(function (j) {
-      return { rows: j.value || [], more: !!j['@odata.nextLink'] };
-    });
+    var ob = q.orderby || q.orderBy; if (ob) parts.push('$orderby=' + encodeURIComponent(clean(ob)));
+    if (Number(q.skip) > 0) parts.push('$skip=' + Number(q.skip));
+    if (top) parts.push('$top=' + top);
+    var path = uri ? uri + (parts.length ? (uri.indexOf('?') >= 0 ? '&' : '?') + parts.join('&') : '') : ent + '?' + parts.join('&');
+    var rows = [];
+    function page(p) {
+      return get(link, p, { signal: opts.signal, pageSize: max ? 500 : 0 }).then(function (j) {
+        rows = rows.concat(j.value || (j.value === undefined && !Array.isArray(j) ? [j] : []));
+        var nl = j['@odata.nextLink'];
+        if (max && nl && rows.length < max) return page(nl);
+        if (max && rows.length > max) { rows = rows.slice(0, max); return { rows: rows, more: true }; }
+        return { rows: rows, more: !!nl };
+      });
+    }
+    return page(path);
   }
 
   var api = { configured: configured, getToken: getToken, signedInAs: signedInAs, signOut: signOut, whoAmI: whoAmI, catalog: catalog, describe: describe, query: query,

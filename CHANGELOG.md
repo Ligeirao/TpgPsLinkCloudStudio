@@ -2,6 +2,17 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.26.0 – 2026-12-10
+
+- **Vorschau-Lauf (Stufe 1):** Neuer Knopf „▶▶ Vorschau-Lauf“ simuliert den ganzen Job ab dem ersten Block – mit echten Lesezugriffen, ohne zu schreiben.
+  - Echt ausgeführt: QueryOData gegen Dataverse (Direktzugriff bzw. VS Code; in der Claude-Ansicht als Dataverse-SQL über den Connector), SetParameter, If, For, ExecuteBlock. Filter und uri werden mit den aktuellen Parametern ausgewertet; Seiten werden bis zur gewählten Obergrenze nachgeladen.
+  - Ausdrücke werden mit dem NQuery-Parser der Workgroup gelesen und im Studio ausgewertet (Operatoren, CASE, COALESCE, LIKE, Funktionen wie TO_STRING/GETDATE/FORMAT, .NET-Member wie AddDays/PadLeft, `@T.Spalte`, `@T.Spalte(n)`, `@T.RowCount()`).
+  - Trockenlauf für schreibende Actions (MaintainOData, SendMail …): zeigt Empfänger, Betreff bzw. Entitäten, schreibt und sendet nichts.
+  - Nicht simulierbare Actions (Query/NQuery, QueryDatabase, SAP, PowerShell, Client-Blöcke …): Nachfrage mit Testdaten (Wert oder Tabelle aus Excel einfügen), „Leer annehmen“ oder Abbrechen. Testdaten werden pro Job und Action gemerkt. Wird die Ausgabe später nicht gelesen, wird die Action übersprungen.
+  - Ergebnis: Ablauf mit Status je Schritt (gelesen, berechnet, Ablauf, trocken, Testdaten, angenommen, übersprungen), Parametertabelle mit Typ und Herkunft, Zwischentabellen (erste 100 Zeilen), Sprung ins YAML. Alles, was von Testdaten oder Annahmen abhängt, ist mit ⚠ markiert.
+  - Job-Parameter (`job.parameters`) werden vor dem Start abgefragt und gemerkt.
+- Workgroup-Bundle stellt jetzt auch den NQuery-Parser bereit.
+
 ## 1.25.0 – 2026-12-10
 
 - **Typgenaue Vorschläge nach dem Punkt:** Das Studio erkennt den .NET-Typ vor dem Punkt und schlägt dessen Eigenschaften und Methoden mit Parametern und Rückgabetyp vor – z. B. nach `GETDATE().` → `AddDays(value: Double) : DateTime`, `AddMonths`, `Year`, `DayOfWeek` …; nach `TO_STRING(…).` → `PadLeft(totalWidth: Int32) : String (+1)`. Erkannt werden Funktionen, Literale (`'…'`, `#2026-01-01#`, Zahlen), Ketten (`@now.AddDays(-7).`) und skalare Parameter aus SetParameter, `typeOrSchema` und For. Quelle: Typkatalog des Workgroup-Verifiers (Server- bzw. Client-Profil).

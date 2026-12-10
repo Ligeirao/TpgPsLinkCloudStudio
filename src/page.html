@@ -119,6 +119,35 @@ body.resizing .CodeMirror, body.resizing iframe { pointer-events: none; }
 .cbox:empty { display: none; }
 .cbox { border: 1px dashed var(--line-strong); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; background: var(--panel); }
 .cbox input[type=text] { width: 100%; }
+.modal.wide { width: min(1180px, 100%); height: calc(100dvh - 32px); }
+.sim { padding: 4px 16px 12px; display: grid; gap: 12px; }
+.sim .sum { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sim .chip { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--sunk); }
+.sim .banner { font-size: 12.5px; padding: 8px 10px; border-radius: var(--r); background: var(--sunk); border: 1px solid var(--line); color: var(--muted); }
+.sim .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 860px) { .sim .cols { grid-template-columns: minmax(0, 1fr); } }
+.sim h3 { margin: 0 0 6px; font: 600 13px var(--f-head); }
+.sim .tl { display: grid; gap: 2px; border: 1px solid var(--line); border-radius: var(--r); padding: 4px; max-height: 52vh; overflow: auto; }
+.sim .st { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 8px; padding: 5px 6px; border-radius: 4px; font-size: 12.5px; cursor: pointer; align-items: baseline; }
+.sim .st:hover { background: var(--sunk); }
+.sim .st .lb { font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 3px; text-align: center; }
+.sim .st .nm { min-width: 0; overflow-wrap: anywhere; }
+.sim .st .nm small { display: block; color: var(--muted); }
+.sim .st .ms { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.sim .lb.real { background: #d8f0e2; color: #17603a; } .sim .lb.calc { background: #dcEEF5; color: #1d5b74; } .sim .lb.control { background: #e4e9f2; color: #33415c; }
+.sim .lb.dry { background: #e9e2f7; color: #553c9a; } .sim .lb.manual { background: #fdf0d5; color: #8a5a00; }
+.sim .lb.assumed { background: #fde8d7; color: #9a4a12; } .sim .lb.skipped { background: var(--sunk); color: var(--muted); }
+.sim .lb.error, .sim .lb.aborted { background: #fbdcdc; color: #9b1c1c; } .sim .lb.pending { background: var(--sunk); color: var(--muted); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sim .lb:not(.skipped):not(.pending) { filter: brightness(.82) saturate(1.2); } }
+:root[data-theme="dark"] .sim .lb:not(.skipped):not(.pending) { filter: brightness(.82) saturate(1.2); }
+.sim .ask { border: 1px solid var(--accent); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; background: var(--panel); }
+.sim .ask textarea { min-height: 70px; height: 90px; margin: 0; width: 100%; box-sizing: border-box; font: 12px/1.45 var(--f-mono); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 8px; background: var(--sunk); resize: vertical; }
+.sim .ask .btns { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.sim .res { max-height: 40vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
+.sim .res table.t td { white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.sim .detail { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; display: grid; gap: 6px; font-size: 12.5px; }
+.sim .detail pre { margin: 0; font: 11.5px/1.45 var(--f-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.sim .err { color: var(--err); font-weight: 500; }
 .probe { padding: 4px 16px 8px; display: grid; gap: 10px; }
 .modal .probe textarea { margin: 0; min-height: 70px; height: 84px; font: 12px/1.45 var(--f-mono); border: 1px solid var(--line-strong); border-radius: var(--r); padding: 8px; background: var(--sunk); resize: vertical; width: 100%; box-sizing: border-box; margin: 0; }
 .probe .res { max-height: 46vh; overflow: auto; border: 1px solid var(--line); border-radius: var(--r); }
@@ -445,6 +474,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
         <button class="btn sm ghost" type="button" id="btnUnfold">Ausklappen</button>
         <span class="spacer"></span>
         <button class="btn sm" type="button" id="btnProbe" title="QueryOData an der Cursorposition lesend gegen Dataverse ausführen">▶ Probelauf</button>
+        <button class="btn sm" type="button" id="btnSim" title="Ganzen Job mit echten Lesezugriffen simulieren – schreibt nichts">▶▶ Vorschau-Lauf</button>
         <button class="btn sm ghost" type="button" id="btnRef">Notation</button>
       </div>
       <div class="edhost" id="edhost">
@@ -572,6 +602,9 @@ table.t td.link { cursor: pointer; color: var(--accent); }
 </script>
 <script>
 /*@inline src/dvweb.js*/
+</script>
+<script>
+/*@inline src/sim.js*/
 </script>
 <script>
 (function () {
@@ -2007,6 +2040,185 @@ function openDirectProbe(inp, link, act, actionId) {
   showModal('Probelauf · ' + actionId, inp.entity + ' über Systemlink ' + link.name + ' (direkt)', wrap, [['Schließen', closeModal], ['Ausführen', run]]);
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Vorschau-Lauf: ganzen Job simulieren, echte Lesezugriffe, nichts schreiben */
+/* ------------------------------------------------------------------ */
+var SIM_KEY = 'pslink-studio-simdata', simCtl = null;
+var SIM_LABEL = { real: 'gelesen', calc: 'berechnet', control: 'Ablauf', dry: 'trocken', manual: 'Testdaten', assumed: 'angenommen', skipped: 'übersprungen', error: 'Fehler', aborted: 'abgebrochen', pending: 'läuft …' };
+function simAbort() { if (simCtl) { simCtl.abort(); simCtl = null; } }
+function simStore() { try { return JSON.parse(lsGet(SIM_KEY) || '{}'); } catch (e) { return {}; } }
+function simSave(job, part, val) { var all = simStore(), j = all[job] || (all[job] = {}); j[part] = val; lsSet(SIM_KEY, JSON.stringify(all)); }
+function simValText(v) {
+  var P = window.PSSim;
+  if (v == null) return '';
+  if (P.isTable(v)) return [v.columns.join(';')].concat(v.rows.map(function (r) { return v.columns.map(function (c) { return P.toStr(r[c]) || ''; }).join(';'); })).join('\n');
+  return P.toStr(v);
+}
+function simTable(t, max) {
+  var P = window.PSSim, rows = t.rows.slice(0, max || 100);
+  if (!t.columns.length) return el('p', { cls: 'note', text: 'Leere Tabelle.', style: 'padding:8px' });
+  return table(t.columns, rows.map(function (r) { return t.columns.map(function (c) { var v = r[c]; return v == null ? '–' : typeof v === 'object' && !(v instanceof Date) ? JSON.stringify(v) : P.toStr(v); }); }));
+}
+function simOdataHook(tid, maxRows) {
+  return function (q) {
+    var link = tid ? S.tenants[tid].links.filter(function (l) { return l.name === q.systemLink; })[0] : null;
+    if (!link) return Promise.resolve({ unsupported: 'Systemlink „' + q.systemLink + '“ ist im Mandanten nicht eingerichtet.' });
+    if (!isDvType(link.type)) return Promise.resolve({ unsupported: 'Systemlink „' + q.systemLink + '“ (' + link.type + ') wird im Vorschau-Lauf nicht gelesen.' });
+    if (!inClaudeView() && (W.configured(link) || W.inVsCode())) {
+      return W.query(link, { entity: q.entity, uri: q.uri, select: q.select, filter: q.filter, expand: q.expand, orderBy: q.orderBy, top: q.top, skip: q.skip, raw: true }, { maxRows: maxRows, signal: simCtl && simCtl.signal });
+    }
+    if (inClaudeView()) {
+      if (q.uri) return Promise.resolve({ unsupported: 'uri-Abfragen gehen über den Claude-Connector nicht.' });
+      var snap = S.snaps[snapKey(tid, link.name)] || null;
+      var x = D.odataToSql({ entity: q.entity, select: q.select, filter: q.filter != null ? "'" + String(q.filter).replace(/'/g, "''") + "'" : '', expand: q.expand }, snap, 50);
+      var sql = x.sql.replace(/^SELECT TOP \d+/i, 'SELECT TOP ' + Math.min(maxRows, 5000));
+      return mcpCall(link.connector || DV_CONNECTORS[0], 'read_query', { querytext: sql, top: Math.min(maxRows, 5000) }).then(function (p) {
+        var rows = Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : []);
+        return { rows: rows, note: 'Über den Claude-Connector als Dataverse-SQL (Annäherung). ' + x.notes.join(' ') };
+      });
+    }
+    return Promise.resolve({ unsupported: 'Keine Dataverse-Verbindung für „' + link.name + '“ (Direktzugriff im Mandanten einrichten).' });
+  };
+}
+function openSim() {
+  var P = window.PSSim, WGp = window.PSWorkgroup && window.PSWorkgroup.parseExpression;
+  if (!S.current) return;
+  if (!P || !WGp) { toast('Vorschau-Lauf braucht den Workgroup-Standard (NQuery-Parser)'); return; }
+  if (!S.parsed || !S.parsed.job) { toast('YAML erst gültig machen'); return; }
+  var job = S.parsed.job, key = S.current, saved = simStore()[key] || {}, tid = curTenant();
+  var params = (job.metadata && job.metadata.parameters) || [];
+  var wrap = el('div', { cls: 'sim' }), form = el('div', { cls: 'tform', style: 'padding:0' }), inputs = {};
+  wrap.appendChild(el('div', { cls: 'banner', text: 'Der Job läuft ab dem ersten Block durch. Dataverse wird echt gelesen, schreibende Actions (MaintainOData, SendMail …) laufen nur trocken. Was nicht simuliert werden kann, fragt das Studio nach. Ergebnisse sind eine Vorschau, kein JobRunner-Lauf.' }));
+  if (!tid) wrap.appendChild(el('div', { cls: 'banner err', text: 'Der Job ist keinem Mandanten zugeordnet – Dataverse-Abfragen werden nachgefragt statt gelesen.' }));
+  params.forEach(function (p) {
+    var x = el('input', { type: 'text', id: 'simp_' + p.name, value: (saved.params || {})[p.name] || '', spellcheck: 'false' });
+    inputs[p.name] = x;
+    form.appendChild(el('label', { for: 'simp_' + p.name }, ['@' + p.name + (p.description ? ' – ' + p.description : ''), x]));
+  });
+  var mr = el('input', { type: 'text', id: 'simMax', value: String(saved.maxRows || 5000) });
+  form.appendChild(el('label', { for: 'simMax' }, ['Höchstens Zeilen pro Dataverse-Abfrage', mr]));
+  wrap.appendChild(form);
+  var out = el('div', { cls: 'sim', style: 'padding:0' });
+  wrap.appendChild(out);
+  showModal('Vorschau-Lauf · ' + ((job.metadata && job.metadata.name) || key), 'Simuliert · liest echte Daten · schreibt nichts', wrap, [['Schließen', closeModal], ['Starten', start]]);
+  $('#modal .modal').classList.add('wide');
+
+  function start() {
+    var pv = {}, ptxt = {};
+    params.forEach(function (p) { ptxt[p.name] = inputs[p.name].value; pv[p.name] = inputs[p.name].value; });
+    var maxRows = Math.max(1, Math.min(Number(mr.value) || 5000, 50000));
+    simSave(key, 'params', ptxt); simSave(key, 'maxRows', maxRows);
+    simAbort(); simCtl = new AbortController();
+    form.hidden = true;
+    out.textContent = '';
+    var sum = el('div', { cls: 'sum' }), err = el('div'), cols = el('div', { cls: 'cols' });
+    var left = el('div'), right = el('div'), tl = el('div', { cls: 'tl' }), askHost = el('div'), detail = el('div');
+    left.appendChild(el('h3', { text: 'Ablauf' })); left.appendChild(askHost); left.appendChild(tl);
+    right.appendChild(el('h3', { text: 'Parameter' })); var ptab = el('div'); right.appendChild(ptab); right.appendChild(detail);
+    cols.appendChild(left); cols.appendChild(right);
+    out.appendChild(sum); out.appendChild(err); out.appendChild(cols);
+    var rows = new Map(), origin = {};
+    sum.appendChild(el('span', { cls: 'chip', text: 'Läuft …' }));
+    var foot = $('#modalFoot'); foot.textContent = '';
+    var stopBtn = el('button', { type: 'button', cls: 'btn', text: 'Abbrechen', onclick: function () { simAbort(); } });
+    foot.appendChild(stopBtn);
+
+    function stepRow(st) {
+      var r = rows.get(st);
+      if (!r) { r = el('div', { cls: 'st', tabindex: '0' }); rows.set(st, r); tl.appendChild(r); r.addEventListener('click', function () { showStep(st); }); r.addEventListener('keydown', function (e) { if (e.key === 'Enter') showStep(st); }); }
+      r.className = 'st' + (st.tainted ? ' tainted' : '');
+      r.textContent = '';
+      r.appendChild(el('span', { cls: 'lb ' + st.status, text: SIM_LABEL[st.status] || st.status }));
+      r.appendChild(el('span', { cls: 'nm' }, [(st.tainted ? '⚠ ' : '') + st.block + ' › ' + st.action + ' ', el('small', { text: st.type + (st.detail ? ' · ' + st.detail : '') })]));
+      r.appendChild(el('span', { cls: 'ms', text: st.ms != null ? (st.ms < 1000 ? st.ms + ' ms' : (st.ms / 1000).toFixed(1) + ' s') : '' }));
+      if (st.outputs) Object.keys(st.outputs).forEach(function (n) { origin[n.toLowerCase()] = st; });
+      r.scrollIntoView({ block: 'nearest' });
+    }
+    function showStep(st) {
+      detail.textContent = '';
+      var d = el('div', { cls: 'detail' });
+      d.appendChild(el('b', { text: st.block + ' › ' + st.action + ' (' + st.type + ')' }));
+      if (st.detail) d.appendChild(el('div', { text: st.detail }));
+      if (st.tainted) d.appendChild(el('div', { cls: 'note', text: '⚠ Hängt von Testdaten oder Annahmen ab.' }));
+      if (st.note) d.appendChild(el('div', { cls: 'note', text: st.note }));
+      if (st.request) d.appendChild(el('pre', { text: Object.keys(st.request).filter(function (k) { return st.request[k] != null && st.request[k] !== ''; }).map(function (k) { return k + ': ' + st.request[k]; }).join('\n') }));
+      if (st.dry) d.appendChild(el('pre', { text: Object.keys(st.dry).filter(function (k) { return st.dry[k] != null && st.dry[k] !== ''; }).map(function (k) { return k + ': ' + (Array.isArray(st.dry[k]) ? st.dry[k].join(', ') : st.dry[k]); }).join('\n') }));
+      Object.keys(st.outputs || {}).forEach(function (n) {
+        var v = st.outputs[n];
+        d.appendChild(el('div', { text: '@' + n + ' = ' + P.display(v) }));
+        if (P.isTable(v)) d.appendChild(el('div', { cls: 'res' }, [simTable(v, 100)]));
+      });
+      var ln = lineFor(st.block, st.action === '(Client-Block)' ? null : st.action);
+      if (ln != null) d.appendChild(el('button', { type: 'button', cls: 'btn sm', text: 'Im YAML zeigen', onclick: function () { closeModal(); jumpTo(ln); } }));
+      detail.appendChild(d);
+    }
+    function renderParams(heap, names, tainted) {
+      ptab.textContent = '';
+      var ks = Array.from(heap.keys()).sort();
+      if (!ks.length) { ptab.appendChild(el('p', { cls: 'note', text: 'Keine Parameter gesetzt.' })); return; }
+      ptab.appendChild(table(['Parameter', 'Wert', 'Typ', 'Herkunft'], ks.map(function (k) {
+        var v = heap.get(k), o = origin[k];
+        var val = P.isTable(v) ? el('a', { href: '#', text: P.display(v), onclick: function (e) { e.preventDefault(); detail.textContent = ''; var d = el('div', { cls: 'detail' }, [el('b', { text: '@' + (names[k] || k) })]); d.appendChild(el('div', { cls: 'res' }, [simTable(v, 100)])); if (v.rows.length > 100) d.appendChild(el('div', { cls: 'note', text: 'Erste 100 von ' + v.rows.length + ' Zeilen.' })); detail.appendChild(d); } }) : P.display(v);
+        return ['@' + (names[k] || k) + (tainted[k] ? ' ⚠' : ''), val, P.typeName(v), o ? o.block + ' › ' + o.action : 'Start'];
+      })));
+    }
+    function ask(info) {
+      return new Promise(function (resolve) {
+        askHost.textContent = '';
+        var box = el('div', { cls: 'ask' }), tas = {};
+        var keep = el('input', { type: 'checkbox', id: 'simKeep' }); keep.checked = true;
+        var td = (simStore()[key] || {})['td:' + info.block + '/' + info.action] || {};
+        box.appendChild(el('b', { text: info.block + ' › ' + info.action + ' (' + info.type + ')' }));
+        box.appendChild(el('div', { text: info.reason }));
+        info.outputs.forEach(function (o) {
+          var ta = el('textarea', { id: 'simv_' + o.key, spellcheck: 'false', placeholder: o.table ? 'Tabelle: erste Zeile Spaltennamen, getrennt mit ; oder Tab (aus Excel einfügen)' : 'Wert, z. B. 42, true, 2026-01-31 oder Text' });
+          ta.value = td[o.key] != null ? td[o.key] : '';
+          tas[o.key] = ta;
+          box.appendChild(el('label', { for: 'simv_' + o.key, cls: 'label', text: '@' + o.name + (o.table ? ' (Tabelle)' : '') }));
+          box.appendChild(ta);
+        });
+        function finish(mode) {
+          var vals = {}, txt = {};
+          Object.keys(tas).forEach(function (k) { txt[k] = tas[k].value; vals[k] = P.parseValue(tas[k].value); });
+          if (mode === 'values' && keep.checked) simSave(key, 'td:' + info.block + '/' + info.action, txt);
+          askHost.textContent = '';
+          resolve({ mode: mode, values: vals });
+        }
+        box.appendChild(el('div', { cls: 'btns' }, [
+          el('button', { type: 'button', cls: 'btn sm primary', text: 'Weiter mit diesen Werten', onclick: function () { finish('values'); } }),
+          el('button', { type: 'button', cls: 'btn sm', text: 'Leer annehmen', onclick: function () { finish('empty'); } }),
+          el('button', { type: 'button', cls: 'btn sm ghost', text: 'Abbrechen', onclick: function () { finish('abort'); } }),
+          el('label', { for: 'simKeep', style: 'font-size:12px;display:flex;gap:4px;align-items:center' }, [keep, 'als Testdaten merken'])
+        ]));
+        askHost.appendChild(box);
+        var first = box.querySelector('textarea'); if (first) first.focus();
+        if (simCtl) simCtl.signal.addEventListener('abort', function () { resolve({ mode: 'abort' }); });
+      });
+    }
+    var ctl = simCtl;
+    P.run(job, { parse: WGp, params: pv, signal: ctl.signal, hooks: { odata: tid ? simOdataHook(tid, maxRows) : null, ask: ask, step: stepRow } }).then(function (r) {
+      if (simCtl === ctl) simCtl = null;
+      askHost.textContent = '';
+      var s = r.summary;
+      sum.textContent = '';
+      sum.appendChild(el('b', { text: r.error ? 'Mit Fehler beendet' : r.aborted ? 'Abgebrochen' : 'Durchgelaufen' }));
+      [['real', 'gelesen'], ['calc', 'berechnet'], ['control', 'Ablauf'], ['dry', 'trocken'], ['manual', 'Testdaten'], ['assumed', 'angenommen'], ['skipped', 'übersprungen'], ['error', 'Fehler']].forEach(function (x) {
+        if (s[x[0]]) sum.appendChild(el('span', { cls: 'chip', text: s[x[0]] + ' ' + x[1] }));
+      });
+      if (s.tainted) sum.appendChild(el('span', { cls: 'chip', text: '⚠ ' + s.tainted + ' unter Annahmen' }));
+      if (r.error) err.appendChild(el('div', { cls: 'banner err', text: r.error }));
+      renderParams(r.heap, r.names, r.tainted);
+      var bad = r.steps.filter(function (x) { return x.status === 'error'; })[0];
+      if (bad) showStep(bad);
+      foot.textContent = '';
+      foot.appendChild(el('button', { type: 'button', cls: 'btn', text: 'Parameter anpassen', onclick: function () { form.hidden = false; out.textContent = ''; foot.textContent = ''; foot.appendChild(el('button', { type: 'button', cls: 'btn', text: 'Schließen', onclick: closeModal })); foot.appendChild(el('button', { type: 'button', cls: 'btn primary', text: 'Starten', onclick: start })); } }));
+      foot.appendChild(el('button', { type: 'button', cls: 'btn', text: 'Schließen', onclick: closeModal }));
+      foot.appendChild(el('button', { type: 'button', cls: 'btn primary', text: 'Nochmal', onclick: start }));
+    });
+  }
+}
+
 /* Mandanten-Dialog */
 var tenantModalOpen = false, tenantSel = null, tenantDraft = null;
 function showTenants(tid) {
@@ -3284,13 +3496,13 @@ function makeDoc() {
 /* Modal, menus, tabs                                                   */
 /* ------------------------------------------------------------------ */
 function showModal(title, text, bodyEl, buttons) {
-  $('#modalTitle').textContent = title; $('#modalText').textContent = text || '';
+  $('#modalTitle').textContent = title; $('#modalText').textContent = text || ''; $('#modal .modal').classList.remove('wide'); simAbort();
   var b = $('#modalBody'); b.textContent = ''; if (bodyEl) b.appendChild(bodyEl);
   var f = $('#modalFoot'); f.textContent = '';
   buttons.forEach(function (bt, i) { f.appendChild(el('button', { type: 'button', cls: 'btn' + (i === buttons.length - 1 && buttons.length > 1 ? ' primary' : ''), text: bt[0], onclick: bt[1] })); });
   $('#modal').hidden = false;
 }
-function closeModal() { $("#modal").hidden = true; kbModalOpen = false; }
+function closeModal() { $("#modal").hidden = true; kbModalOpen = false; simAbort(); $("#modal .modal").classList.remove("wide"); }
 $('#modal').addEventListener('click', function (e) { if (e.target.id === 'modal') { if (tenantModalOpen) { saveDraft(true).then(function () { tenantModalOpen = false; closeModal(); }, function () {}); } else closeModal(); } });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (tenantModalOpen && !$('#modal').hidden) { saveDraft(true).then(function () { tenantModalOpen = false; closeModal(); }, function () {}); } else closeModal(); closeMenus(); } });
 
@@ -3407,6 +3619,7 @@ $('#btnFold').addEventListener('click', function () {
 });
 $('#btnUnfold').addEventListener('click', function () { editor.execCommand('unfoldAll'); });
 $('#btnRef').addEventListener('click', showRef);
+$('#btnSim').addEventListener('click', openSim);
 $('#btnProbe').addEventListener('click', function () { var a = actionAtCursor(); if (!a) { toast('Cursor in eine QueryOData-Aktion setzen'); return; } openProbe(a.block, a.action); });
 $('#chkActs').addEventListener('change', renderTree);
 

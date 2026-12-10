@@ -449,3 +449,106 @@ kleinster Wert|least value
 Zahlenreihe|number series
 EIGENSCH.|PROPERTY
  · Typ unbekannt| · type unknown
+“ ist keine Zahl.|” is not a number.
+“ ist kein Datum.|” is not a date.
+“ ist kein Wahrheitswert.|” is not a boolean.
+ wird noch nicht simuliert.| is not simulated yet.
+Ausdruck ungültig: |Invalid expression: 
+Parameter @|Parameter @
+ ist nicht gesetzt.| is not set.
+Datum minus Datum (TimeSpan) wird noch nicht simuliert.|Date minus date (TimeSpan) is not simulated yet.
+Funktion |Function 
+() wird noch nicht simuliert.|() is not simulated yet.
+Eigenschaft .|Property .
+Methode .|Method .
+ auf | on 
+Abfragen innerhalb von Ausdrücken werden erst mit dem NQuery-Ausführer (Stufe 2) simuliert.|Queries inside expressions are simulated once the NQuery executor (stage 2) is available.
+SOUNDS LIKE wird noch nicht simuliert.|SOUNDS LIKE is not simulated yet.
+SIMILAR TO wird noch nicht simuliert.|SIMILAR TO is not simulated yet.
+NQuery-Abfragen (SELECT) werden erst mit Stufe 2 simuliert.|NQuery queries (SELECT) are simulated with stage 2.
+Division durch 0.|Division by 0.
+Spalte „|Column “
+“ gibt es in der Tabelle nicht (vorhanden: |” does not exist in the table (available: 
+Zeile |Row 
+ gibt es nicht (Tabelle hat | does not exist (table has 
+ Ohne Ausgabe – übersprungen.| No output – skipped.
+ Ausgabe wird später nicht gelesen – übersprungen.| Output is not read later – skipped.
+ Leer angenommen.| Assumed empty.
+ Werte von Hand.| Values entered by hand.
+Mehr als |More than 
+ Schritte – Lauf gestoppt (Endlosschleife?).| steps – run stopped (endless loop?).
+ Durchläufe – Lauf gestoppt.| iterations – run stopped.
+Zu tiefe Verschachtelung (über |Nesting too deep (more than 
+ Ebenen).| levels).
+Block „|Block “
+“ gibt es nicht.|” does not exist.
+(Client-Block)|(client block)
+Client-Block (|Client block (
+) läuft beim Anwender, nicht simulierbar.|) runs on the user's machine and cannot be simulated.
+Bedingung |Condition 
+kein else-Block|no else block
+ Durchläufe (| iterations (
+, Schritt |, step 
+step muss ≥ 1 sein.|step must be ≥ 1.
+Schleifenvariable @|Loop variable @
+ existiert schon auf dem Heap.| already exists on the heap.
+Kein Dataverse-Zugang.|No Dataverse access.
+ gelesen| read
+ (Obergrenze erreicht, es gibt mehr)| (limit reached, there are more)
+SQL-Abfragen laufen nur in der VS-Code-Version (folgt mit Stufe 2).|SQL queries only run in the VS Code version (coming with stage 2).
+Trockenlauf – nichts geschrieben oder gesendet.|Dry run – nothing written or sent.
+NQuery-Abfragen werden erst mit Stufe 2 ausgeführt.|NQuery queries are executed with stage 2.
+SAP-Aufrufe werden nie ausgeführt (sie können schreiben).|SAP calls are never executed (they can write).
+PowerShell wird nicht ausgeführt.|PowerShell is not executed.
+Abgleich braucht NQuery (Stufe 2).|Comparison needs NQuery (stage 2).
+Action „|Action “
+“ wird nicht simuliert.|” is not simulated.
+Folgelink zeigt auf einen anderen Server.|Next link points to another server.
+uri muss relativ sein.|uri must be relative.
+gelesen|read
+berechnet|computed
+trocken|dry
+Testdaten|test data
+angenommen|assumed
+übersprungen|skipped
+abgebrochen|aborted
+läuft …|running …
+“ ist im Mandanten nicht eingerichtet.|” is not set up in the tenant.
+) wird im Vorschau-Lauf nicht gelesen.|) is not read in the preview run.
+uri-Abfragen gehen über den Claude-Connector nicht.|uri queries are not possible through the Claude connector.
+Über den Claude-Connector als Dataverse-SQL (Annäherung). |Through the Claude connector as Dataverse SQL (approximation). 
+Keine Dataverse-Verbindung für „|No Dataverse connection for “
+“ (Direktzugriff im Mandanten einrichten).|” (set up direct access in the tenant).
+Vorschau-Lauf braucht den Workgroup-Standard (NQuery-Parser)|Preview run needs the workgroup standard (NQuery parser)
+YAML erst gültig machen|Make the YAML valid first
+Der Job läuft ab dem ersten Block durch. Dataverse wird echt gelesen, schreibende Actions (MaintainOData, SendMail …) laufen nur trocken. Was nicht simuliert werden kann, fragt das Studio nach. Ergebnisse sind eine Vorschau, kein JobRunner-Lauf.|The job runs from the first block. Dataverse is read for real, writing actions (MaintainOData, SendMail …) only run dry. Whatever cannot be simulated, the studio asks you for. Results are a preview, not a JobRunner run.
+Der Job ist keinem Mandanten zugeordnet – Dataverse-Abfragen werden nachgefragt statt gelesen.|The job is not assigned to a tenant – Dataverse queries are asked for instead of read.
+Höchstens Zeilen pro Dataverse-Abfrage|Maximum rows per Dataverse query
+Vorschau-Lauf · |Preview run · 
+Simuliert · liest echte Daten · schreibt nichts|Simulated · reads real data · writes nothing
+Starten|Start
+Nochmal|Run again
+Parameter anpassen|Adjust parameters
+Läuft …|Running …
+Ablauf|Flow
+Parameter|Parameters
+Wert|Value
+Herkunft|Source
+Start|Start
+Keine Parameter gesetzt.|No parameters set.
+Leere Tabelle.|Empty table.
+Erste 100 von |First 100 of 
+ Zeilen.| rows.
+⚠ Hängt von Testdaten oder Annahmen ab.|⚠ Depends on test data or assumptions.
+Im YAML zeigen|Show in YAML
+Tabelle: erste Zeile Spaltennamen, getrennt mit ; oder Tab (aus Excel einfügen)|Table: first row column names, separated by ; or tab (paste from Excel)
+Wert, z. B. 42, true, 2026-01-31 oder Text|Value, e.g. 42, true, 2026-01-31 or text
+ (Tabelle)| (table)
+Weiter mit diesen Werten|Continue with these values
+Leer annehmen|Assume empty
+als Testdaten merken|remember as test data
+Durchgelaufen|Completed
+Abgebrochen|Aborted
+Mit Fehler beendet|Ended with error
+ unter Annahmen| under assumptions
+Tabelle|Table

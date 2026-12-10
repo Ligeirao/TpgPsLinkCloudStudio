@@ -92,3 +92,5 @@ Als Referenzjobs importieren|Import as reference jobs
 z. B. Workgroup-Beispiele|e.g. workgroup examples
 ⇅ Abfrage formatieren|⇅ Format query
 Abfrage am Cursor mehrzeilig bzw. wieder einzeilig – Strg+Alt+F|Query at the cursor multi-line or back to one line – Ctrl+Alt+F
+▶▶ Vorschau-Lauf|▶▶ Preview run
+Ganzen Job mit echten Lesezugriffen simulieren – schreibt nichts|Simulate the whole job with real reads – writes nothing
