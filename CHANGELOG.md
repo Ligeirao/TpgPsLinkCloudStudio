@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.27.1 – 2026-12-10
+
+- Lookups in der Claude-Ansicht: Dataverse-SQL liefert Lookup-Spalten unter dem logischen Namen (`tpg_project`). Probelauf und Vorschau-Lauf benennen sie jetzt wieder so, wie sie im `select` stehen (`_tpg_project_value`), also wie QueryOData im JobRunner. Folgende Queries finden die Spalte damit auch in der Claude-Ansicht.
+
 ## 1.27.0 – 2026-12-10
 
 - **Vorschau-Lauf Stufe 2 – NQuery wird ausgeführt:**

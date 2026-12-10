@@ -1969,6 +1969,20 @@ function runRefresh(tid, link, src, base, catalog, list, host) {
   next();
 }
 
+/* Dataverse-SQL liefert Lookups als logischen Namen (tpg_project); QueryOData liefert _tpg_project_value. Zurückbenennen. */
+function lookupNames(rows, select) {
+  var map = {};
+  String(select || '').replace(/^'(.*)'$/s, '$1').split(',').forEach(function (c) { var m = /^_(.+)_value$/.exec(c.trim()); if (m) map[m[1].toLowerCase()] = c.trim(); });
+  if (!Object.keys(map).length || !Array.isArray(rows)) return rows;
+  return rows.map(function (r) {
+    var o = {};
+    Object.keys(r || {}).forEach(function (k) {
+      var base = k.split('@')[0], t = map[base.toLowerCase()];
+      o[t ? t + k.slice(base.length) : k] = r[k];
+    });
+    return o;
+  });
+}
 /* Probelauf */
 function actionAtCursor() {
   if (!S.parsed || !S.parsed.index) return null;
@@ -2007,7 +2021,7 @@ function openProbe(blockId, actionId) {
     stat.className = 'note'; stat.textContent = 'Läuft …'; res.textContent = '';
     var t0 = Date.now();
     mcpCall(server, 'read_query', { querytext: text, top: q.top }).then(function (p) {
-      var rows = Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : null);
+      var rows = lookupNames(Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : null), inp.select);
       if (!rows) { stat.textContent = 'Antwort:'; res.appendChild(el('pre', { cls: 'json', text: payloadText(p).slice(0, 20000) })); return; }
       stat.textContent = rows.length + (rows.length === 1 ? ' Zeile' : ' Zeilen') + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s · @' + ((act.def.output && act.def.output.result && act.def.output.result.targetParameter) || '').replace(/^@/, '');
       if (!rows.length) { res.appendChild(el('p', { cls: 'note', text: 'Keine Zeilen – Filter prüfen.', style: 'padding:8px' })); return; }
@@ -2074,7 +2088,7 @@ function simOdataHook(tid, maxRows) {
       var x = D.odataToSql({ entity: q.entity, select: q.select, filter: q.filter != null ? "'" + String(q.filter).replace(/'/g, "''") + "'" : '', expand: q.expand }, snap, 50);
       var sql = x.sql.replace(/^SELECT TOP \d+/i, 'SELECT TOP ' + Math.min(maxRows, 5000));
       return mcpCall(link.connector || DV_CONNECTORS[0], 'read_query', { querytext: sql, top: Math.min(maxRows, 5000) }).then(function (p) {
-        var rows = Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : []);
+        var rows = lookupNames(Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : []), q.select);
         return { rows: rows, note: 'Über den Claude-Connector als Dataverse-SQL (Annäherung). ' + x.notes.join(' ') };
       });
     }
