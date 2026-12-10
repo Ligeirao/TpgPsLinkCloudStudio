@@ -588,3 +588,9 @@ nicht auswertbar (|cannot be evaluated (
  Spalte| column
  Spalte.| column.
  Spalten.| columns.
+Claude-Ansicht: Dataverse wird über den Claude-Connector als Dataverse-SQL gelesen – eine Annäherung an QueryOData. Lookup-Spalten werden dabei von tpg_x in _tpg_x_value umbenannt, $expand entfällt, nicht übersetzbare Filter werden weggelassen. Für exakte Ergebnisse den Direktzugriff im Mandanten oder VS Code verwenden.|Claude view: Dataverse is read through the Claude connector as Dataverse SQL – an approximation of QueryOData. Lookup columns are renamed from tpg_x to _tpg_x_value, $expand is dropped, filters that cannot be translated are left out. For exact results use direct access in the tenant or VS Code.
+⚠ Über den Claude-Connector als Dataverse-SQL (Annäherung). |⚠ Through the Claude connector as Dataverse SQL (approximation). 
+Umbenannt: |Renamed: 
+ ⚠ Annäherung über Dataverse-SQL.| ⚠ Approximation via Dataverse SQL.
+Nur lesend über „|Read-only through “
+“ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten. Lookup-Spalten werden von tpg_x in _tpg_x_value umbenannt (wie QueryOData).|” (read_query). Dataverse SQL is neither NQuery nor OData: the test run checks table, columns and filter with real data. Lookup columns are renamed from tpg_x to _tpg_x_value (as in QueryOData).

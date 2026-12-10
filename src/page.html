@@ -2012,7 +2012,7 @@ function openProbe(blockId, actionId) {
   var sql = el('textarea', { id: 'probeSql', 'aria-label': 'SQL für den Probelauf' }); sql.value = q.sql;
   var notes = el('div', { cls: 'note' }); q.notes.forEach(function (n) { notes.appendChild(el('div', { text: '• ' + n })); });
   var res = el('div', { cls: 'res' });
-  var stat = el('div', { cls: 'note', text: 'Nur lesend über „' + server + '“ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten.' });
+  var stat = el('div', { cls: 'note', text: 'Nur lesend über „' + server + '“ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten. Lookup-Spalten werden von tpg_x in _tpg_x_value umbenannt (wie QueryOData).' });
   wrap.appendChild(el('label', { for: 'probeSql', cls: 'label', text: 'Abfrage (anpassbar)' }));
   wrap.appendChild(sql); wrap.appendChild(notes); wrap.appendChild(stat); wrap.appendChild(res);
   function run() {
@@ -2059,6 +2059,7 @@ function openDirectProbe(inp, link, act, actionId) {
 /* Vorschau-Lauf: ganzen Job simulieren, echte Lesezugriffe, nichts schreiben */
 /* ------------------------------------------------------------------ */
 var SIM_KEY = 'pslink-studio-simdata', simCtl = null;
+var SIM_CLAUDE_WARN = 'Claude-Ansicht: Dataverse wird über den Claude-Connector als Dataverse-SQL gelesen – eine Annäherung an QueryOData. Lookup-Spalten werden dabei von tpg_x in _tpg_x_value umbenannt, $expand entfällt, nicht übersetzbare Filter werden weggelassen. Für exakte Ergebnisse den Direktzugriff im Mandanten oder VS Code verwenden.';
 var SIM_LABEL = { real: 'gelesen', calc: 'berechnet', control: 'Ablauf', dry: 'trocken', manual: 'Testdaten', assumed: 'angenommen', skipped: 'übersprungen', error: 'Fehler', aborted: 'abgebrochen', pending: 'läuft …' };
 function simAbort() { if (simCtl) { simCtl.abort(); simCtl = null; } }
 function simStore() { try { return JSON.parse(lsGet(SIM_KEY) || '{}'); } catch (e) { return {}; } }
@@ -2089,7 +2090,8 @@ function simOdataHook(tid, maxRows) {
       var sql = x.sql.replace(/^SELECT TOP \d+/i, 'SELECT TOP ' + Math.min(maxRows, 5000));
       return mcpCall(link.connector || DV_CONNECTORS[0], 'read_query', { querytext: sql, top: Math.min(maxRows, 5000) }).then(function (p) {
         var rows = lookupNames(Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : []), q.select);
-        return { rows: rows, note: 'Über den Claude-Connector als Dataverse-SQL (Annäherung). ' + x.notes.join(' ') };
+        var ren = String(q.select || '').split(',').map(function (c) { return c.trim(); }).filter(function (c) { return /^_.+_value$/.test(c); });
+        return { rows: rows, approx: true, note: '⚠ Über den Claude-Connector als Dataverse-SQL (Annäherung). ' + (ren.length ? 'Umbenannt: ' + ren.map(function (c) { return c.replace(/^_(.+)_value$/, '$1') + ' → ' + c; }).join(', ') + '. ' : '') + x.notes.join(' ') };
       });
     }
     return Promise.resolve({ unsupported: 'Keine Dataverse-Verbindung für „' + link.name + '“ (Direktzugriff im Mandanten einrichten).' });
@@ -2104,6 +2106,7 @@ function openSim() {
   var params = (job.metadata && job.metadata.parameters) || [];
   var wrap = el('div', { cls: 'sim' }), form = el('div', { cls: 'tform', style: 'padding:0' }), inputs = {};
   wrap.appendChild(el('div', { cls: 'banner', text: 'Der Job läuft ab dem ersten Block durch. Dataverse wird echt gelesen, NQuery-Abfragen und Abgleiche (AnalyzeDifferences) werden im Studio berechnet, schreibende Actions (MaintainOData, SendMail …) laufen nur trocken. Was nicht simuliert werden kann, fragt das Studio nach. Ergebnisse sind eine Vorschau, kein JobRunner-Lauf.' }));
+  if (inClaudeView()) wrap.appendChild(el('div', { cls: 'banner', style: 'border-color:var(--warn);color:var(--warn)', text: '⚠ ' + SIM_CLAUDE_WARN }));
   if (!tid) wrap.appendChild(el('div', { cls: 'banner err', text: 'Der Job ist keinem Mandanten zugeordnet – Dataverse-Abfragen werden nachgefragt statt gelesen.' }));
   params.forEach(function (p) {
     var x = el('input', { type: 'text', id: 'simp_' + p.name, value: (saved.params || {})[p.name] || '', spellcheck: 'false' });
