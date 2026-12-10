@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.25.0 – 2026-12-10
+
+- **Typgenaue Vorschläge nach dem Punkt:** Das Studio erkennt den .NET-Typ vor dem Punkt und schlägt dessen Eigenschaften und Methoden mit Parametern und Rückgabetyp vor – z. B. nach `GETDATE().` → `AddDays(value: Double) : DateTime`, `AddMonths`, `Year`, `DayOfWeek` …; nach `TO_STRING(…).` → `PadLeft(totalWidth: Int32) : String (+1)`. Erkannt werden Funktionen, Literale (`'…'`, `#2026-01-01#`, Zahlen), Ketten (`@now.AddDays(-7).`) und skalare Parameter aus SetParameter, `typeOrSchema` und For. Quelle: Typkatalog des Workgroup-Verifiers (Server- bzw. Client-Profil).
+- Funktionsliste aus dem Typkatalog: enthält jetzt auch die Funktionen, die JobRunner ergänzt (z. B. `TO_SAP_DATS`, `WEEK`, `FIRST_DATE_OF_WEEK`) und die Aggregate.
+- Ersatzliste ohne Workgroup-Standard bereinigt (kein `DATEADD` mehr – das gibt es in NQuery nicht).
+
 ## 1.24.2 – 2026-12-10
 
 - Vorschläge in mehrzeiligen Abfragen kommen jetzt auch in weiter eingerückten Folgezeilen (z. B. ausgerichtete Spaltenlisten unter SELECT).

@@ -2,7 +2,7 @@
   "name": "pslink-job-studio",
   "displayName": "PSLink Job Studio",
   "description": "TPG PSLink Jobs in YAML bearbeiten, prüfen und als JSON exportieren – das PSLink Job Studio in VS Code.",
-  "version": "1.24.2",
+  "version": "1.25.0",
   "publisher": "tpg",
   "license": "UNLICENSED",
   "private": true,

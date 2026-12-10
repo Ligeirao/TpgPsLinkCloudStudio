@@ -877,7 +877,7 @@ function hintContext(text) {
   return ctx;
 }
 function renderHint(elt, data, cur) {
-  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: { block: 'BLOCK', param: '@', value: 'WERT', dvcol: 'SPALTE', dvnav: 'LOOKUP', dvset: 'TABELLE', kw: 'WORT', fn: 'FUNKTION' }[cur.kind] || 'FELD' }));
+  elt.appendChild(cur.kind === 'action' ? chip(cur.text) : el('span', { cls: 'hk hk-' + cur.kind, text: { block: 'BLOCK', param: '@', value: 'WERT', dvcol: 'SPALTE', dvnav: 'LOOKUP', dvset: 'TABELLE', kw: 'WORT', fn: 'FUNKTION', prop: 'EIGENSCH.' }[cur.kind] || 'FELD' }));
   elt.appendChild(el('span', { cls: 'hn', text: cur.text }));
   if (cur.req === true) elt.appendChild(el('span', { cls: 'hreq', text: 'Pflicht' }));
   if (cur.req === false) elt.appendChild(el('span', { cls: 'hopt', text: 'optional' }));
@@ -905,9 +905,10 @@ function psHint(cm) {
   var qk = Q.fieldKind(Q.fieldAt(text.split('\n'), c.line, c.ch)), r = null;
   if (qk) {
     var job = S.parsed && S.parsed.job;
-    if (heapCache.job !== job) heapCache = { job: job, heap: job ? Q.heapColumns(job) : {} };
+    var tctx = { types: WG && WG.types, fnTypes: WG && WG.fnTypes };
+    if (heapCache.job !== job) heapCache = { job: job, heap: job ? Q.heapColumns(job) : {}, scalars: job ? Q.scalarTypes(job, tctx) : {} };
     var hc = hintContext(text);
-    var qctx = { params: hc.params, heap: heapCache.heap, functions: WG && WG.functions };
+    var qctx = { params: hc.params, heap: heapCache.heap, scalars: heapCache.scalars, types: tctx.types, fnTypes: tctx.fnTypes, functions: WG && WG.functions };
     if (qk === 'sql' && curTenant() && S.tenants[curTenant()]) {
       var af = Q.actionFields(text.split('\n'), c.line), sl = S.tenants[curTenant()].links.filter(function (x) { return x.name === af.systemLink && x.type === 'SQL-Datenbank'; })[0];
       if (sl) qctx.sqlVersion = sl.sqlVersion || '';
@@ -3572,7 +3573,7 @@ $('#btnInstall').addEventListener('click', function () {
     else if (r === 'failed' || r === 'unavailable') toast('Installation ist hier nicht möglich (nur in der Claude-Desktop-App).');
   }, function () { toast('Installation nicht gestartet'); });
 });
-window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder, verifyToolFor: verifyToolFor, wgDocsPrompt: wgDocsPrompt, actionCatalog: actionCatalog };
+window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder, verifyToolFor: verifyToolFor, wgDocsPrompt: wgDocsPrompt, actionCatalog: actionCatalog, psHint: function () { return psHint(editor); }, state: function () { return { parsed: S.parsed, heap: heapCache }; } };
 __tHtml(document.body);
 $('#selLang').value = window.__lang || 'en';
 $('#selLang').addEventListener('change', function (e) { __setLang(e.target.value); });

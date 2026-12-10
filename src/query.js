@@ -278,9 +278,89 @@
     ['Contains(', ''], ['StartsWith(', ''], ['EndsWith(', ''], ['IndexOf(', ''], ['Length', 'Länge'], ['ToString()', '']];
   var TABLE_METHODS = [['RowCount()', 'Anzahl Zeilen'], ['Col(', 'Wert der Spalte (Index) in der ersten Zeile']];
   // Fallback, wenn der Workgroup-Standard nicht eingebunden ist
-  var FALLBACK_FUNCS = ['TO_STRING', 'TO_GUID', 'TO_INT32', 'TO_INT64', 'TO_DECIMAL', 'TO_DOUBLE', 'TO_BOOLEAN', 'TO_DATETIME', 'TO_CHAR', 'COALESCE', 'NULLIF',
-    'LEN', 'LOWER', 'UPPER', 'TRIM', 'LTRIM', 'RTRIM', 'SUBSTRING', 'REPLACE', 'LEFT', 'RIGHT', 'CONCAT', 'FORMAT', 'NOW', 'GETDATE', 'DATEADD', 'DATEDIFF',
-    'YEAR', 'MONTH', 'DAY', 'ROUND', 'ABS', 'COUNT', 'SUM', 'MIN', 'MAX', 'AVG'].map(function (n) { return { name: n, sigs: [] }; });
+  // nur NQuery-Funktionen (kein DATEADD o. Ä. wie in SQL); vollständige Liste mit Signaturen kommt aus dem Workgroup-Standard
+  var FALLBACK_FUNCS = ['TO_STRING', 'TO_GUID', 'TO_INT32', 'TO_INT64', 'TO_DECIMAL', 'TO_DOUBLE', 'TO_BOOLEAN', 'TO_DATETIME', 'TO_CHAR', 'TO_TIMESPAN',
+    'LEN', 'LOWER', 'UPPER', 'TRIM', 'LTRIM', 'RTRIM', 'SUBSTRING', 'REPLACE', 'LEFT', 'RIGHT', 'FORMAT', 'LPAD', 'RPAD', 'CHARINDEX', 'GETDATE', 'GETUTCDATE',
+    'YEAR', 'MONTH', 'DAY', 'WEEK', 'ROUND', 'ABS', 'NEWID', 'COUNT', 'SUM', 'MIN', 'MAX', 'AVG', 'CONCAT'].map(function (n) { return { name: n, sigs: [] }; });
+  // Rückgabetypen ohne Katalog
+  var FALLBACK_FN_TYPES = { GETDATE: 'DateTime', GETUTCDATE: 'DateTime', TO_DATETIME: 'DateTime', TO_STRING: 'String', TO_INT32: 'Int32', TO_INT64: 'Int64',
+    TO_DECIMAL: 'Decimal', TO_DOUBLE: 'Double', TO_GUID: 'Guid', TO_TIMESPAN: 'TimeSpan', TO_BOOLEAN: 'Boolean', TO_CHAR: 'Char', LEN: 'Int32', UPPER: 'String',
+    LOWER: 'String', TRIM: 'String', SUBSTRING: 'String', REPLACE: 'String', LEFT: 'String', RIGHT: 'String', FORMAT: 'String', LPAD: 'String', RPAD: 'String', NEWID: 'Guid' };
+  var HEAP_TYPES = { bool: 'Boolean', int: 'Int64', long: 'Int64', decimal: 'Decimal', string: 'String', datetime: 'DateTime', datetimeoffset: 'DateTimeOffset', timespan: 'TimeSpan', guid: 'Guid' };
+  var CLIENT_ACTIONS = ['QueryMSProjectDesktop', 'ReadMSProjectDesktopTimephased', 'UpdateMSProjectDesktopTimephased', 'ShowMessageBox', 'AskUser', 'SelectRows', 'UploadMppFileToPPP', 'SetMSProjectResources'];
+
+  /** Ausdruck direkt vor dem letzten Punkt (Empfänger), z. B. "GETDATE().AddDays(3)" aus "x = GETDATE().AddDays(3)." */
+  function receiverText(s) {
+    var i = s.length - 1, depth = 0;
+    while (i >= 0) {
+      var c = s[i];
+      if (c === ')') { depth++; i--; continue; }
+      if (c === '(') { if (depth === 0) break; depth--; i--; continue; }
+      if (depth > 0) { i--; continue; }
+      if (c === "'") { i--; while (i >= 0 && s[i] !== "'") i--; i--; continue; }
+      if (c === '#') { i--; while (i >= 0 && s[i] !== '#') i--; i--; continue; }
+      if (/[\w@.]/.test(c)) { i--; continue; }
+      break;
+    }
+    return s.slice(i + 1);
+  }
+  /** Teile einer Kette auf oberster Ebene: "GETDATE().AddDays(3)" -> ["GETDATE()", "AddDays(3)"]. */
+  function chainParts(e) {
+    var parts = [], depth = 0, last = 0, q = null;
+    for (var i = 0; i < e.length; i++) {
+      var c = e[i];
+      if (q) { if (c === q) q = null; continue; }
+      if (c === "'" || c === '#') { q = c; continue; }
+      if (c === '(') depth++; else if (c === ')') depth--;
+      else if (c === '.' && depth === 0 && !/^\d+$/.test(e.slice(last, i))) { parts.push(e.slice(last, i)); last = i + 1; }
+    }
+    parts.push(e.slice(last));
+    return parts;
+  }
+  /** .NET-Typ eines Ausdrucks (nur einfache Ketten) oder null. */
+  function exprType(e, ctx, client) {
+    e = String(e || '').trim();
+    if (!e) return null;
+    var parts = chainParts(e), t = null, first = parts[0], m;
+    var fnT = (ctx && ctx.fnTypes) || FALLBACK_FN_TYPES;
+    if (/^'.*'$/.test(first)) t = 'String';
+    else if (/^#.*#$/.test(first)) t = 'DateTime';
+    else if (/^-?\d+$/.test(first)) t = 'Int32';
+    else if (/^-?\d+\.\d+$/.test(first)) t = 'Decimal';
+    else if ((m = /^([A-Za-z_]\w*)\s*\(.*\)$/.exec(first))) t = fnT[m[1].toUpperCase()] || null;
+    else if ((m = /^@?([A-Za-z_]\w*)$/.exec(first))) t = ctx && ctx.scalars ? ctx.scalars[m[1]] || null : null;
+    for (var i = 1; i < parts.length && t; i++) {
+      var mem = membersOf(t, ctx, client); if (!mem) return null;
+      var pm = /^(\w+)\s*(\()?/.exec(parts[i]); if (!pm) return null;
+      var nt = null;
+      if (pm[2]) mem.m.forEach(function (x) { if (!nt && x[0] === pm[1]) nt = x[3]; });
+      else mem.p.forEach(function (x) { if (!nt && x[0] === pm[1]) nt = x[1]; });
+      t = nt;
+    }
+    return t ? t.replace(/^Nullable<(.+)>$/, '$1') : null;
+  }
+  function membersOf(t, ctx, client) {
+    var ty = ctx && ctx.types; if (!ty) return null;
+    return (client && ty.client && ty.client[t]) || (ty.server && ty.server[t]) || null;
+  }
+  /** Typen der skalaren Parameter (SetParameter, typeOrSchema, For-Variable). */
+  function scalarTypes(job, ctx) {
+    var out = {};
+    (job && job.blocks || []).forEach(function (b) {
+      var a = Array.isArray(b.actions) ? b.actions : [];
+      for (var i = 0; i + 1 < a.length; i += 2) {
+        var t = a[i], d = a[i + 1] || {}, inp = d.input || {};
+        Object.keys(d.output || {}).forEach(function (k) {
+          var o = d.output[k]; if (!o || !o.targetParameter) return;
+          var n = String(o.targetParameter).replace(/^@/, '');
+          if (o.typeOrSchema && HEAP_TYPES[String(o.typeOrSchema).toLowerCase()]) out[n] = HEAP_TYPES[String(o.typeOrSchema).toLowerCase()];
+          else if (t === 'SetParameter' && k === 'result' && typeof inp.value === 'string' && !/^\s*(SELECT|WITH)\b/i.test(inp.value)) { var et = exprType(inp.value, Object.assign({}, ctx, { scalars: out })); if (et) out[n] = et; }
+        });
+        if (t === 'For' && inp.valueParameterName) out[String(inp.valueParameterName).replace(/^@/, '')] = 'Int64';
+      }
+    });
+    return out;
+  }
 
   function funcList(ctx) { return ctx && ctx.functions && ctx.functions.length ? ctx.functions : FALLBACK_FUNCS; }
 
@@ -308,9 +388,12 @@
     var kind = fieldKind(f);
     if (!kind) return null;
     var before = (lines[line] || '').slice(0, ch);
-    var wm = /([@\w]+(?:\.[@\w]*)*)$/.exec(before), word = wm ? wm[1] : '';
-    if (!word) return null;
-    var heap = ctx.heap || {}, items = [], dot = word.lastIndexOf('.'), head = dot >= 0 ? word.slice(0, dot) : '', tail = dot >= 0 ? word.slice(dot + 1) : word;
+    // Wortanfang am Cursor; steht davor ein Punkt, ist der Ausdruck davor der Empfänger (z. B. "@P", "GETDATE()", "'x'")
+    var tail = (/([@\w]*)$/.exec(before) || ['', ''])[1], pre = before.slice(0, before.length - tail.length);
+    var dot = /\.$/.test(pre) ? 1 : -1, head = dot >= 0 ? receiverText(pre.slice(0, -1)) : '';
+    if (dot < 0 && !tail) return null;
+    if (dot >= 0 && !head) return null;
+    var heap = ctx.heap || {}, items = [];
     var lt = tail.toLowerCase(), from = ch - tail.length;
     function add(label, insert, kindName, detail) { if (lt && label.toLowerCase().indexOf(lt) !== 0) return; items.push({ label: label, kind: kindName, req: null, detail: detail || '', lines: [insert] }); }
     if (kind === 'sql') {
@@ -351,7 +434,20 @@
       var c = cols(head);
       if (c) c.forEach(function (x) { add(x, x, 'dvcol', 'Spalte von ' + head); });
       if (head[0] === '@' && heap[head.slice(1)]) TABLE_METHODS.forEach(function (m) { add(m[0], m[0].replace(/\($/, '(|)'), 'fn', m[1]); });
-      if (!c) NET_METHODS.forEach(function (m) { add(m[0], m[0].replace(/\($/, '(|)'), 'fn', '.NET · ' + m[1]); });
+      if (!c) {
+        var client = CLIENT_ACTIONS.indexOf(f.action) >= 0;
+        var rt = exprType(head, ctx, client);
+        var mem = rt && membersOf(rt, ctx, client);
+        if (mem) {
+          mem.p.forEach(function (x) { add(x[0], x[0], 'prop', rt + ' · ' + x[1]); });
+          var seenM = {};
+          mem.m.forEach(function (x) { (seenM[x[0]] = seenM[x[0]] || []).push(x); });
+          Object.keys(seenM).forEach(function (n) {
+            var ov = seenM[n], x = ov[0];
+            add(n, n + (x[1].length ? '(|)' : '()'), 'fn', n + '(' + x[1].map(function (pt, k) { return (x[2][k] || '?') + ': ' + pt; }).join(', ') + ') : ' + x[3] + (ov.length > 1 ? ' (+' + (ov.length - 1) + ')' : ''));
+          });
+        } else NET_METHODS.forEach(function (m) { add(m[0], m[0].replace(/\($/, '(|)'), 'fn', '.NET · ' + m[1] + (rt ? '' : ' · Typ unbekannt')); });
+      }
       return items.length ? { from: from, to: ch, items: items.slice(0, 80) } : null;
     }
     if (tail[0] === '@') {
@@ -446,7 +542,7 @@
   }
 
   var api = { breakQuery: breakQuery, foldYaml: foldYaml, toggleFormat: toggleFormat, fieldAt: fieldAt, fieldKind: fieldKind, selectColumns: selectColumns,
-    heapColumns: heapColumns, completeInQuery: completeInQuery, sqlProblems: sqlProblems, sqlVersionProblems: sqlVersionProblems, SQL_VERSIONS: SQL_VERSIONS, actionFields: actionFields, foldedComments: foldedComments, FORMAT_FIELDS: FORMAT_FIELDS };
+    heapColumns: heapColumns, scalarTypes: scalarTypes, exprType: exprType, receiverText: receiverText, completeInQuery: completeInQuery, sqlProblems: sqlProblems, sqlVersionProblems: sqlVersionProblems, SQL_VERSIONS: SQL_VERSIONS, actionFields: actionFields, foldedComments: foldedComments, FORMAT_FIELDS: FORMAT_FIELDS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PSQuery = api;
 })(typeof window !== 'undefined' ? window : globalThis);

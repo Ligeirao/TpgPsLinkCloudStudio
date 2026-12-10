@@ -104,3 +104,22 @@ test('Abfragen: Vorschläge auch in weiter eingerückten Folgezeilen eines Block
   // normale YAML-Zeilen dürfen nicht als Abfrage gelten
   assert.equal(Q.fieldAt(['      - Query: Q1', '        into: R', '          x'], 2, 11), null);
 });
+
+test('Abfragen: typgenaue Vorschläge nach dem Punkt (.NET-Methoden je Typ)', () => {
+  const types = { server: {
+    DateTime: { p: [['Year', 'Int32'], ['DayOfWeek', 'DayOfWeek']], m: [['AddDays', ['Double'], ['value'], 'DateTime'], ['AddMonths', ['Int32'], ['months'], 'DateTime'], ['ToString', [], [], 'String'], ['ToString', ['String'], ['format'], 'String']] },
+    String: { p: [['Length', 'Int32']], m: [['PadLeft', ['Int32', 'Char'], ['totalWidth', 'paddingChar'], 'String']] } } };
+  const fnTypes = { GETDATE: 'DateTime', TO_STRING: 'String' };
+  const job = { metadata: {}, blocks: [{ id: 's', actions: ['SetParameter', { id: 'S', input: { value: 'GETDATE()' }, output: { result: { targetParameter: 'now' } } }] }] };
+  const scalars = Q.scalarTypes(job, { types, fnTypes });
+  assert.equal(scalars.now, 'DateTime');
+  const ctx = { types, fnTypes, scalars, heap: {}, params: ['now'] };
+  const at = (line) => { const y = ['      - SetParameter: X', '        value: ' + line].join('\n'); return Q.completeInQuery(y, 1, 15 + line.length, ctx); };
+  const r1 = at('GETDATE().Add');
+  assert.deepStrictEqual(r1.items.map((i) => i.label), ['AddDays', 'AddMonths']);
+  assert.equal(r1.items[0].detail, 'AddDays(value: Double) : DateTime');
+  assert.ok(at('@now.AddDays(-7).').items.some((i) => i.label === 'Year'));
+  assert.ok(at('@now.').items.some((i) => i.label === 'ToString' && /\(\+1\)/.test(i.detail)));
+  assert.ok(at("TO_STRING(@x).Pad").items.some((i) => i.label === 'PadLeft' && /totalWidth: Int32/.test(i.detail)));
+  assert.ok(at("'abc'.").items.some((i) => i.label === 'Length'));
+});

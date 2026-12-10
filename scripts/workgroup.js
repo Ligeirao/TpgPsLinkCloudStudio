@@ -42,13 +42,32 @@ function build() {
     code.split('\n').forEach((l) => { const m = /^([A-Z_][A-Z0-9_]*)\((.*)\)\s*:\s*(.+)$/.exec(l.trim()); if (!m) return; (byName[m[1]] = byName[m[1]] || []).push(l.trim()); });
     Object.keys(byName).sort().forEach((n) => functions.push({ name: n, sigs: byName[n] }));
   }
+  // .NET-Typkatalog (Eigenschaften/Methoden je Typ, Rückgabetypen der Funktionen) für typgenaue Vorschläge nach "."
+  let types = null, fnTypes = null, aggregates = null;
+  const tcPath = path.join(dir, 'src', 'nquery', 'catalog', 'generated', 'typeCatalog.ts');
+  if (fs.existsSync(tcPath)) {
+    try {
+      const js = esbuild.transformSync(fs.readFileSync(tcPath, 'utf8'), { loader: 'ts', format: 'cjs' }).code;
+      const mod = { exports: {} }; new Function('module', 'exports', js)(mod, mod.exports);
+      const tc = mod.exports.typeCatalog;
+      const slim = (members) => { const o = {}; Object.keys(members || {}).forEach((t) => { const m = members[t]; o[t] = { p: (m.properties || []).map((x) => [x.name, x.type]), m: (m.methods || []).map((x) => [x.name, x.parameters, x.parameterNames, x.returnType]) }; }); return o; };
+      types = { server: slim(tc.serverMembers), client: slim(tc.clientMembers) };
+      fnTypes = {}; (tc.functions || []).forEach((f) => { fnTypes[f.name] = f.returnType; });
+      aggregates = tc.aggregates || [];
+      // Funktionsliste aus dem Katalog (enthält auch die Funktionen, die JobRunner ergänzt, z. B. TO_SAP_DATS, WEEK)
+      const byName = {};
+      (tc.functions || []).forEach((f) => { (byName[f.name] = byName[f.name] || []).push(f.name + '(' + f.parameters.map((x) => x.name + ': ' + x.type).join(', ') + ') : ' + f.returnType + (f.origin === 'jobrunner' ? ' · JobRunner' : '')); });
+      aggregates.forEach((a) => { if (!byName[a]) byName[a] = [a + '(…) · Aggregat']; });
+      functions.length = 0; Object.keys(byName).sort().forEach((n) => functions.push({ name: n, sigs: byName[n] }));
+    } catch (e) { console.warn('Typkatalog nicht lesbar: ' + e.message); }
+  }
   const chg = fs.existsSync(path.join(dir, 'CHANGELOG.md')) ? fs.readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8') : '';
   const ver = (/^##\s*\[?v?([0-9][^\]\s]*)/m.exec(chg) || [])[1] || '';
   let extVer = '';
   try { extVer = JSON.parse(fs.readFileSync(path.join(dir, 'vscode-extension', 'package.json'), 'utf8')).version || ''; } catch (e) { /* optional */ }
   const info = { version: extVer || ver, examples: jobs.length, builtAt: new Date().toISOString().slice(0, 10) };
-  const data = JSON.stringify({ catalog, docs, info, functions }).replace(/</g, '\\u003c');
-  const script = bundle + '\n;(function(){var d=' + data + ';PSWorkgroup.catalog=d.catalog;PSWorkgroup.docs=d.docs;PSWorkgroup.info=d.info;PSWorkgroup.functions=d.functions;})();';
+  const data = JSON.stringify({ catalog, docs, info, functions, types, fnTypes, aggregates }).replace(/</g, '\\u003c');
+  const script = bundle + '\n;(function(){var d=' + data + ';PSWorkgroup.catalog=d.catalog;PSWorkgroup.docs=d.docs;PSWorkgroup.info=d.info;PSWorkgroup.functions=d.functions;PSWorkgroup.types=d.types;PSWorkgroup.fnTypes=d.fnTypes;PSWorkgroup.aggregates=d.aggregates;})();';
   return { script: script.replace(/<\/script/gi, '<\\/script'), info };
 }
 

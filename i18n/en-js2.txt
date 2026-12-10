@@ -447,3 +447,5 @@ verbinden mit Trennzeichen|join with separator
 größter Wert|greatest value
 kleinster Wert|least value
 Zahlenreihe|number series
+EIGENSCH.|PROPERTY
+ · Typ unbekannt| · type unknown
