@@ -164,15 +164,19 @@
       // Blocktext: nach oben bis zur Zeile "key: >-" / "key: |" mit kleinerer Einrückung
       var ind = /^\s*/.exec(cur)[0].length;
       if (m && /^[|>]/.test(m[3])) return null;
+      // weiter eingerückte Folgezeilen (z. B. ausgerichtete Spaltenlisten) überspringen, bis zur Zeile "key: >-"
       for (var i = line - 1; i >= 0; i--) {
         var l = lines[i]; if (!l.trim()) continue;
         var li = /^\s*/.exec(l)[0].length;
         if (li < ind) {
           var bm = /^(\s*)(?:-\s+)?([A-Za-z_]\w*):\s*[|>][-+0-9]*\s*(#.*)?$/.exec(l);
-          if (!bm) return null;
-          keyLine = i; key = bm[2]; keyIndent = bm[1].length; block = true;
-          text = lines.slice(i + 1, line).map(function (x) { return x.trim(); }).concat([before.trim()]).join('\n');
-          break;
+          if (bm) {
+            keyLine = i; key = bm[2]; keyIndent = bm[1].length; block = true;
+            text = lines.slice(i + 1, line).map(function (x) { return x.trim(); }).concat([before.trim()]).join('\n');
+            break;
+          }
+          if (/^\s*(?:-\s+)?[A-Za-z_][\w]*:(\s|$)/.test(l) || /^\s*-(\s|$)/.test(l)) return null; // YAML-Schlüssel oder Listeneintrag: kein Blocktext
+          ind = li; // Inhaltszeile des Blocktexts mit geringerer Einrückung – weiter nach oben
         }
       }
       if (keyLine < 0) return null;

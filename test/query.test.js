@@ -94,3 +94,13 @@ test('SQL Server: Versionen – Funktionen und Azure-Einschränkungen', () => {
   assert.ok(Q.completeInQuery(y, 2, 27, { sqlVersion: '2022' }).items.some((i) => i.label === 'GREATEST'));
   assert.ok(Q.completeInQuery(y, 2, 27, {}).items.some((i) => i.label === 'GREATEST' && /ab SQL Server 2022/.test(i.detail)));
 });
+
+test('Abfragen: Vorschläge auch in weiter eingerückten Folgezeilen eines Blocks', () => {
+  const y = ['      - Query: Q1', '        query: >-', '          SELECT a,', '                 b', '          FROM T', '            WH'].join('\n');
+  const r = Q.completeInQuery(y, 5, 14, {});
+  assert.ok(r && r.items.some((i) => i.label === 'WHERE'));
+  const r2 = Q.completeInQuery(y, 3, 18, {});
+  assert.ok(r2 && r2.items.length > 0);
+  // normale YAML-Zeilen dürfen nicht als Abfrage gelten
+  assert.equal(Q.fieldAt(['      - Query: Q1', '        into: R', '          x'], 2, 11), null);
+});

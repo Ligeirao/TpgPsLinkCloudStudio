@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.24.2 – 2026-12-10
+
+- Vorschläge in mehrzeiligen Abfragen kommen jetzt auch in weiter eingerückten Folgezeilen (z. B. ausgerichtete Spaltenlisten unter SELECT).
+
 ## 1.24.1 – 2026-12-10
 
 - Systemlink „SQL-Datenbank“ mit **Version** (unbekannt, SQL Server 2016/2017/2019/2022, Azure SQL Database, Azure SQL Managed Instance).
