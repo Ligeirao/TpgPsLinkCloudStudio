@@ -160,3 +160,13 @@ test('For: Schleifenvariable gilt im do-Block als gesetzt', () => {
   const a = C.analyzeJob(job);
   assert.ok(!a.issues.some(i => /currentIdx/.test(i.msg)), JSON.stringify(a.issues));
 });
+
+test('AnalyzeDifferences: YAML hält sich an mapCases/mappings', () => {
+  const C = require('../src/core.js');
+  const job = { metadata: { id: 1, name: 'x' }, blocks: [{ id: 'M', actions: ['AnalyzeDifferences', { id: 'diff1', input: { left: '@A', right: '@B', match: '_left.k = _right.k',
+    mapCases: [{ condition: '_isCreate', mappings: [{ rightColumnName: 'name', valueExpression: '_left.n' }, { rightColumnName: 'name', valueExpression: "'x'" }] }] },
+    output: { duplicates: { targetParameter: '@duplicates' }, operations: { targetParameter: '@operations' }, mappings: { targetParameter: '@mappings' }, mappedOperations: { targetParameter: '@mappedOperations' } } }] }] };
+  const y = C.jsonToYaml(job).yaml;
+  assert.match(y, /mapCases:\n\s+- condition: _isCreate\n\s+mappings:\n\s+- rightColumnName: name\n\s+valueExpression: _left\.n/);
+  assert.doesNotMatch(y, /cases:\s*\n\s+_isCreate:/);
+});

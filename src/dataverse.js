@@ -688,6 +688,16 @@
       var it3 = colItems(s3, set3, h3, last3, false);
       return it3.length ? { from: before.length - last3.length, to: before.length, items: it3 } : null;
     }
+    // rightColumnName: Zielspalte in mapCases
+    if ((m = /^\s*(?:-\s+)?rightColumnName:\s*["']?([\w]*)$/.exec(before)) && act && act.type === 'AnalyzeDifferences') {
+      var tg7 = blockTarget(lines, line); if (!tg7) return null;
+      var s7 = snapOf(tg7.link); if (!s7) return null;
+      var have7 = {}, ci = ind(lines[line].replace(/-\s+/, '  '));
+      for (var k7 = line - 1; k7 >= 0; k7--) { var l7 = lines[k7]; if (skip(l7)) continue; if (/^\s*(?:-\s+)?condition:/.test(l7) || ind(l7) < ci - 2) break; var r7 = /rightColumnName:\s*["']?(\w+)/.exec(l7); if (r7) have7[r7[1]] = 1; }
+      for (var k8 = line + 1; k8 < lines.length; k8++) { var l8 = lines[k8]; if (skip(l8)) continue; if (/^\s*(?:-\s+)?condition:/.test(l8) || ind(l8) < ci - 2) break; var r8 = /rightColumnName:\s*["']?(\w+)/.exec(l8); if (r8) have7[r8[1]] = 1; }
+      var it7 = colItems(s7, tg7.set, have7, m[1], true).map(function (x) { x.detail = tg7.set + ' · ' + x.detail; return x; });
+      return it7.length ? { from: before.length - m[1].length, to: full.length, items: it7 } : null;
+    }
     // Schlüsselposition: relations-Kinder oder Mapping-Spalten in cases
     if ((m = /^(\s*)([A-Za-z_]\w*)?$/.exec(before)) && !/:/.test(full.slice(ch)) && act) {
       var cur = m[1].length, pre4 = m[2] || '', parent = null;

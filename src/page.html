@@ -2964,7 +2964,7 @@ var NOTATION = [
   '- Jede Aktion beginnt mit "<Typ>: <Aktions-ID>". into: "@X" = output.result.targetParameter.',
   '- Query: query (NQuery – ältere, SQL-verwandte Abfragesyntax über In-Memory-Parameter, kein Standard-SQL; .NET-Methodenaufrufe wie .PadLeft möglich). QueryOData: system=systemLink, entity, select, filter, expand.',
   '- ExecuteBlock: run=blockId (Subjob-Aufruf). If: condition, then, else. For: from, to, step, var, do.',
-  '- AnalyzeDifferences: left, right, match, cases (Bedingung wie _isCreate/_isUpdate/_isDelete → {Zielspalte: Ausdruck}); Ausgaben @duplicates, @operations, @mappings, @mappedOperations.',
+  '- AnalyzeDifferences: left, right, match, mapCases (Liste mit condition wie _isCreate/_isUpdate/_isDelete und mappings: Liste mit rightColumnName und valueExpression, wie im JSON); Ausgaben @duplicates, @operations, @mappings, @mappedOperations.',
   '- MaintainOData: system, entities[{entity, keys, operations, mappings, relations {Navigation: Referenz}}], into.',
   '- SendMail: to, subject, body; @( NQuery )@ bettet ein Abfrageergebnis in den Text ein.',
   '- ExecuteSapRfc: system, calls[{name, params}], into {Ausgabe: @Param}.',
@@ -3501,7 +3501,7 @@ function showRef() {
     ['Query', 'query, into', 'NQuery über Parameter'], ['QueryOData', 'system, entity, select, filter, expand, into', 'Dataverse lesen'],
     ['SetParameter', 'value, into', 'Wert setzen'], ['ExecuteBlock', 'run', 'Subjob/Block aufrufen'], ['If', 'condition, then, else', 'Verzweigung'],
     ['For', 'from, to, step, var, do', 'Schleife'], ['ExecuteSapRfc', 'system, calls[name, params], into{…}', 'SAP-Funktionsbaustein'],
-    ['AnalyzeDifferences', 'left, right, match, cases{Bedingung: {Spalte: Ausdruck}}, into{…}', 'Abgleich (Standardausgaben @duplicates …)'],
+    ['AnalyzeDifferences', 'left, right, match, mapCases[condition, mappings[rightColumnName, valueExpression]], into{…}', 'Abgleich (Standardausgaben @duplicates …)'],
     ['MaintainOData', 'system, entities[entity, keys, operations, mappings, relations{nav: ref}], into', 'Dataverse schreiben'], ['SendMail', 'to, subject, body', 'Mail']
   ];
   var wrap = el('div', { cls: 'ref' }, [
