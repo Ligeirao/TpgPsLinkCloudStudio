@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.28.0 – 2026-12-11
+
+- Probelauf und Vorschau-Lauf lesen Dataverse nur noch als echtes OData (Direktzugriff im Browser oder VS Code). In der Claude-Ansicht, wo der Connector nur Dataverse-SQL kann, sind beide Knöpfe ausgeblendet, auch der Probelauf in der Job-Übersicht.
+- Zurückgenommen: die Übersetzung von OData in Dataverse-SQL für Probelauf und Vorschau-Lauf, die Umbenennung von Lookup-Spalten (1.27.1) und der Warnhinweis dazu (1.27.2). Ergebnisse werden nicht mehr nachträglich angepasst.
+
 ## 1.27.2 – 2026-12-10
 
 - Warnhinweis in der Claude-Ansicht: Der Vorschau-Lauf zeigt oben, dass Dataverse dort über den Connector als Dataverse-SQL gelesen wird (Annäherung an QueryOData: Lookups umbenannt, `$expand` entfällt, nicht übersetzbare Filter fallen weg). Betroffene Schritte sind mit ⚠ markiert und nennen die umbenannten Spalten (`tpg_project → _tpg_project_value`). Auch der Probelauf weist auf die Umbenennung hin.

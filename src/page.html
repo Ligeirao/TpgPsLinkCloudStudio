@@ -1969,20 +1969,6 @@ function runRefresh(tid, link, src, base, catalog, list, host) {
   next();
 }
 
-/* Dataverse-SQL liefert Lookups als logischen Namen (tpg_project); QueryOData liefert _tpg_project_value. Zurückbenennen. */
-function lookupNames(rows, select) {
-  var map = {};
-  String(select || '').replace(/^'(.*)'$/s, '$1').split(',').forEach(function (c) { var m = /^_(.+)_value$/.exec(c.trim()); if (m) map[m[1].toLowerCase()] = c.trim(); });
-  if (!Object.keys(map).length || !Array.isArray(rows)) return rows;
-  return rows.map(function (r) {
-    var o = {};
-    Object.keys(r || {}).forEach(function (k) {
-      var base = k.split('@')[0], t = map[base.toLowerCase()];
-      o[t ? t + k.slice(base.length) : k] = r[k];
-    });
-    return o;
-  });
-}
 /* Probelauf */
 function actionAtCursor() {
   if (!S.parsed || !S.parsed.index) return null;
@@ -2004,35 +1990,9 @@ function openProbe(blockId, actionId) {
   var inp = act.def.input || {}, tid = curTenant();
   var link = tid ? S.tenants[tid].links.filter(function (l) { return l.name === inp.systemLink; })[0] : null;
   if (!link || !isDvType(link.type)) { toast(tid ? 'Systemlink „' + inp.systemLink + '“ ist im Mandanten nicht als Dataverse eingerichtet' : 'Job zuerst einem Mandanten zuordnen'); return; }
-  if (!inClaudeView() && (W.configured(link) || W.inVsCode())) return openDirectProbe(inp, link, act, actionId);
-  var server = link.connector || DV_CONNECTORS[0];
-  var snap = S.snaps[snapKey(tid, link.name)] || null;
-  var q = D.odataToSql(inp, snap, 10);
-  var wrap = el('div', { cls: 'probe' });
-  var sql = el('textarea', { id: 'probeSql', 'aria-label': 'SQL für den Probelauf' }); sql.value = q.sql;
-  var notes = el('div', { cls: 'note' }); q.notes.forEach(function (n) { notes.appendChild(el('div', { text: '• ' + n })); });
-  var res = el('div', { cls: 'res' });
-  var stat = el('div', { cls: 'note', text: 'Nur lesend über „' + server + '“ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten. Lookup-Spalten werden von tpg_x in _tpg_x_value umbenannt (wie QueryOData).' });
-  wrap.appendChild(el('label', { for: 'probeSql', cls: 'label', text: 'Abfrage (anpassbar)' }));
-  wrap.appendChild(sql); wrap.appendChild(notes); wrap.appendChild(stat); wrap.appendChild(res);
-  function run() {
-    var text = sql.value.trim();
-    if (!/^select\s/i.test(text)) { stat.className = 'err'; stat.textContent = 'Nur SELECT-Abfragen sind erlaubt.'; return; }
-    stat.className = 'note'; stat.textContent = 'Läuft …'; res.textContent = '';
-    var t0 = Date.now();
-    mcpCall(server, 'read_query', { querytext: text, top: q.top }).then(function (p) {
-      var rows = lookupNames(Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : null), inp.select);
-      if (!rows) { stat.textContent = 'Antwort:'; res.appendChild(el('pre', { cls: 'json', text: payloadText(p).slice(0, 20000) })); return; }
-      stat.textContent = rows.length + (rows.length === 1 ? ' Zeile' : ' Zeilen') + ' · ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s · @' + ((act.def.output && act.def.output.result && act.def.output.result.targetParameter) || '').replace(/^@/, '');
-      if (!rows.length) { res.appendChild(el('p', { cls: 'note', text: 'Keine Zeilen – Filter prüfen.', style: 'padding:8px' })); return; }
-      var cols = []; rows.forEach(function (r) { Object.keys(r || {}).forEach(function (k) { if (cols.indexOf(k) < 0) cols.push(k); }); });
-      res.appendChild(table(cols, rows.map(function (r) { return cols.map(function (c) { var v = r[c]; return v == null ? '–' : typeof v === 'object' ? JSON.stringify(v) : String(v); }); })));
-    }, function (e) { stat.className = 'err'; stat.textContent = mcpErrText(e, server); });
-  }
-  showModal('Probelauf · ' + actionId, inp.entity + ' über Systemlink ' + inp.systemLink + (snap ? '' : ' · ohne Metadaten-Snapshot, Tabellenname geschätzt'), wrap, [['Schließen', closeModal], ['Ausführen', run]]);
-  setTimeout(function () { sql.focus(); }, 30);
+  if (inClaudeView() || !(W.configured(link) || W.inVsCode())) { toast('Probelauf braucht den direkten Dataverse-Zugang (lokal oder VS Code)'); return; }
+  return openDirectProbe(inp, link, act, actionId);
 }
-
 function openDirectProbe(inp, link, act, actionId) {
   function strip(v) { return String(v || '').trim().replace(/^'(.*)'$/s, '$1').replace(/''/g, "'"); }
   var wrap = el('div', { cls: 'probe tform' });
@@ -2059,7 +2019,6 @@ function openDirectProbe(inp, link, act, actionId) {
 /* Vorschau-Lauf: ganzen Job simulieren, echte Lesezugriffe, nichts schreiben */
 /* ------------------------------------------------------------------ */
 var SIM_KEY = 'pslink-studio-simdata', simCtl = null;
-var SIM_CLAUDE_WARN = 'Claude-Ansicht: Dataverse wird über den Claude-Connector als Dataverse-SQL gelesen – eine Annäherung an QueryOData. Lookup-Spalten werden dabei von tpg_x in _tpg_x_value umbenannt, $expand entfällt, nicht übersetzbare Filter werden weggelassen. Für exakte Ergebnisse den Direktzugriff im Mandanten oder VS Code verwenden.';
 var SIM_LABEL = { real: 'gelesen', calc: 'berechnet', control: 'Ablauf', dry: 'trocken', manual: 'Testdaten', assumed: 'angenommen', skipped: 'übersprungen', error: 'Fehler', aborted: 'abgebrochen', pending: 'läuft …' };
 function simAbort() { if (simCtl) { simCtl.abort(); simCtl = null; } }
 function simStore() { try { return JSON.parse(lsGet(SIM_KEY) || '{}'); } catch (e) { return {}; } }
@@ -2083,30 +2042,19 @@ function simOdataHook(tid, maxRows) {
     if (!inClaudeView() && (W.configured(link) || W.inVsCode())) {
       return W.query(link, { entity: q.entity, uri: q.uri, select: q.select, filter: q.filter, expand: q.expand, orderBy: q.orderBy, top: q.top, skip: q.skip, raw: true }, { maxRows: maxRows, signal: simCtl && simCtl.signal });
     }
-    if (inClaudeView()) {
-      if (q.uri) return Promise.resolve({ unsupported: 'uri-Abfragen gehen über den Claude-Connector nicht.' });
-      var snap = S.snaps[snapKey(tid, link.name)] || null;
-      var x = D.odataToSql({ entity: q.entity, select: q.select, filter: q.filter != null ? "'" + String(q.filter).replace(/'/g, "''") + "'" : '', expand: q.expand }, snap, 50);
-      var sql = x.sql.replace(/^SELECT TOP \d+/i, 'SELECT TOP ' + Math.min(maxRows, 5000));
-      return mcpCall(link.connector || DV_CONNECTORS[0], 'read_query', { querytext: sql, top: Math.min(maxRows, 5000) }).then(function (p) {
-        var rows = lookupNames(Array.isArray(p) ? p : (p && Array.isArray(p.value) ? p.value : []), q.select);
-        var ren = String(q.select || '').split(',').map(function (c) { return c.trim(); }).filter(function (c) { return /^_.+_value$/.test(c); });
-        return { rows: rows, approx: true, note: '⚠ Über den Claude-Connector als Dataverse-SQL (Annäherung). ' + (ren.length ? 'Umbenannt: ' + ren.map(function (c) { return c.replace(/^_(.+)_value$/, '$1') + ' → ' + c; }).join(', ') + '. ' : '') + x.notes.join(' ') };
-      });
-    }
     return Promise.resolve({ unsupported: 'Keine Dataverse-Verbindung für „' + link.name + '“ (Direktzugriff im Mandanten einrichten).' });
   };
 }
 function openSim() {
   var P = window.PSSim, WGp = window.PSWorkgroup && window.PSWorkgroup.parseExpression;
   if (!S.current) return;
+  if (inClaudeView()) return;
   if (!P || !WGp) { toast('Vorschau-Lauf braucht den Workgroup-Standard (NQuery-Parser)'); return; }
   if (!S.parsed || !S.parsed.job) { toast('YAML erst gültig machen'); return; }
   var job = S.parsed.job, key = S.current, saved = simStore()[key] || {}, tid = curTenant();
   var params = (job.metadata && job.metadata.parameters) || [];
   var wrap = el('div', { cls: 'sim' }), form = el('div', { cls: 'tform', style: 'padding:0' }), inputs = {};
   wrap.appendChild(el('div', { cls: 'banner', text: 'Der Job läuft ab dem ersten Block durch. Dataverse wird echt gelesen, NQuery-Abfragen und Abgleiche (AnalyzeDifferences) werden im Studio berechnet, schreibende Actions (MaintainOData, SendMail …) laufen nur trocken. Was nicht simuliert werden kann, fragt das Studio nach. Ergebnisse sind eine Vorschau, kein JobRunner-Lauf.' }));
-  if (inClaudeView()) wrap.appendChild(el('div', { cls: 'banner', style: 'border-color:var(--warn);color:var(--warn)', text: '⚠ ' + SIM_CLAUDE_WARN }));
   if (!tid) wrap.appendChild(el('div', { cls: 'banner err', text: 'Der Job ist keinem Mandanten zugeordnet – Dataverse-Abfragen werden nachgefragt statt gelesen.' }));
   params.forEach(function (p) {
     var x = el('input', { type: 'text', id: 'simp_' + p.name, value: (saved.params || {})[p.name] || '', spellcheck: 'false' });
@@ -2820,7 +2768,7 @@ function renderFlow() {
   Object.keys(an.counts).sort(function (a, b) { return an.counts[b] - an.counts[a]; }).forEach(function (t) { st.appendChild(el('span', { cls: 'stat' }, [chip(t), el('b', { text: String(an.counts[t]) }), t])); });
   f.appendChild(st);
   if (an.writes.length) f.appendChild(el('section', null, [el('h3', { text: 'Schreibt' }), table(['System', 'Entität', 'Schlüssel', 'Relationen', 'Aktion'], an.writes.map(function (w) { return [w.system, w.entity, w.keys, w.relations, actLink(w.block, w.action)]; }))]));
-  if (an.reads.length) f.appendChild(el('section', null, [el('h3', { text: 'Liest (OData)' }), table(['System', 'Entität', 'Ziel', 'Aktion', ''], an.reads.map(function (r) { return [r.system, r.entity, '@' + r.into, actLink(r.block, r.action), el('button', { type: 'button', cls: 'btn sm', text: '▶ Probelauf', onclick: function () { openProbe(r.block, r.action); } })]; }))]));
+  if (an.reads.length) f.appendChild(el('section', null, [el('h3', { text: 'Liest (OData)' }), table(['System', 'Entität', 'Ziel', 'Aktion', ''], an.reads.map(function (r) { return [r.system, r.entity, '@' + r.into, actLink(r.block, r.action), inClaudeView() ? '' : el('button', { type: 'button', cls: 'btn sm', text: '▶ Probelauf', onclick: function () { openProbe(r.block, r.action); } })]; }))]));
   if (an.rfc.length) f.appendChild(el('section', null, [el('h3', { text: 'SAP RFC' }), table(['System', 'Funktion', 'Aktion'], an.rfc.map(function (r) { return [r.system, r.name, actLink(r.block, r.action)]; }))]));
   if (an.mails.length) f.appendChild(el('section', null, [el('h3', { text: 'Mails (' + an.mails.length + ')' }), table(['Betreff', 'An', 'Aktion'], an.mails.map(function (m) { return [m.subject, m.to, actLink(m.block, m.action)]; }))]));
   var ps = Object.keys(an.params).sort(function (a, b) { return a.localeCompare(b); });
@@ -3640,6 +3588,7 @@ $('#btnFold').addEventListener('click', function () {
 $('#btnUnfold').addEventListener('click', function () { editor.execCommand('unfoldAll'); });
 $('#btnRef').addEventListener('click', showRef);
 $('#btnSim').addEventListener('click', openSim);
+if (inClaudeView()) { $('#btnSim').hidden = true; $('#btnProbe').hidden = true; }
 $('#btnProbe').addEventListener('click', function () { var a = actionAtCursor(); if (!a) { toast('Cursor in eine QueryOData-Aktion setzen'); return; } openProbe(a.block, a.action); });
 $('#chkActs').addEventListener('change', renderTree);
 

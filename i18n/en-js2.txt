@@ -594,3 +594,4 @@ Umbenannt: |Renamed:
  ⚠ Annäherung über Dataverse-SQL.| ⚠ Approximation via Dataverse SQL.
 Nur lesend über „|Read-only through “
 “ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten. Lookup-Spalten werden von tpg_x in _tpg_x_value umbenannt (wie QueryOData).|” (read_query). Dataverse SQL is neither NQuery nor OData: the test run checks table, columns and filter with real data. Lookup columns are renamed from tpg_x to _tpg_x_value (as in QueryOData).
+Probelauf braucht den direkten Dataverse-Zugang (lokal oder VS Code)|Test run needs direct Dataverse access (local or VS Code)

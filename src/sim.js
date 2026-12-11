@@ -789,8 +789,8 @@
               return hooks.odata(q, { block: block.id, action: def.id }).then(function (r) {
                 if (r && r.unsupported) return askFor(st, block, type, def, r.unsupported, list);
                 var tb = odataTable(r.rows || [], q.select);
-                st.status = 'real'; st.rows = tb.rows.length; st.more = !!r.more; st.note = r.note; st.approx = !!r.approx;
-                st.detail = tb.rows.length + (tb.rows.length === 1 ? ' Zeile' : ' Zeilen') + ' gelesen' + (r.more ? ' (Obergrenze erreicht, es gibt mehr)' : '') + (r.approx ? ' ⚠ Annäherung über Dataverse-SQL.' : '.');
+                st.status = 'real'; st.rows = tb.rows.length; st.more = !!r.more; st.note = r.note;
+                st.detail = tb.rows.length + (tb.rows.length === 1 ? ' Zeile' : ' Zeilen') + ' gelesen' + (r.more ? ' (Obergrenze erreicht, es gibt mehr)' : '') + '.';
                 store(st, list, { result: tb }, st.tainted);
               });
             });
