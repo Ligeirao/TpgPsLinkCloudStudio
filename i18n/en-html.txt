@@ -94,3 +94,5 @@ z. B. Workgroup-Beispiele|e.g. workgroup examples
 Abfrage am Cursor mehrzeilig bzw. wieder einzeilig – Strg+Alt+F|Query at the cursor multi-line or back to one line – Ctrl+Alt+F
 ▶▶ Vorschau-Lauf|▶▶ Preview run
 Ganzen Job mit echten Lesezugriffen simulieren – schreibt nichts|Simulate the whole job with real reads – writes nothing
+Blöcke auslagern…|Move blocks out…
+Ausgewählte Blöcke samt Kommentaren in einen neuen oder bestehenden Subjob verschieben|Move selected blocks with their comments into a new or existing sub job

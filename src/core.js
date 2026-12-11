@@ -176,6 +176,44 @@
     });
     return { job: fatal ? null : job, issues: issues, owner: owner };
   }
+
+  /**
+   * Blöcke textlich aus einem Job- oder Subjob-Dokument herausschneiden, samt der Kommentare direkt darüber.
+   * Liefert { rest, moved, ids } – moved ist auf Subjob-Einrückung (2 Leerzeichen vor „- block:“) gebracht.
+   */
+  function extractBlocks(text, ids) {
+    var lines = text.split('\n'), bre = /^(\s*)-\s+block:\s*["']?([^"'#]*?)["']?\s*(#.*)?$/, heads = [];
+    lines.forEach(function (l, i) { var m = bre.exec(l); if (m) heads.push({ line: i, ind: m[1].length, id: m[2].trim() }); });
+    if (!heads.length) return { rest: text, moved: '', ids: [] };
+    var ind = heads[0].ind;
+    heads = heads.filter(function (h) { return h.ind === ind; });
+    // Anfang je Block: Kommentar- und Leerzeilen direkt darüber gehören dazu (nicht die des Vorgängers selbst)
+    heads.forEach(function (h, k) {
+      var st = h.line, floor = k ? heads[k - 1].line + 1 : 0;
+      while (st - 1 >= floor && /^\s*(#.*)?$/.test(lines[st - 1]) && (lines[st - 1].trim() === '' || indentOf(lines[st - 1]) >= ind)) st--;
+      while (st < h.line && lines[st].trim() === '') st++;
+      h.start = st;
+    });
+    // Ende je Block: vor dem Anfang des nächsten Blocks bzw. vor der ersten weniger eingerückten Zeile
+    heads.forEach(function (h, k) {
+      var en = k + 1 < heads.length ? heads[k + 1].start : lines.length;
+      for (var i = h.line + 1; i < en; i++) { var l = lines[i]; if (l.trim() !== '' && !/^\s*#/.test(l) && indentOf(l) < ind) { en = i; break; } }
+      while (en - 1 > h.line && lines[en - 1].trim() === '') en--;
+      h.end = en;
+    });
+    var want = {}; ids.forEach(function (x) { want[String(x)] = 1; });
+    var cut = {}, moved = [], got = [];
+    heads.forEach(function (h) {
+      if (!want[h.id]) return;
+      got.push(h.id);
+      for (var i = h.start; i < h.end; i++) { cut[i] = 1; moved.push(lines[i]); }
+      moved.push('');
+    });
+    var delta = 2 - ind;
+    moved = moved.map(function (l) { if (!l.trim()) return ''; return delta >= 0 ? new Array(delta + 1).join(' ') + l : l.slice(Math.min(-delta, indentOf(l))); });
+    var rest = lines.filter(function (_, i) { return !cut[i]; }).join('\n').replace(/\n{3,}/g, '\n\n');
+    return { rest: rest, moved: moved.join('\n').replace(/\n+$/, '') + '\n', ids: got };
+  }
   /** Eigenständigen Job (mit job:/blocks:) textlich in ein Subjob-Dokument umwandeln. */
   function toSubjobYaml(text, name) {
     var lines = String(text).split('\n'), out = [], skip = false;
@@ -1205,7 +1243,7 @@
   var api = {
     FIELDS: FIELDS, complete: complete,
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
-    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, lineOf: lineOf, parseYaml: parseYaml,
+    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, extractBlocks: extractBlocks, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml, learnActions: learnActions, ACT_NAME: ACT_NAME,
     docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml, applyYamlFix: applyYamlFix, explainYamlError: explainYamlError
   };

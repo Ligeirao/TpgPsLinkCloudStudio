@@ -442,6 +442,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
             </label>
             <div class="row">
               <button class="btn sm ghost" type="button" id="btnSub" title="Neuen Subjob (nur Blöcke) unter diesem Job anlegen">+ Subjob</button>
+              <button class="btn sm ghost" type="button" id="btnExtract" title="Ausgewählte Blöcke samt Kommentaren in einen neuen oder bestehenden Subjob verschieben">Blöcke auslagern…</button>
               <button class="btn sm ghost" type="button" id="btnToSub" hidden title="job:/blocks: entfernen – die Blöcke gehen dann im JSON des Masterjobs auf">In Subjob umwandeln</button>
             </div>
             <div class="row">
@@ -1313,6 +1314,7 @@ function renderJobs() {
     sel.options[0].text = isSub(S.current) ? '– keiner (wird eigenständiger Job) –' : '– keiner (eigenständig / Master) –';
     $('#btnToSub').hidden = isSub(S.current) || !validMaster(S.current);
     $('#btnSub').hidden = isSub(S.current) || !!validMaster(S.current);
+    $('#btnExtract').hidden = isSub(S.current) ? !validMaster(S.current) : !!validMaster(S.current);
     $('#subNameRow').hidden = !isSub(S.current);
     if (isSub(S.current) && document.activeElement !== $('#subName')) $('#subName').value = jobName(S.current);
   }
@@ -3669,6 +3671,54 @@ $('#btnSub').addEventListener('click', function () {
   [nm, bi].forEach(function (x) { x.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); create(); } }); });
   showModal('Neuer Subjob', 'Unter Masterjob „' + jobName(master) + '“. Der Subjob enthält nur Blöcke und geht beim Export in dessen JSON ein.', form, [['Abbrechen', closeModal], ['Anlegen', create]]);
   setTimeout(function () { nm.focus(); }, 30);
+});
+
+// Blöcke in einen Subjob auslagern (textlich, Kommentare wandern mit)
+$('#btnExtract').addEventListener('click', function () {
+  if (!S.current) return;
+  var cur = S.current, sub = isSub(cur), master = sub ? validMaster(cur) : cur;
+  if (!master || (!sub && validMaster(cur))) { toast('Blöcke lassen sich nur aus einem Masterjob oder einem zugeordneten Subjob auslagern'); return; }
+  var text = editor.getValue(), idx = C.indexLines(text).blocks;
+  if (!idx.length) { toast('Keine Blöcke gefunden – YAML erst gültig machen'); return; }
+  var used = {};
+  familyOf(master).forEach(function (k) { blocksOf(k).forEach(function (b) { used[b.id] = 1; }); });
+  var targets = subsOf(master).filter(function (k) { return k !== cur; });
+  var sel = el('select', { id: 'exTarget' }, [el('option', { value: '', text: 'Neuer Subjob' })].concat(targets.map(function (k) { return el('option', { value: k, text: jobName(k) }); })));
+  var nm = el('input', { type: 'text', id: 'exName', placeholder: 'z. B. 910 - Projekte laden', autocomplete: 'off' });
+  var nameRow = el('label', { for: 'exName' }, ['Name des neuen Subjobs', nm]);
+  sel.addEventListener('change', function () { nameRow.hidden = !!sel.value; });
+  var list = el('div', { cls: 'exlist', style: 'display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:var(--r);padding:8px' }), boxes = [];
+  idx.forEach(function (b, i) {
+    var entry = !sub && i === 0;
+    var cb = el('input', { type: 'checkbox', id: 'exb' + i }); cb.disabled = entry;
+    boxes.push({ cb: cb, id: b.id });
+    list.appendChild(el('label', { for: 'exb' + i, style: 'display:flex;gap:8px;align-items:baseline;font-size:13px' }, [cb, el('span', null, [b.id, el('span', { cls: 'note', text: '  ' + b.actions.length + (b.actions.length === 1 ? ' Aktion' : ' Aktionen') + (entry ? ' · Einstieg, bleibt im Masterjob' : '') })])]));
+  });
+  var msg = el('div', { cls: 'err' });
+  var form = el('div', { cls: 'tform' }, [el('label', { for: 'exTarget' }, ['Ziel', sel]), nameRow, el('div', { cls: 'label', text: 'Blöcke' }), list, msg]);
+  function run() {
+    var ids = boxes.filter(function (x) { return x.cb.checked; }).map(function (x) { return x.id; });
+    if (!ids.length) { msg.textContent = 'Bitte mindestens einen Block auswählen.'; return; }
+    if (sub && ids.length >= idx.length) { msg.textContent = 'Ein Subjob braucht mindestens einen Block – nicht alle auslagern.'; return; }
+    var n = nm.value.trim();
+    if (!sel.value && !n) { msg.textContent = 'Bitte einen Namen für den neuen Subjob eingeben.'; nm.focus(); return; }
+    var r = C.extractBlocks(editor.getValue(), ids);
+    if (r.ids.length !== ids.length) { msg.textContent = 'Nicht alle Blöcke gefunden – YAML erst gültig machen.'; return; }
+    closeModal();
+    var target = sel.value;
+    if (target) {
+      S.jobs[target].yaml = S.jobs[target].yaml.replace(/\s*$/, '\n\n') + r.moved;
+      saveJob(target);
+    } else {
+      var head = C.newSubjobYaml(n, ids[0]).split('\n').slice(0, 3).join('\n');
+      target = createJob(head + '\n\n' + r.moved, master, S.jobs[master].tenant);
+    }
+    editor.setValue(r.rest);
+    S.jobs[cur].yaml = r.rest; saveJob(cur);
+    renderJobs();
+    toast(ids.length + (ids.length === 1 ? ' Block' : ' Blöcke') + ' nach „' + jobName(target) + '“ verschoben');
+  }
+  showModal('Blöcke auslagern', 'Die Blöcke wandern samt Kommentaren in den Subjob. Aufrufe bleiben gültig, weil Block-IDs im ganzen Job gelten; das JSON bleibt bis auf die Reihenfolge der Blöcke gleich.', form, [['Abbrechen', closeModal], ['Verschieben', run]]);
 });
 // Subjob umbenennen: Kopfzeile „# Subjob: …“ im YAML
 var subNameTimer = null;

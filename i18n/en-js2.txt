@@ -595,3 +595,25 @@ Umbenannt: |Renamed:
 Nur lesend über „|Read-only through “
 “ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten. Lookup-Spalten werden von tpg_x in _tpg_x_value umbenannt (wie QueryOData).|” (read_query). Dataverse SQL is neither NQuery nor OData: the test run checks table, columns and filter with real data. Lookup columns are renamed from tpg_x to _tpg_x_value (as in QueryOData).
 Probelauf braucht den direkten Dataverse-Zugang (lokal oder VS Code)|Test run needs direct Dataverse access (local or VS Code)
+Blöcke auslagern…|Move blocks out…
+Ausgewählte Blöcke samt Kommentaren in einen neuen oder bestehenden Subjob verschieben|Move selected blocks with their comments into a new or existing sub job
+Blöcke lassen sich nur aus einem Masterjob oder einem zugeordneten Subjob auslagern|Blocks can only be moved out of a master job or an assigned sub job
+Keine Blöcke gefunden – YAML erst gültig machen|No blocks found – make the YAML valid first
+Neuer Subjob|New sub job
+Name des neuen Subjobs|Name of the new sub job
+ Aktion| action
+ Aktionen| actions
+ · Einstieg, bleibt im Masterjob| · entry point, stays in the master job
+Ziel|Target
+Blöcke|Blocks
+Bitte mindestens einen Block auswählen.|Please select at least one block.
+Ein Subjob braucht mindestens einen Block – nicht alle auslagern.|A sub job needs at least one block – do not move all of them.
+Bitte einen Namen für den neuen Subjob eingeben.|Please enter a name for the new sub job.
+Nicht alle Blöcke gefunden – YAML erst gültig machen.|Not all blocks found – make the YAML valid first.
+ Block| block
+ Blöcke| blocks
+“ verschoben|”
+ nach „| moved to “
+Blöcke auslagern|Move blocks out
+Die Blöcke wandern samt Kommentaren in den Subjob. Aufrufe bleiben gültig, weil Block-IDs im ganzen Job gelten; das JSON bleibt bis auf die Reihenfolge der Blöcke gleich.|The blocks move into the sub job with their comments. Calls stay valid because block IDs apply to the whole job; the JSON stays the same apart from the order of the blocks.
+Verschieben|Move

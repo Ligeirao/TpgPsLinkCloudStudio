@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.30.0 – 2026-12-11
+
+- **Blöcke auslagern:** Neuer Knopf „Blöcke auslagern…“ beim Masterjob (und bei zugeordneten Subjobs). Blöcke auswählen, Ziel „Neuer Subjob“ mit Namen oder einen bestehenden Subjob wählen; die Blöcke wandern samt Kommentaren direkt darüber dorthin. Der Einstiegsblock bleibt im Masterjob, ein Subjob behält mindestens einen Block. Aufrufe bleiben gültig, das JSON bleibt bis auf die Reihenfolge der Blöcke gleich.
+
 ## 1.29.1 – 2026-12-11
 
 - Zurückgenommen: die Darstellung von AnalyzeDifferences mit `mapCases`/`mappings`/`rightColumnName`/`valueExpression` aus 1.29.0. Es gilt wieder die Kurzform `cases:` mit `Bedingung: {Zielspalte: Ausdruck}`, wie bis 1.28.1.

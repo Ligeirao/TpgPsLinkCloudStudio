@@ -160,3 +160,13 @@ test('For: Schleifenvariable gilt im do-Block als gesetzt', () => {
   const a = C.analyzeJob(job);
   assert.ok(!a.issues.some(i => /currentIdx/.test(i.msg)), JSON.stringify(a.issues));
 });
+
+test('extractBlocks: Blöcke samt Kommentaren auslagern', () => {
+  const C = require('../src/core.js');
+  const t = 'job:\n  id: 1\n  name: x\n\nblocks:\n\n  # ── Block A ──\n  - block: A\n    actions:\n      - ExecuteBlock: C1\n        run: B\n\n  # Lädt Projekte\n  - block: B\n    actions:\n      - SetParameter: S\n        value: "1"\n        into: "@x"\n\n  - block: C\n    actions:\n      - SetParameter: S2\n        value: "2"\n        into: "@y"\n';
+  const r = C.extractBlocks(t, ['B']);
+  assert.deepStrictEqual(r.ids, ['B']);
+  assert.deepStrictEqual(C.yamlToJob(r.rest).job.blocks.map((b) => b.id), ['A', 'C']);
+  assert.match(r.moved, /^  # Lädt Projekte\n  - block: B/);
+  assert.deepStrictEqual(C.yamlToBlocks('# Subjob: s\n\n' + r.moved).blocks.map((b) => b.id), ['B']);
+});
