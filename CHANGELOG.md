@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.29.1 – 2026-12-11
+
+- Zurückgenommen: die Darstellung von AnalyzeDifferences mit `mapCases`/`mappings`/`rightColumnName`/`valueExpression` aus 1.29.0. Es gilt wieder die Kurzform `cases:` mit `Bedingung: {Zielspalte: Ausdruck}`, wie bis 1.28.1.
+
 ## 1.28.1 – 2026-12-11
 
 - Korrigiert: Die Prüfung meldete „Parameter … wird gelesen, bevor eine vorherige Aktion ihn setzt“ für die Schleifenvariable einer For-Aktion (`valueParameterName`). Die For-Aktion setzt die Variable jetzt in der Ablaufprüfung, bevor ihr do-Block läuft.
