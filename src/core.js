@@ -869,6 +869,8 @@
       var st = stack.concat(bid);
       b.actions.forEach(function (a) {
         steps++;
+        // For setzt seine Schleifenvariable, bevor der do-Block läuft
+        if (a.type === 'For') a.outs.forEach(function (p) { defined[p] = 1; });
         a.uses.forEach(function (p) {
           if (!defined[p] && !warned[p]) {
             warned[p] = 1;

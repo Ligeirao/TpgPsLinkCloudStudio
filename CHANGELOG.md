@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.28.1 – 2026-12-11
+
+- Korrigiert: Die Prüfung meldete „Parameter … wird gelesen, bevor eine vorherige Aktion ihn setzt“ für die Schleifenvariable einer For-Aktion (`valueParameterName`). Die For-Aktion setzt die Variable jetzt in der Ablaufprüfung, bevor ihr do-Block läuft.
+
 ## 1.28.0 – 2026-12-11
 
 - Probelauf und Vorschau-Lauf lesen Dataverse nur noch als echtes OData (Direktzugriff im Browser oder VS Code). In der Claude-Ansicht, wo der Connector nur Dataverse-SQL kann, sind beide Knöpfe ausgeblendet, auch der Probelauf in der Job-Übersicht.

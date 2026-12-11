@@ -150,3 +150,13 @@ test('Unbekannte Action ohne input: verständlicher Fehler', () => {
   const y = ['job:', '  id: a', '  name: T', 'blocks:', '  - block: "1"', '    actions:', '      - ShowMessageBox: MB', '        message: x'].join('\n');
   assert.match(C.yamlToJob(y).issues.map((i) => i.msg).join('\n'), /keine Studio-Kurzschreibweise/);
 });
+
+test('For: Schleifenvariable gilt im do-Block als gesetzt', () => {
+  const C = require('../src/core.js');
+  const job = { blocks: [
+    { id: 'Main', actions: ['For', { id: 'F1', input: { fromValue: '0', toValue: '2', valueParameterName: 'currentIdx', doBlockId: 'Loop' } }] },
+    { id: 'Loop', actions: ['SetParameter', { id: 'S1', input: { value: '@currentIdx + 1' }, output: { result: { targetParameter: 'n' } } }] }
+  ] };
+  const a = C.analyzeJob(job);
+  assert.ok(!a.issues.some(i => /currentIdx/.test(i.msg)), JSON.stringify(a.issues));
+});
