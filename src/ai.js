@@ -152,7 +152,7 @@
                 var m = t; try { var j = JSON.parse(t); m = (j.error && (j.error.message || j.error.code)) || t; } catch (e) {}
                 throw err(res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 ? 'rate_limited' : 'http', 'HTTP ' + res.status + ': ' + String(m).slice(0, 300));
               });
-              if (!res.body || !res.body.getReader) return res.json().then(function (j) { takeUsage(j.usage); var ch = j.choices && j.choices[0]; roundText = ch && ch.message && ch.message.content || ''; (ch && ch.message && ch.message.tool_calls || []).forEach(function (tc, i) { calls[i] = { id: tc.id, name: tc.function.name, args: tc.function.arguments || '' }; }); finish = ch && ch.finish_reason; });
+              if (!res.body || !res.body.getReader) return res.json().then(function (j) { takeUsage(j.usage); var ch = j.choices && j.choices[0]; roundText = ch && ch.message && ch.message.content || ''; (ch && ch.message && ch.message.tool_calls || []).forEach(function (tc, i) { calls[i] = { id: tc.id, name: tc.function.name, args: tc.function.arguments || '', extra: tc.extra_content }; }); finish = ch && ch.finish_reason; });
               return readStream(res, function (j) {
                 if (j.usage) takeUsage(j.usage);
                 var ch = j.choices && j.choices[0]; if (!ch) return;
@@ -160,7 +160,7 @@
                 if (d.content) { roundText += d.content; if (opts.onText) opts.onText({ text: text + roundText }); }
                 (d.tool_calls || []).forEach(function (tc) {
                   var k = tc.index != null ? tc.index : 0, cc = calls[k] || (calls[k] = { id: '', name: '', args: '' });
-                  if (tc.id) cc.id = tc.id; if (tc.function && tc.function.name) cc.name += tc.function.name; if (tc.function && tc.function.arguments) cc.args += tc.function.arguments;
+                  if (tc.id) cc.id = tc.id; if (tc.extra_content) cc.extra = tc.extra_content; if (tc.function && tc.function.name) cc.name += tc.function.name; if (tc.function && tc.function.arguments) cc.args += tc.function.arguments;
                 });
                 if (ch.finish_reason) finish = ch.finish_reason;
               });
@@ -173,7 +173,7 @@
               text += roundText;
               var list = Object.keys(calls).map(function (k) { return calls[k]; }).filter(function (x) { return x.name; });
               if (!list.length || rounds > 8) return { text: text, truncated: finish === 'length', usage: usage.input || usage.output ? usage : null };
-              msgs.push({ role: 'assistant', content: roundText || null, tool_calls: list.map(function (x, i) { return { id: x.id || ('call_' + rounds + '_' + i), type: 'function', function: { name: x.name, arguments: x.args || '{}' } }; }) });
+              msgs.push({ role: 'assistant', content: roundText || null, tool_calls: list.map(function (x, i) { var o = { id: x.id || ('call_' + rounds + '_' + i), type: 'function', function: { name: x.name, arguments: x.args || '{}' } }; if (x.extra) o.extra_content = x.extra; return o; }) });
               var seq = Promise.resolve();
               list.forEach(function (x, i) {
                 seq = seq.then(function () {

@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.30.1 – 2026-12-11
+
+- Korrigiert: Google Gemini (OpenAI-kompatibel) brach bei Werkzeugaufrufen mit „Function call is missing a thought_signature“ ab. Das Studio gibt die Zusatzangaben eines Werkzeugaufrufs (`extra_content`, bei Gemini die `thought_signature`) jetzt unverändert an das Modell zurück.
+
 ## 1.30.0 – 2026-12-11
 
 - **Blöcke auslagern:** Neuer Knopf „Blöcke auslagern…“ beim Masterjob (und bei zugeordneten Subjobs). Blöcke auswählen, Ziel „Neuer Subjob“ mit Namen oder einen bestehenden Subjob wählen; die Blöcke wandern samt Kommentaren direkt darüber dorthin. Der Einstiegsblock bleibt im Masterjob, ein Subjob behält mindestens einen Block. Aufrufe bleiben gültig, das JSON bleibt bis auf die Reihenfolge der Blöcke gleich.

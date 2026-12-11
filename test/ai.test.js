@@ -81,3 +81,24 @@ test('AI: OpenAI/Azure – System vorne, Verbrauch mit Cache-Treffern', async ()
   assert.deepEqual(r.usage, { input: 5000, cached: 4096, written: 0, output: 20, rounds: 1 });
   delete global.fetch; delete global.localStorage;
 });
+
+test('AI: Gemini (OpenAI-kompatibel) – thought_signature der Werkzeugaufrufe geht zurück', async () => {
+  const store = {}; global.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); } };
+  delete require.cache[require.resolve('../src/ai.js')];
+  const A = require('../src/ai.js');
+  A.providers.openai.saveConfig({ endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai', deployment: 'gemini-x', apiKey: 'k' });
+  const bodies = [];
+  const sse = (evs) => new Response(evs.map((e) => 'data: ' + JSON.stringify(e)).join('\n\n') + '\n\ndata: [DONE]\n\n', { status: 200 });
+  global.fetch = async (url, o) => {
+    bodies.push(JSON.parse(o.body));
+    if (bodies.length === 1) return sse([
+      { choices: [{ delta: { role: 'assistant', tool_calls: [{ index: 0, id: 'c1', type: 'function', extra_content: { google: { thought_signature: 'SIG' } }, function: { name: 'dataverse_describe', arguments: '{"table":"tpg_projects"}' } }] } }] },
+      { choices: [{ delta: {}, finish_reason: 'tool_calls' }] }]);
+    return sse([{ choices: [{ delta: { content: 'Fertig' } }] }, { choices: [{ delta: {}, finish_reason: 'stop' }] }]);
+  };
+  const r = await A.providers.openai.chat('Frage', { tools: [{ name: 'dataverse_describe', description: 'd', inputSchema: { type: 'object' }, execute: () => ({ ok: 1 }) }] });
+  assert.equal(r.text, 'Fertig');
+  const asst = bodies[1].messages.find((m) => m.role === 'assistant');
+  assert.deepEqual(asst.tool_calls[0].extra_content, { google: { thought_signature: 'SIG' } });
+  delete global.fetch; delete global.localStorage;
+});
