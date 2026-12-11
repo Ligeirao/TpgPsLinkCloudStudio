@@ -137,17 +137,3 @@ test('Typvergleiche ergeben Warnungen, keine Fehler', () => {
   assert.equal(issues[0].level, 'warn');
   assert.equal(issues[0].action, 'Q1');
 });
-
-test('Autovervollständigung: rightColumnName in mapCases', () => {
-  const meta = { PPP: snap() };
-  const L = [
-    'blocks:', '  - block: "1"', '    actions:',
-    '      - AnalyzeDifferences: diff1', '        mapCases:', '          - condition: _isCreate', '            mappings:',
-    '              - rightColumnName: tpgch_name', '                valueExpression: _left.x',
-    '              - rightColumnName: tpgch_', //9
-    '      - MaintainOData: M', '        system: PPP', '        entities:', '          - entity: tpgch_odls'
-  ];
-  const r = D.complete(L.join('\n'), 9, L[9].length, meta);
-  const names = r && r.items.map((i) => i.label);
-  assert.ok(names && names.length && names.indexOf('tpgch_name') < 0, JSON.stringify(names));
-});

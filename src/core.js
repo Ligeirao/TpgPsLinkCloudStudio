@@ -349,26 +349,7 @@
       }
       case 'AnalyzeDifferences': {
         var input = { left: req('left', 'str'), right: req('right', 'str'), match: req('match', 'str'), mapCases: [] };
-        var mcs = opt('mapCases'), cases = opt('cases');
-        if (mcs !== undefined && cases !== undefined) E('Bitte nur „mapCases“ angeben, nicht zusätzlich „cases“.');
-        if (mcs === undefined && cases === undefined) E('Pflichtfeld „mapCases“ fehlt.');
-        if (mcs !== undefined) {
-          if (!Array.isArray(mcs) || !mcs.length) E('„mapCases“ muss eine Liste mit mindestens einem Fall sein (- condition: _isCreate).');
-          else mcs.forEach(function (c, ci) {
-            if (!isObj(c) || typeof c.condition !== 'string') { E('mapCases[' + ci + ']: „condition“ fehlt.'); return; }
-            Object.keys(c).forEach(function (k) { if (k !== 'condition' && k !== 'mappings') E('mapCases „' + c.condition + '“: unbekanntes Feld „' + k + '“.'); });
-            var maps = [];
-            if (c.mappings != null && !Array.isArray(c.mappings)) E('mapCases „' + c.condition + '“: „mappings“ muss eine Liste sein (- rightColumnName: … / valueExpression: …).');
-            else (c.mappings || []).forEach(function (x, xi) {
-              if (!isObj(x) || typeof x.rightColumnName !== 'string') { E('mapCases „' + c.condition + '“, mappings[' + xi + ']: „rightColumnName“ fehlt.'); return; }
-              Object.keys(x).forEach(function (k) { if (k !== 'rightColumnName' && k !== 'valueExpression') E('Mapping „' + x.rightColumnName + '“: unbekanntes Feld „' + k + '“.'); });
-              if (!('valueExpression' in x)) E('Mapping „' + x.rightColumnName + '“: „valueExpression“ fehlt.');
-              else if (!isExpr(x.valueExpression)) E('Mapping „' + x.rightColumnName + '“: „valueExpression“ muss ein einzelner Ausdruck sein.');
-              maps.push({ rightColumnName: x.rightColumnName, valueExpression: x.valueExpression === undefined ? null : x.valueExpression });
-            });
-            input.mapCases.push({ condition: c.condition, mappings: maps });
-          });
-        }
+        var cases = req('cases');
         function mappingsOf(m, cond) {
           var res = [];
           if (m == null) return res;
@@ -703,8 +684,14 @@
             c.mappings.every(function (mp) { return keysOnly(mp, ['rightColumnName', 'valueExpression']) && str(mp.rightColumnName) && 'valueExpression' in mp && isExpr(mp.valueExpression); });
         });
         if (!good) return raw();
+        var mapOf = function (c) {
+          var cols = c.mappings.map(function (x) { return x.rightColumnName; });
+          if (hasDup(cols) || cols.some(function (n) { return /^\d+$/.test(n); })) return c.mappings.map(function (x) { return { column: x.rightColumnName, value: x.valueExpression }; });
+          var mm = {}; c.mappings.forEach(function (x) { mm[x.rightColumnName] = x.valueExpression; }); return mm;
+        };
         m.left = i.left; m.right = i.right; m.match = i.match;
-        m.mapCases = i.mapCases.map(function (c) { return { condition: c.condition, mappings: c.mappings.map(function (x) { return { rightColumnName: x.rightColumnName, valueExpression: x.valueExpression }; }) }; });
+        if (hasDup(conds) || conds.some(function (n) { return /^\d+$/.test(n); })) m.cases = i.mapCases.map(function (c) { return { condition: c.condition, mappings: mapOf(c) }; });
+        else { m.cases = {}; i.mapCases.forEach(function (c) { m.cases[c.condition] = mapOf(c); }); }
         var allDefault = DIFF_OUT.every(function (k) { return o[k].targetParameter === '@' + k; });
         if (!allDefault) { m.into = {}; DIFF_OUT.forEach(function (k) { m.into[k] = o[k].targetParameter; }); }
         return m;
@@ -956,7 +943,7 @@
     If: ['- If: IF_Pruefung', '  condition: (SELECT COUNT(*) FROM operations) > 0', '  then: blockWennJa', '  else: blockSonst'],
     For: ['- For: FOR_Schleife', '  from: 1', '  to: 10', '  step: 1', '  var: "@i"', '  do: blockSchleife'],
     ExecuteSapRfc: ['- ExecuteSapRfc: RFC_Aufruf', '  system: SAP', '  calls:', '    - name: BAPI_NAME', '      params:', '        IV_PARAM: "\'Wert\'"', '  into:', '    ET_RESULT: "@SapErgebnis"'],
-    AnalyzeDifferences: ['- AnalyzeDifferences: DIFF_Abgleich', '  left: "@Quelle"', '  right: "@Ziel"', '  match: _right.schluessel = _left.schluessel', '  mapCases:', '    - condition: _isCreate', '      mappings:', '        - rightColumnName: spalte', '          valueExpression: _left.spalte', '    - condition: _isUpdate', '      mappings:', '        - rightColumnName: spalte', '          valueExpression: _left.spalte', '  # into: duplicates/operations/mappings/mappedOperations (Standard: @gleicherName)'],
+    AnalyzeDifferences: ['- AnalyzeDifferences: DIFF_Abgleich', '  left: "@Quelle"', '  right: "@Ziel"', '  match: _right.schluessel = _left.schluessel', '  cases:', '    _isCreate:', '      spalte: _left.spalte', '    _isUpdate:', '      spalte: _left.spalte', '  # into: duplicates/operations/mappings/mappedOperations (Standard: @gleicherName)'],
     MaintainOData: ['- MaintainOData: MAINTAIN_Ziel', '  system: PPP', '  entities:', '    - entity: tpg_projects', '      keys: [tpg_projectid]', '      operations: "@operations"', '      mappings: "@mappings"', '      relations:', '        ownerid: "\'systemusers(\' + TO_STRING(_entity.ownerid) + \')\'"', '  into: "@MaintainResult"'],
     SendMail: ['- SendMail: MAIL_Info', '  to: "\'name@firma.ch\'"', '  subject: "\'Betreff\'"', '  body: "Text @(SELECT COUNT(*) FROM MaintainResult)@"'],
     Block: ['- block: neuerBlock', '  actions:', '    - Query: Q_Start', '      query: SELECT 1 AS x', '      into: "@Start"']
@@ -1034,7 +1021,7 @@
     ExecuteSapRfc: [F('system', 1, 'systemLink, z. B. SAP'), F('calls', 1, 'RFC-Aufrufe', ['calls:', '  - name: |', '    params:', '      PARAM: "\'Wert\'"']),
       F('into', 0, 'Ausgaben: Name: "@Parameter"', ['into:', '  |: "@"'])],
     AnalyzeDifferences: [F('left', 1, 'Soll (Quelle)', 'param'), F('right', 1, 'Ist (Ziel)', 'param'), F('match', 1, 'Zuordnung _left/_right'),
-      F('mapCases', 1, 'Mappings je Fall', ['mapCases:', '  - condition: _isCreate', '    mappings:', '      - rightColumnName: |', '        valueExpression: _left.', '  - condition: _isUpdate', '    mappings:', '      - rightColumnName: ', '        valueExpression: _left.']),
+      F('cases', 1, 'Mappings je Fall', ['cases:', '  _isCreate:', '    |: _left.', '  _isUpdate:', '    : _left.']),
       F('into', 0, 'Ausgaben umbenennen (Standard: @duplicates, @operations, @mappings, @mappedOperations)', ['into:', '  duplicates: "@duplicates"', '  operations: "@operations"', '  mappings: "@mappings"', '  mappedOperations: "@mappedOperations"'])],
     MaintainOData: [F('system', 1, 'systemLink, z. B. PPP'), F('entities', 1, 'Zu schreibende Entitäten',
       ['entities:', '  - entity: |', '    keys: []', '    operations: "@operations"', '    mappings: "@mappings"']), F('into', 1, 'Ergebnisparameter', 'param')],
@@ -1045,8 +1032,6 @@
     $block: [F('block', 1, 'Block-ID'), F('actions', 1, 'Aktionen des Blocks', ['actions:', '  - |'])],
     $job: [F('id', 1, 'UUID'), F('name', 1, 'NNN - MASTER|SUB - Beschreibung'), F('description', 1, 'Ein Satz')],
     $root: [F('job', 1, 'Metadaten', ['job:', '  id: |', '  name: ""', '  description: ""']), F('blocks', 1, 'Blöcke', ['blocks:', '  - block: "|"', '    actions:'])],
-    $mapCase: [F('condition', 1, 'Fall: _isCreate, _isUpdate, _isDelete oder Ausdruck', ['condition: |']), F('mappings', 0, 'Zuordnungen für diesen Fall', ['mappings:', '  - rightColumnName: |', '    valueExpression: _left.'])],
-    $mapping: [F('rightColumnName', 1, 'Zielspalte in right', ['rightColumnName: |']), F('valueExpression', 1, 'NQuery-Ausdruck mit _left/_right', ['valueExpression: _left.|'])],
     $cases: [F('_isCreate', 0, 'Neuer Datensatz', ['_isCreate:', '  |: _left.']), F('_isUpdate', 0, 'Bestehender Datensatz', ['_isUpdate:', '  |: _left.']), F('_isDelete', 0, 'Nicht mehr in der Quelle', ['_isDelete:', '  statecode: "1"', '  statuscode: "2"|'])]
   };
   var ACTION_DESC = {
@@ -1173,8 +1158,6 @@
           if (dctx === 'blocks') list = FIELDS.$block;
           else if (dctx === 'entities') list = FIELDS.$entity;
           else if (dctx === 'calls') list = FIELDS.$rfc;
-          else if (dctx === 'mapCases') list = FIELDS.$mapCase;
-          else if (dctx === 'mappings') list = FIELDS.$mapping;
         }
       } else {
         var km = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(pl);

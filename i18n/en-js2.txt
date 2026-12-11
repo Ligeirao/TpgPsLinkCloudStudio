@@ -595,22 +595,3 @@ Umbenannt: |Renamed:
 Nur lesend über „|Read-only through “
 “ (read_query). Dataverse-SQL ist nicht NQuery und nicht OData: der Probelauf prüft Tabelle, Spalten und Filter mit echten Daten. Lookup-Spalten werden von tpg_x in _tpg_x_value umbenannt (wie QueryOData).|” (read_query). Dataverse SQL is neither NQuery nor OData: the test run checks table, columns and filter with real data. Lookup columns are renamed from tpg_x to _tpg_x_value (as in QueryOData).
 Probelauf braucht den direkten Dataverse-Zugang (lokal oder VS Code)|Test run needs direct Dataverse access (local or VS Code)
-Bitte nur „mapCases“ angeben, nicht zusätzlich „cases“.|Please give only "mapCases", not "cases" as well.
-Pflichtfeld „mapCases“ fehlt.|Required field "mapCases" is missing.
-„mapCases“ muss eine Liste mit mindestens einem Fall sein (- condition: _isCreate).|"mapCases" must be a list with at least one case (- condition: _isCreate).
-mapCases[|mapCases[
-]: „condition“ fehlt.|]: "condition" is missing.
-mapCases „|mapCases "
-“: unbekanntes Feld „|": unknown field "
-“: „mappings“ muss eine Liste sein (- rightColumnName: … / valueExpression: …).|": "mappings" must be a list (- rightColumnName: … / valueExpression: …).
-“, mappings[|", mappings[
-]: „rightColumnName“ fehlt.|]: "rightColumnName" is missing.
-Mapping „|Mapping "
-“: „valueExpression“ fehlt.|": "valueExpression" is missing.
-“: „valueExpression“ muss ein einzelner Ausdruck sein.|": "valueExpression" must be a single expression.
-Fall: _isCreate, _isUpdate, _isDelete oder Ausdruck|Case: _isCreate, _isUpdate, _isDelete or an expression
-Zuordnungen für diesen Fall|Mappings for this case
-Zielspalte in right|Target column in right
-NQuery-Ausdruck mit _left/_right|NQuery expression with _left/_right
-- AnalyzeDifferences: left, right, match, mapCases (Liste mit condition wie _isCreate/_isUpdate/_isDelete und mappings: Liste mit rightColumnName und valueExpression, wie im JSON); Ausgaben @duplicates, @operations, @mappings, @mappedOperations.|- AnalyzeDifferences: left, right, match, mapCases (list with condition such as _isCreate/_isUpdate/_isDelete and mappings: list with rightColumnName and valueExpression, as in the JSON); outputs @duplicates, @operations, @mappings, @mappedOperations.
-left, right, match, mapCases[condition, mappings[rightColumnName, valueExpression]], into{…}|left, right, match, mapCases[condition, mappings[rightColumnName, valueExpression]], into{…}

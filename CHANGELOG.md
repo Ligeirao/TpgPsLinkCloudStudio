@@ -2,12 +2,6 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
-## 1.29.0 – 2026-12-11
-
-- **AnalyzeDifferences im YAML wie im JSON:** Die Zuordnungen stehen jetzt in der Struktur des Schemas statt in einer Kurzform:
-  `mapCases:` → `- condition: _isCreate` → `mappings:` → `- rightColumnName: …` / `valueExpression: …`. Import und Export schreiben nur noch diese Form; Vorlage und Vorschläge (auch Zielspalten nach `rightColumnName:`) folgen ihr.
-- Die bisherige Kurzform `cases:` wird beim Lesen weiterhin verstanden, damit bestehende Jobs nicht brechen. Beides zusammen ist ein Fehler.
-
 ## 1.28.1 – 2026-12-11
 
 - Korrigiert: Die Prüfung meldete „Parameter … wird gelesen, bevor eine vorherige Aktion ihn setzt“ für die Schleifenvariable einer For-Aktion (`valueParameterName`). Die For-Aktion setzt die Variable jetzt in der Ablaufprüfung, bevor ihr do-Block läuft.
