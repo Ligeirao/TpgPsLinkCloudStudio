@@ -177,6 +177,93 @@
     return { job: fatal ? null : job, issues: issues, owner: owner };
   }
 
+
+  /* ---------- KI-Abschnitte zielgenau einsetzen ---------- */
+  /** Zielzeile einer KI-Antwort lesen: „Einfügen: in Block B nach A“, „Einfügen: am Anfang von Block B“,
+   *  „Einfügen: als neuer Block nach B“, „Ersetzen: A in Block B“ (auch englisch). */
+  function parseTarget(line) {
+    var t = String(line || '').replace(/[`*_„“"]/g, '').trim(), m;
+    var id = '([A-Za-z0-9_.-]+)';
+    if ((m = new RegExp('^(?:Ersetzen|Replace):\\s*(?:Action\\s+)?' + id + '\\s+(?:in|im)\\s+Block\\s+' + id, 'i').exec(t))) return { op: 'replace', action: m[1], block: m[2] };
+    if ((m = new RegExp('^(?:Einfügen|Insert):\\s*(?:als\\s+neue[rn]?\\s+Block\\s+nach|as\\s+(?:a\\s+)?new\\s+block\\s+after)\\s+(?:Block\\s+)?' + id, 'i').exec(t))) return { op: 'block', after: m[1] };
+    if ((m = new RegExp('^(?:Einfügen|Insert):\\s*(?:am\\s+Anfang\\s+von|at\\s+the\\s+start\\s+of)\\s+Block\\s+' + id, 'i').exec(t))) return { op: 'start', block: m[1] };
+    if ((m = new RegExp('^(?:Einfügen|Insert):\\s*(?:in|im|into)\\s+Block\\s+' + id + '\\s+(?:nach|after)\\s+(?:Action\\s+)?' + id, 'i').exec(t))) return { op: 'after', block: m[1], action: m[2] };
+    return null;
+  }
+  function describeTarget(t) {
+    if (!t) return '';
+    if (t.op === 'replace') return 'Ersetzt ' + t.action + ' in Block ' + t.block;
+    if (t.op === 'block') return 'Neuer Block nach Block ' + t.after;
+    if (t.op === 'start') return 'Am Anfang von Block ' + t.block;
+    return 'In Block ' + t.block + ' nach ' + t.action;
+  }
+  function jobRanges(text) {
+    var lines = text.split('\n'), bre = /^(\s*)-\s+block:\s*["']?([^"'#]*?)["']?\s*(#.*)?$/, are = /^(\s*)-\s+([A-Z][A-Za-z0-9_]*):\s*["']?([^"'#\s]*)/;
+    var blocks = [], cur = null;
+    function isBlankOrComment(l) { return /^\s*(#.*)?$/.test(l); }
+    function lead(start, floor, ind) { var st = start; while (st - 1 >= floor && isBlankOrComment(lines[st - 1]) && (lines[st - 1].trim() === '' || indentOf(lines[st - 1]) >= ind)) st--; while (st < start && lines[st].trim() === '') st++; return st; }
+    lines.forEach(function (l, i) {
+      var m = bre.exec(l);
+      if (m) { cur = { id: m[2].trim(), line: i, ind: m[1].length, actions: [], actionsLine: -1 }; blocks.push(cur); return; }
+      if (!cur) return;
+      if (cur.actionsLine < 0 && /^\s*actions:\s*(#.*)?$/.test(l) && indentOf(l) > cur.ind) { cur.actionsLine = i; return; }
+      var a = are.exec(l);
+      if (a && cur.actionsLine >= 0 && a[1].length > cur.ind && (!cur.actions.length || a[1].length === cur.actions[0].ind)) cur.actions.push({ type: a[2], id: a[3], line: i, ind: a[1].length });
+    });
+    blocks.forEach(function (b, k) {
+      b.start = lead(b.line, k ? blocks[k - 1].line + 1 : 0, b.ind);
+      b.actions.forEach(function (a, j) { a.start = lead(a.line, j ? b.actions[j - 1].line + 1 : b.actionsLine + 1, a.ind); });
+    });
+    blocks.forEach(function (b, k) {
+      var en = k + 1 < blocks.length ? blocks[k + 1].start : lines.length;
+      for (var i = b.line + 1; i < en; i++) { var l = lines[i]; if (l.trim() !== '' && !/^\s*#/.test(l) && indentOf(l) <= b.ind) { en = i; break; } }
+      while (en - 1 > b.line && lines[en - 1].trim() === '') en--;
+      b.end = en;
+      b.actions.forEach(function (a, j) {
+        var ae = j + 1 < b.actions.length ? b.actions[j + 1].start : b.end;
+        while (ae - 1 > a.line && lines[ae - 1].trim() === '') ae--;
+        a.end = ae;
+      });
+    });
+    return { lines: lines, blocks: blocks };
+  }
+  function reindentSnippet(snip, ind) {
+    var ls = String(snip).replace(/\s+$/, '').split('\n'), min = Infinity;
+    ls.forEach(function (l) { if (l.trim()) min = Math.min(min, indentOf(l)); });
+    if (min === Infinity) return [];
+    var pad = new Array(ind + 1).join(' ');
+    return ls.map(function (l) { return l.trim() ? pad + l.slice(min) : ''; });
+  }
+  /** Abschnitt an der Zielstelle einsetzen. → { text, line } oder { error } */
+  function placeSnippet(text, target, snippet) {
+    var R = jobRanges(text), lines = R.lines.slice();
+    var hasBlock = /^\s*-\s+block:/m.test(snippet);
+    function blk(id) { return R.blocks.filter(function (b) { return b.id === String(id); })[0]; }
+    if (target.op === 'block') {
+      if (!hasBlock) return { error: 'Der Abschnitt enthält keinen Block („- block: …“).' };
+      var b0 = blk(target.after); if (!b0) return { error: 'Block „' + target.after + '“ gibt es in diesem Dokument nicht.', missing: target.after };
+      var ins = [''].concat(reindentSnippet(snippet, b0.ind));
+      lines.splice.apply(lines, [b0.end, 0].concat(ins));
+      return { text: lines.join('\n'), line: b0.end + 1 };
+    }
+    if (hasBlock) return { error: 'Der Abschnitt enthält einen ganzen Block – dafür „Einfügen: als neuer Block nach …“ verwenden.' };
+    var b = blk(target.block); if (!b) return { error: 'Block „' + target.block + '“ gibt es in diesem Dokument nicht.', missing: target.block };
+    var aind = b.actions.length ? b.actions[0].ind : (b.actionsLine >= 0 ? indentOf(lines[b.actionsLine]) + 2 : b.ind + 4);
+    var body = reindentSnippet(snippet, aind);
+    if (target.op === 'start') {
+      if (b.actionsLine < 0) return { error: 'Block „' + b.id + '“ hat keine „actions:“-Zeile.' };
+      lines.splice.apply(lines, [b.actionsLine + 1, 0].concat(body));
+      return { text: lines.join('\n'), line: b.actionsLine + 1 };
+    }
+    var a = b.actions.filter(function (x) { return x.id === String(target.action); })[0];
+    if (!a) return { error: 'Action „' + target.action + '“ gibt es in Block „' + b.id + '“ nicht.' };
+    if (target.op === 'replace') {
+      lines.splice.apply(lines, [a.line, a.end - a.line].concat(body));
+      return { text: lines.join('\n'), line: a.line };
+    }
+    lines.splice.apply(lines, [a.end, 0].concat(body));
+    return { text: lines.join('\n'), line: a.end };
+  }
   /**
    * Blöcke textlich aus einem Job- oder Subjob-Dokument herausschneiden, samt der Kommentare direkt darüber.
    * Liefert { rest, moved, ids } – moved ist auf Subjob-Einrückung (2 Leerzeichen vor „- block:“) gebracht.
@@ -1243,7 +1330,7 @@
   var api = {
     FIELDS: FIELDS, complete: complete,
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
-    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, extractBlocks: extractBlocks, lineOf: lineOf, parseYaml: parseYaml,
+    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, extractBlocks: extractBlocks, parseTarget: parseTarget, describeTarget: describeTarget, placeSnippet: placeSnippet, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml, learnActions: learnActions, ACT_NAME: ACT_NAME,
     docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml, applyYamlFix: applyYamlFix, explainYamlError: explainYamlError
   };

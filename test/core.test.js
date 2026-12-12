@@ -170,3 +170,15 @@ test('extractBlocks: Blöcke samt Kommentaren auslagern', () => {
   assert.match(r.moved, /^  # Lädt Projekte\n  - block: B/);
   assert.deepStrictEqual(C.yamlToBlocks('# Subjob: s\n\n' + r.moved).blocks.map((b) => b.id), ['B']);
 });
+
+test('placeSnippet: KI-Abschnitt zielgenau einsetzen, Kommentare bleiben', () => {
+  const C = require('../src/core.js');
+  const t = 'job:\n  id: 1\n  name: x\n\nblocks:\n  - block: A\n    actions:\n      # erster\n      - SetParameter: S1\n        value: "1"\n        into: "@a"\n\n      # zweiter\n      - SetParameter: S2\n        value: "2"\n        into: "@b"\n';
+  const snip = '- SetParameter: NEU\n  value: "9"\n  into: "@n"';
+  const ids = (x) => C.yamlToJob(x).job.blocks[0].actions.filter((_, i) => i % 2).map((a) => a.id);
+  assert.deepStrictEqual(ids(C.placeSnippet(t, C.parseTarget('Einfügen: in Block A nach S1'), snip).text), ['S1', 'NEU', 'S2']);
+  const rep = C.placeSnippet(t, C.parseTarget('Ersetzen: S2 in Block A'), snip).text;
+  assert.deepStrictEqual(ids(rep), ['S1', 'NEU']); assert.match(rep, /# zweiter/);
+  assert.deepStrictEqual(C.parseTarget('**Insert:** as new block after A'), { op: 'block', after: 'A' });
+  assert.match(C.placeSnippet(t, C.parseTarget('Einfügen: in Block X nach S1'), snip).error, /gibt es in diesem Dokument nicht/);
+});

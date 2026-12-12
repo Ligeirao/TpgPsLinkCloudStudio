@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.31.0 – 2026-12-12
+
+- **KI-Abschnitte zielgenau einsetzen:** Die Grundanweisung verlangt jetzt von jedem Modell, nur den neuen oder geänderten Abschnitt zu liefern statt den ganzen Job, mit einer Zielzeile darüber: „Einfügen: in Block B nach A“, „Einfügen: am Anfang von Block B“, „Einfügen: als neuer Block nach B“ oder „Ersetzen: A in Block B“ (auch englisch).
+- Unter so einem Abschnitt erscheint der Knopf „Einsetzen: …“. Er zeigt eine Vorschau und setzt den Abschnitt an genau dieser Stelle ein – auch in einem Subjob, wenn der Block dort liegt. Einrückung wird angepasst; der Rest des Jobs, auch Kommentare, bleibt unverändert. Ohne Zielzeile bleibt „Am Cursor einfügen“.
+
 ## 1.30.1 – 2026-12-11
 
 - Korrigiert: Google Gemini (OpenAI-kompatibel) brach bei Werkzeugaufrufen mit „Function call is missing a thought_signature“ ab. Das Studio gibt die Zusatzangaben eines Werkzeugaufrufs (`extra_content`, bei Gemini die `thought_signature`) jetzt unverändert an das Modell zurück.

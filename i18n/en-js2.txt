@@ -617,3 +617,21 @@ Nicht alle Blöcke gefunden – YAML erst gültig machen.|Not all blocks found �
 Blöcke auslagern|Move blocks out
 Die Blöcke wandern samt Kommentaren in den Subjob. Aufrufe bleiben gültig, weil Block-IDs im ganzen Job gelten; das JSON bleibt bis auf die Reihenfolge der Blöcke gleich.|The blocks move into the sub job with their comments. Calls stay valid because block IDs apply to the whole job; the JSON stays the same apart from the order of the blocks.
 Verschieben|Move
+Abschnitt an dieser Stelle einsetzen – der Rest des Jobs bleibt unverändert|Insert the section at this place – the rest of the job stays unchanged
+Zielstelle nicht gefunden|Target not found
+Abschnitt einsetzen|Insert section
+. Der Rest des Jobs bleibt unverändert.|. The rest of the job stays unchanged.
+Einsetzen|Insert
+Eingesetzt – Prüfung läuft|Inserted – checking
+Ersetzt |Replaces 
+ in Block | in block 
+Neuer Block nach Block |New block after block 
+Am Anfang von Block |At the start of block 
+In Block |In block 
+ nach | after 
+Der Abschnitt enthält keinen Block („- block: …“).|The section contains no block ("- block: …").
+“ gibt es in diesem Dokument nicht.|” does not exist in this document.
+Der Abschnitt enthält einen ganzen Block – dafür „Einfügen: als neuer Block nach …“ verwenden.|The section contains a whole block – use "Insert: as new block after …" for that.
+“ hat keine „actions:“-Zeile.|” has no "actions:" line.
+“ gibt es in Block „|” does not exist in block “
+Einsetzen: |Insert: 

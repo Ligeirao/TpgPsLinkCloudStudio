@@ -2392,12 +2392,36 @@ function importMeta(tid, link, files) {
 }
 
 /* YAML aus KI-Antworten übernehmen */
+function placeAiSnippet(tg, snip) {
+  if (!S.current) return;
+  var ids = [S.current].concat(familyOf(S.current).filter(function (k) { return k !== S.current; })), hit = null, firstErr = null;
+  for (var i = 0; i < ids.length && !hit; i++) {
+    var id = ids[i], text = id === S.current ? editor.getValue() : S.jobs[id].yaml, r = C.placeSnippet(text, tg, snip);
+    if (!r.error) hit = { id: id, r: r }; else if (!r.missing && !firstErr) firstErr = r.error; else if (!firstErr && i === ids.length - 1) firstErr = r.error;
+  }
+  if (!hit) { toast(firstErr || 'Zielstelle nicht gefunden'); return; }
+  var pre = el('pre', { cls: 'code', style: 'max-height:40vh;overflow:auto;margin:0;font:12px/1.45 var(--f-mono);background:var(--sunk);padding:10px;border-radius:var(--r)', text: snip });
+  showModal('Abschnitt einsetzen', C.describeTarget(tg) + ' · ' + jobName(hit.id) + '. Der Rest des Jobs bleibt unverändert.', pre, [['Abbrechen', closeModal], ['Einsetzen', function () {
+    closeModal();
+    if (hit.id !== S.current) { S.jobs[hit.id].yaml = hit.r.text; saveJob(hit.id); selectJob(hit.id); }
+    else editor.replaceRange(hit.r.text, { line: 0, ch: 0 }, { line: editor.lastLine(), ch: editor.getLine(editor.lastLine()).length });
+    setTimeout(function () { editor.setCursor({ line: hit.r.line, ch: 0 }); editor.scrollIntoView({ line: hit.r.line, ch: 0 }, 120); editor.focus(); }, 30);
+    toast('Eingesetzt – Prüfung läuft');
+  }]]);
+}
+
 function addYamlBars(body) {
   $$('pre > code', body).forEach(function (code) {
     var txt = code.textContent.replace(/\n$/, '');
     if (!/language-ya?ml/.test(code.className) && !/^\s*(job:|blocks:|-\s+[A-Za-z]+:)/m.test(txt)) return;
     var isJob = /^job:/m.test(txt) && /^blocks:/m.test(txt);
+    var tg = null, first = txt.split('\n')[0].replace(/^\s*#\s*/, '');
+    if ((tg = C.parseTarget(first))) txt = txt.split('\n').slice(1).join('\n');
+    for (var prev = code.parentElement.previousElementSibling, k = 0; !tg && prev && k < 2 && prev.tagName !== 'PRE'; prev = prev.previousElementSibling, k++) {
+      var pl = prev.textContent.trim().split('\n'); tg = C.parseTarget(pl[pl.length - 1]);
+    }
     var bar = el('div', { cls: 'ymlbar' }, [
+      tg && !isJob ? el('button', { type: 'button', cls: 'btn sm primary', text: 'Einsetzen: ' + C.describeTarget(tg), title: 'Abschnitt an dieser Stelle einsetzen – der Rest des Jobs bleibt unverändert', onclick: function () { placeAiSnippet(tg, txt); } }) : null,
       el('button', { type: 'button', cls: 'btn sm', text: 'Am Cursor einfügen', onclick: function () {
         if (!S.current) return;
         var c = editor.getCursor(), lineTxt = editor.getLine(c.line);
@@ -3038,7 +3062,8 @@ function stableContext(id) {
 }
 function preamble() {
   return 'Du bist Experte für TPG PSLink, ein Integrationswerkzeug, das Daten zwischen SAP und Microsoft Dataverse (Projekt-Portfolio „PPP“) synchronisiert. Ein PSLink-Job besteht aus Blöcken mit Aktionen, die der Reihe nach laufen; Parameter (@Name) sind In-Memory-Tabellen oder Werte.\n\n' + NOTATION +
-    '\n\nWenn Dataverse-Metadaten mitgegeben sind, verwendest du für Entitäten, Spalten, Lookups und Schlüssel ausschließlich Namen daraus (z. B. die Primärname-Spalte für „Name“). Fehlt etwas in den Metadaten, sag es. Schlägst du Aktionen oder Blöcke vor, gib sie als ```yaml-Codeblock in Studio-Notation aus (Aktionen mit 6 Leerzeichen vor „-“; einen vollständigen Job mit job: und blocks:; einen Subjob nur als Blockliste ohne job:/blocks:).';
+    '\n\nWenn Dataverse-Metadaten mitgegeben sind, verwendest du für Entitäten, Spalten, Lookups und Schlüssel ausschließlich Namen daraus (z. B. die Primärname-Spalte für „Name“). Fehlt etwas in den Metadaten, sag es. Schlägst du Aktionen oder Blöcke vor, gib sie als ```yaml-Codeblock in Studio-Notation aus (Aktionen mit 6 Leerzeichen vor „-“; einen vollständigen Job mit job: und blocks:; einen Subjob nur als Blockliste ohne job:/blocks:).' +
+    '\n\nÄnderungen am Job: Liefere nur den Abschnitt, der neu ist oder sich ändert – nie den ganzen Job, außer der Nutzer verlangt ihn ausdrücklich. Ein Abschnitt ist eine oder mehrere ganze Actions oder ein ganzer Block. Schreib direkt über jeden ```yaml-Block genau eine eigene Zeile mit dem Ziel, wörtlich in einer dieser Formen: „Einfügen: in Block <BlockId> nach <ActionId>“, „Einfügen: am Anfang von Block <BlockId>“, „Einfügen: als neuer Block nach <BlockId>“ oder „Ersetzen: <ActionId> in Block <BlockId>“ (auf Englisch: „Insert: into block <BlockId> after <ActionId>“, „Insert: at the start of block <BlockId>“, „Insert: as new block after <BlockId>“, „Replace: <ActionId> in block <BlockId>“). Verwende vorhandene IDs aus dem Job; neue Block-, Action- und Parameter-IDs dürfen nicht mit vorhandenen kollidieren. Betrifft eine Änderung mehrere Stellen, liefere mehrere Abschnitte mit je eigener Zielzeile. Bestehende Kommentare bleiben unberührt.';
 }
 function askPrompt(question, withSubs, split) {
   return (split ? '' : stableContext(S.current) + '\n\n') + contextFor(S.current, withSubs, question) +
@@ -3805,7 +3830,7 @@ $('#btnInstall').addEventListener('click', function () {
     else if (r === 'failed' || r === 'unavailable') toast('Installation ist hier nicht möglich (nur in der Claude-Desktop-App).');
   }, function () { toast('Installation nicht gestartet'); });
 });
-window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder, verifyToolFor: verifyToolFor, wgDocsPrompt: wgDocsPrompt, actionCatalog: actionCatalog, psHint: function () { return psHint(editor); }, state: function () { return { parsed: S.parsed, heap: heapCache }; } };
+window.PSStudioDebug = { buildExport: buildExport, hintContext: hintContext, exportToFolder: exportToFolder, verifyToolFor: verifyToolFor, wgDocsPrompt: wgDocsPrompt, addYamlBars: addYamlBars, actionCatalog: actionCatalog, psHint: function () { return psHint(editor); }, state: function () { return { parsed: S.parsed, heap: heapCache }; } };
 __tHtml(document.body);
 $('#selLang').value = window.__lang || 'en';
 $('#selLang').addEventListener('change', function (e) { __setLang(e.target.value); });
