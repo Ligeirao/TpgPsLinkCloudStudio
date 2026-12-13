@@ -75,10 +75,11 @@ function setup(ctx, p) {
   p.webview.onDidReceiveMessage(async (m) => {
     if (!m || !m.type) return;
     if (m.type === 'store.set') return store.set(m.key, m.value);
-    if (m.type === 'auth.token') return authToken(p, m);
+    if (m.type === 'auth.token') return m.mode === 'app' ? appToken(ctx, p, m) : authToken(p, m);
+    if (m.type === 'auth.forget') { for (const k of Object.keys(appTokens)) if (k.startsWith((m.tenantId || '') + '|' + (m.clientId || '') + '|')) delete appTokens[k]; return; }
     if (m.type.startsWith('lm.')) return lm.handle(m);
     if (m.type === 'rpc') {
-      try { p.webview.postMessage({ type: 'rpc.result', id: m.id, result: await rpc(m.op, m.args || {}) }); }
+      try { p.webview.postMessage({ type: 'rpc.result', id: m.id, result: await rpc(m.op, m.args || {}, ctx) }); }
       catch (e) { p.webview.postMessage({ type: 'rpc.result', id: m.id, error: String(e && e.message || e), code: e && e.code }); }
     }
   });
@@ -93,7 +94,7 @@ function baseDir() {
 }
 function expand(p) { return path.normalize(String(p || '').replace(/^~(?=$|[\\/])/, baseDir())); }
 
-async function rpc(op, a) {
+async function rpc(op, a, ctx) {
   if (op === 'file.save') {
     const target = await vscode.window.showSaveDialog({ defaultUri: vscode.Uri.file(path.join(baseDir(), a.filename || 'export')), saveLabel: 'Speichern' });
     if (!target) return '';
@@ -103,11 +104,38 @@ async function rpc(op, a) {
   }
   if (op === 'fs.mkdir') { fs.mkdirSync(expand(a.path), { recursive: true }); return true; }
   if (op === 'fs.writeFile') { const f = expand(a.path); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, String(a.text || ''), 'utf8'); return true; }
+  if (op === 'secret.set') { await ctx.secrets.store(secretKey(a), String(a.value || '')); for (const k of Object.keys(appTokens)) if (k.startsWith(a.tenantId + '|' + a.clientId + '|')) delete appTokens[k]; return true; }
+  if (op === 'secret.has') return !!(await ctx.secrets.get(secretKey(a)));
+  if (op === 'secret.delete') { await ctx.secrets.delete(secretKey(a)); return true; }
   if (op === 'shell.reveal') { await vscode.commands.executeCommand('revealFileInOS', vscode.Uri.file(expand(a.path))); return true; }
   throw new Error('Unbekannte Aktion ' + op);
 }
 
 /* ---------- Anmeldung Dataverse ---------- */
+// Anmeldung als Anwendung (Client Credentials, ohne Delegation). Das Secret liegt nur im SecretStorage von VS Code.
+const appTokens = {};
+function secretKey(a) { return 'pslinkStudio.clientSecret:' + String(a.tenantId || '').toLowerCase() + '|' + String(a.clientId || '').toLowerCase(); }
+async function appToken(ctx, p, m) {
+  const reply = (x) => p.webview.postMessage(Object.assign({ type: 'auth.token.result', id: m.id }, x));
+  try {
+    const origin = new URL(m.resource).origin, ck = m.tenantId + '|' + m.clientId + '|' + origin, c = appTokens[ck];
+    if (c && c.exp > Date.now() + 60000) return reply({ token: c.token, account: 'Anwendung ' + m.clientId });
+    const secret = await ctx.secrets.get(secretKey(m));
+    if (!secret) return reply({ error: 'Kein Client-Secret gespeichert – im Mandanten-Dialog beim Systemlink eintragen.' });
+    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: m.clientId, client_secret: secret, scope: origin + '/.default' });
+    const res = await fetch('https://login.microsoftonline.com/' + encodeURIComponent(m.tenantId) + '/oauth2/v2.0/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.access_token) {
+      const d = String(j.error_description || j.error || res.status);
+      if (/AADSTS7000215/.test(d)) return reply({ error: 'Client-Secret ungültig oder abgelaufen – neues Secret in der App-Registrierung erzeugen und eintragen.' });
+      if (/AADSTS700016/.test(d)) return reply({ error: 'Client-ID im Tenant nicht gefunden – Tenant-ID und Client-ID prüfen.' });
+      return reply({ error: 'Anmeldung als Anwendung fehlgeschlagen: ' + d.split('\r')[0].slice(0, 300) });
+    }
+    appTokens[ck] = { token: j.access_token, exp: Date.now() + (Number(j.expires_in) || 3600) * 1000 };
+    reply({ token: j.access_token, account: 'Anwendung ' + m.clientId });
+  } catch (e) { reply({ error: 'Anmeldung als Anwendung fehlgeschlagen: ' + String(e && e.message || e) }); }
+}
+
 async function authToken(p, m) {
   const reply = (x) => p.webview.postMessage(Object.assign({ type: 'auth.token.result', id: m.id }, x));
   try {
@@ -193,4 +221,4 @@ function lmBridge(p) {
 }
 
 function deactivate() {}
-module.exports = { activate, deactivate };
+module.exports = { activate, deactivate, _test: { appToken, rpc, secretKey } };

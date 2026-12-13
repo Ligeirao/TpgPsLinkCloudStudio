@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.32.0 – 2026-12-13
+
+- **Jobs in einen Mandanten importieren:** Jeder Mandant hat in der Jobliste neben „+ Job“ den Knopf „⇪“. Er importiert JSON- oder YAML-Dateien direkt in diesen Mandanten – auch in einen neuen Mandanten ohne Jobs. „Job einfügen“ fragt jetzt nach dem Mandanten. Bisher landete ein Import immer beim Mandanten des gerade offenen Jobs.
+- **Dataverse ohne Delegation (VS Code):** Im Systemlink unter „Anmeldung“ lässt sich „Anwendung ohne Delegation (Client-Secret)“ wählen. Das Studio holt das Token dann per Client Credentials mit der App-Registrierung statt mit dem eigenen Benutzer. Das Secret liegt nur im SecretStorage von VS Code (nie im Studio-Speicher, Export oder Repo). Voraussetzung ist ein Anwendungsbenutzer mit Sicherheitsrolle in der Umgebung. Im Browser und in Claude ist diese Art bewusst nicht möglich.
+
 ## 1.31.0 – 2026-12-12
 
 - **KI-Abschnitte zielgenau einsetzen:** Die Grundanweisung verlangt jetzt von jedem Modell, nur den neuen oder geänderten Abschnitt zu liefern statt den ganzen Job, mit einer Zielzeile darüber: „Einfügen: in Block B nach A“, „Einfügen: am Anfang von Block B“, „Einfügen: als neuer Block nach B“ oder „Ersetzen: A in Block B“ (auch englisch).

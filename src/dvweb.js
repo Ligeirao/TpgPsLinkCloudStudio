@@ -72,12 +72,14 @@
     var url = envUrl(link);
     if (!url) return Promise.reject(err('config', 'Für „' + (link.name || '?') + '“ ist keine Umgebungs-URL hinterlegt.'));
     var api = vscodeApi();
+    if (link.authMode === 'app' && !api) return Promise.reject(err('config', 'Anmeldung als Anwendung (ohne Delegation) für „' + (link.name || '?') + '“ geht nur in der VS-Code-Version – der Browser darf kein Client-Secret verwenden.'));
+    if (link.authMode === 'app' && !(link.aadTenant && link.clientId)) return Promise.reject(err('config', 'Für die Anmeldung als Anwendung fehlen Tenant-ID und Client-ID.'));
     if (api) {
       return new Promise(function (res, rej) {
         var id = 't' + (++vsSeq);
         var tm = setTimeout(function () { if (vsPending[id]) { delete vsPending[id]; rej(err('auth', 'Keine Antwort von VS Code auf die Anmeldung.')); } }, 120000);
         vsPending[id] = { res: function (t) { clearTimeout(tm); res(t); }, rej: function (e) { clearTimeout(tm); rej(e); } };
-        api.postMessage({ type: 'auth.token', id: id, resource: url, tenantId: link.aadTenant || '', clientId: link.clientId || '', interactive: !!interactive });
+        api.postMessage({ type: 'auth.token', id: id, resource: url, tenantId: link.aadTenant || '', clientId: link.clientId || '', interactive: !!interactive, mode: link.authMode === 'app' ? 'app' : 'user' });
       });
     }
     if (!configured(link)) return Promise.reject(err('config', 'Für „' + (link.name || '?') + '“ fehlen Tenant-ID und Client-ID (Mandanten-Dialog).'));
@@ -100,11 +102,13 @@
     });
   }
   function signedInAs(link) {
+    if (link.authMode === 'app') return Promise.resolve(vscodeApi() ? 'Anwendung ' + (link.clientId || '') : '');
     if (vscodeApi()) return Promise.resolve('VS Code');
     if (!configured(link) || !canBrowserLogin()) return Promise.resolve('');
     return appFor(link).then(function (pca) { var a = accountFor(pca, link); return a ? a.username : ''; }, function () { return ''; });
   }
   function signOut(link) {
+    if (link.authMode === 'app' && vscodeApi()) { vscodeApi().postMessage({ type: 'auth.forget', tenantId: link.aadTenant || '', clientId: link.clientId || '' }); return Promise.resolve(); }
     if (!configured(link) || vscodeApi()) return Promise.resolve();
     return appFor(link).then(function (pca) { var a = accountFor(pca, link); return a ? pca.clearCache({ account: a }) : null; });
   }

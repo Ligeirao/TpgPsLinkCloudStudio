@@ -1279,6 +1279,7 @@ function renderJobs() {
         el('span', { cls: 'tn', text: t ? t.name : 'Ohne Mandant', title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
         t && dvl.length ? el('span', { cls: 'dv' + (loaded === dvl.length ? ' ok' : ''), text: 'DV ' + loaded + '/' + dvl.length, title: 'Dataverse-Links mit geladenen Metadaten' }) : null,
         el('button', { type: 'button', text: '+ Job', title: 'Neuen Job ' + (t ? 'für ' + t.name : 'ohne Mandant') + ' anlegen', onclick: function () { newJob(tid); } }),
+        el('button', { type: 'button', text: '⇪', title: 'Bestehende Jobs (JSON oder YAML) ' + (t ? 'in „' + t.name + '“' : 'ohne Mandant') + ' importieren', 'aria-label': 'Jobs importieren', onclick: function () { importTarget = tid; $('#fileInput').click(); } }),
         t ? el('button', { type: 'button', text: '⚙', title: 'Mandant bearbeiten', 'aria-label': 'Mandant ' + t.name + ' bearbeiten', onclick: function () { showTenants(tid); } }) : null
       ]));
     }
@@ -2268,9 +2269,37 @@ function renderTenantForm() {
       if (!inClaudeView() || l.clientId) direct.open = true;
       direct.appendChild(el('summary', { text: 'Direkter Zugang mit Microsoft-Anmeldung (außerhalb von Claude)' }));
       direct.appendChild(el('div', { cls: 'row' }, [fld('aadTenant', 'Tenant-ID oder Domäne', 'contoso.onmicrosoft.com'), fld('clientId', 'Client-ID der App-Registrierung', '00000000-0000-…'), fld('account', 'Konto (optional)', 'name@firma.ch', '1 1 160px')]));
+      // Anmeldeart: Benutzer (delegiert) oder Anwendung (Client Credentials, nur VS Code)
+      var amSel = el('select', null, [el('option', { value: '', text: 'Benutzer (delegiert, user_impersonation)' }), el('option', { value: 'app', text: 'Anwendung ohne Delegation (Client-Secret, nur VS Code)' })]);
+      amSel.value = l.authMode === 'app' ? 'app' : '';
+      var secBox = el('div');
+      function renderSec() {
+        secBox.textContent = '';
+        if (l.authMode !== 'app') return;
+        if (!VS) { secBox.appendChild(el('div', { cls: 'note err', text: 'Die Anmeldung als Anwendung braucht die VS-Code-Version: Ein Client-Secret darf nicht im Browser liegen. Hier bleibt der Systemlink ohne Dataverse-Zugang.' })); return; }
+        var sIn = el('input', { type: 'password', placeholder: 'Client-Secret (Wert, nicht die ID)', autocomplete: 'off' });
+        var sSt = el('span', { cls: 'note', text: '…' });
+        function key() { return { tenantId: l.aadTenant || '', clientId: l.clientId || '' }; }
+        function refresh() { if (!l.aadTenant || !l.clientId) { sSt.textContent = 'Erst Tenant-ID und Client-ID eintragen.'; return; } VS.call('secret.has', key()).then(function (h) { sSt.textContent = h ? '✓ Secret ist in VS Code gespeichert' : 'Noch kein Secret gespeichert'; }); }
+        secBox.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:1 1 260px' }, ['Client-Secret', sIn]),
+          el('button', { type: 'button', cls: 'btn sm', text: 'Secret speichern', onclick: function () {
+            if (!l.aadTenant || !l.clientId) { toast('Erst Tenant-ID und Client-ID eintragen'); return; }
+            if (!sIn.value.trim()) { toast('Secret eingeben'); return; }
+            VS.call('secret.set', Object.assign(key(), { value: sIn.value.trim() })).then(function () { sIn.value = ''; refresh(); toast('Secret im geschützten Speicher von VS Code abgelegt'); });
+          } }),
+          el('button', { type: 'button', cls: 'btn sm ghost', text: 'Secret löschen', onclick: function () { VS.call('secret.delete', key()).then(refresh); } })]));
+        secBox.appendChild(sSt);
+        secBox.appendChild(el('div', { cls: 'note', text: 'Das Secret liegt nur im SecretStorage von VS Code (Windows-Anmeldeinformationen bzw. Schlüsselbund), nie im Studio-Speicher, Export oder Repo. Voraussetzung: In der Umgebung gibt es einen Anwendungsbenutzer für diese App-Registrierung mit einer Sicherheitsrolle – für das Studio genügt eine Rolle mit Leserechten. Die App braucht keine API-Berechtigung „user_impersonation“.' }));
+        refresh();
+      }
+      amSel.addEventListener('change', function () { l.authMode = amSel.value || undefined; if (!l.authMode) delete l.authMode; renderSec(); saveDraft(true); });
+      direct.appendChild(el('div', { cls: 'row' }, [el('label', { style: 'flex:1 1 320px' }, ['Anmeldung', amSel])]));
+      direct.appendChild(secBox);
+      renderSec();
       var stat = el('div', { cls: 'note' });
       direct.appendChild(stat);
-      if (W.inVsCode()) {
+      if (l.authMode === 'app') {}
+      else if (W.inVsCode()) {
         stat.textContent = '';
         stat.appendChild(el('div', { text: 'In VS Code meldest du dich mit deinem Microsoft-Konto in VS Code an. Ohne Client-ID nutzt VS Code seine eigene App (ggf. Admin-Zustimmung für Dynamics CRM nötig). Mit Client-ID braucht eure App-Registrierung unter „Authentifizierung → Mobile- und Desktopanwendungen“ diese Umleitungs-URIs:' }));
         ['ms-appx-web://Microsoft.AAD.BrokerPlugin/' + (l.clientId || '<Client-ID>'), 'https://vscode.dev/redirect', 'http://localhost'].forEach(function (u) { stat.appendChild(el('div', null, [el('code', { text: u })])); });
@@ -2881,14 +2910,16 @@ function importText(text, fname) {
   }
   return { yaml: text, exact: true };
 }
+var importTarget = null;
 function importFiles(files, opts) {
   var arr = Array.prototype.slice.call(files), done = 0, last = null, errs = [], asRef = !!(opts && opts.ref);
+  var intoTenant = opts && typeof opts.tenant === 'string' ? opts.tenant : curTenant();
   if (!arr.length) return;
   arr.forEach(function (f) {
     var rd = new FileReader();
     rd.onload = function () {
       try {
-        var r = importText(String(rd.result), f.name); last = createJob(r.yaml, '', curTenant());
+        var r = importText(String(rd.result), f.name); last = createJob(r.yaml, '', intoTenant);
         if (asRef && last && S.jobs[last]) { S.jobs[last].ref = true; saveJob(last); }
         if (!r.exact) errs.push(f.name + ': nicht 1:1 umkehrbar, bitte JSON vergleichen');
       }
@@ -3551,18 +3582,20 @@ function newJob(tid) {
 $('#btnNew').addEventListener('click', function () { newJob(); });
 $('#emptyNew').addEventListener('click', function () { newJob(); });
 $('#emptyImport').addEventListener('click', function () { $('#fileInput').click(); });
-$('#fileInput').addEventListener('change', function (e) { importFiles(e.target.files); e.target.value = ''; });
+$('#fileInput').addEventListener('change', function (e) { var t = importTarget; importTarget = null; importFiles(e.target.files, t === null ? null : { tenant: t }); e.target.value = ''; });
 $('#fileRefInput').addEventListener('change', function (e) { importFiles(e.target.files, { ref: true }); e.target.value = ''; });
 $('#menuImport').addEventListener('click', function (e) {
   var b = e.target.closest('button'); if (!b) return;
   var act = b.getAttribute('data-act');
-  if (act === 'file') $('#fileInput').click();
+  if (act === 'file') { importTarget = null; $('#fileInput').click(); }
   if (act === 'file-ref') $('#fileRefInput').click();
   if (act === 'zip-import') pickStudioZip();
   if (act === 'paste') {
     var ta = el('textarea', { id: 'pasteArea', placeholder: 'PSLink-Job als JSON oder Studio-YAML hier einfügen…' });
-    showModal('Job einfügen', 'JSON wird automatisch in YAML übersetzt.', ta, [['Abbrechen', closeModal], ['Importieren', function () {
-      try { var r = importText(ta.value, 'eingefügt'); var id = createJob(r.yaml, '', curTenant()); closeModal(); selectJob(id); toast(r.exact ? 'Job importiert' : 'Importiert – bitte JSON prüfen'); }
+    var pt = el('select', { id: 'pasteTenant' }, [el('option', { value: '', text: '– ohne Mandant –' })].concat(Object.keys(S.tenants).map(function (k) { return el('option', { value: k, text: S.tenants[k].name }); })));
+    pt.value = S.tenants[curTenant()] ? curTenant() : '';
+    showModal('Job einfügen', 'JSON wird automatisch in YAML übersetzt.', el('div', { cls: 'tform' }, [el('label', { for: 'pasteTenant' }, ['Mandant', pt]), ta]), [['Abbrechen', closeModal], ['Importieren', function () {
+      try { var r = importText(ta.value, 'eingefügt'); var id = createJob(r.yaml, '', pt.value); closeModal(); selectJob(id); toast(r.exact ? 'Job importiert' : 'Importiert – bitte JSON prüfen'); }
       catch (err) { $('#modalText').textContent = err.message; }
     }]]);
     setTimeout(function () { ta.focus(); }, 30);

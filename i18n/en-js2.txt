@@ -635,3 +635,25 @@ Der Abschnitt enthält einen ganzen Block – dafür „Einfügen: als neuer Blo
 “ hat keine „actions:“-Zeile.|” has no "actions:" line.
 “ gibt es in Block „|” does not exist in block “
 Einsetzen: |Insert: 
+Bestehende Jobs (JSON oder YAML) |Import existing jobs (JSON or YAML) 
+ importieren| 
+Jobs importieren|Import jobs
+Anmeldung als Anwendung (ohne Delegation) für „|Signing in as an application (without delegation) for “
+“ geht nur in der VS-Code-Version – der Browser darf kein Client-Secret verwenden.|” only works in the VS Code version – the browser must not use a client secret.
+Für die Anmeldung als Anwendung fehlen Tenant-ID und Client-ID.|Tenant ID and client ID are missing for signing in as an application.
+Anwendung |Application 
+Benutzer (delegiert, user_impersonation)|User (delegated, user_impersonation)
+Anwendung ohne Delegation (Client-Secret, nur VS Code)|Application without delegation (client secret, VS Code only)
+Die Anmeldung als Anwendung braucht die VS-Code-Version: Ein Client-Secret darf nicht im Browser liegen. Hier bleibt der Systemlink ohne Dataverse-Zugang.|Signing in as an application needs the VS Code version: a client secret must not live in the browser. Here the system link has no Dataverse access.
+Client-Secret (Wert, nicht die ID)|Client secret (value, not the ID)
+Erst Tenant-ID und Client-ID eintragen.|Enter tenant ID and client ID first.
+✓ Secret ist in VS Code gespeichert|✓ Secret is stored in VS Code
+Noch kein Secret gespeichert|No secret stored yet
+Client-Secret|Client secret
+Secret speichern|Save secret
+Erst Tenant-ID und Client-ID eintragen|Enter tenant ID and client ID first
+Secret eingeben|Enter the secret
+Secret im geschützten Speicher von VS Code abgelegt|Secret stored in VS Code's protected storage
+Secret löschen|Delete secret
+Das Secret liegt nur im SecretStorage von VS Code (Windows-Anmeldeinformationen bzw. Schlüsselbund), nie im Studio-Speicher, Export oder Repo. Voraussetzung: In der Umgebung gibt es einen Anwendungsbenutzer für diese App-Registrierung mit einer Sicherheitsrolle – für das Studio genügt eine Rolle mit Leserechten. Die App braucht keine API-Berechtigung „user_impersonation“.|The secret lives only in VS Code's SecretStorage (Windows Credential Manager or keychain), never in studio storage, exports or the repo. Prerequisite: the environment has an application user for this app registration with a security role – a read-only role is enough for the studio. The app does not need the "user_impersonation" API permission.
+Anmeldung|Sign-in
