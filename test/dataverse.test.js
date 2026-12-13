@@ -137,3 +137,10 @@ test('Typvergleiche ergeben Warnungen, keine Fehler', () => {
   assert.equal(issues[0].level, 'warn');
   assert.equal(issues[0].action, 'Q1');
 });
+
+test('Teil-Snapshot ohne Verzeichnis: unregelmäßiger Plural ist kein Fehler', () => {
+  const s = snap(); s.partial = true; s.catalog = ['tpg_project', 'tpg_odls']; delete s.catSets;
+  const job = { blocks: [{ id: 'A', actions: ['QueryOData', { id: 'Q', input: { systemLink: 'PPP', entity: 'tpg_odlsen', select: 'x' }, output: { result: { targetParameter: '@T' } } }] }] };
+  const msgs = D.checkJob(job, { PPP: s }).map((x) => x.level + ' ' + x.msg);
+  assert.ok(!msgs.some((m) => /^error/.test(m)), JSON.stringify(msgs));
+});

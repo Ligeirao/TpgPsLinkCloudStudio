@@ -443,6 +443,14 @@
     }
     if (!job || !Array.isArray(job.blocks)) return issues;
     var noted = {};
+    // Teil-Snapshot ohne echtes Tabellenverzeichnis: nur dann ein Fehler, wenn ein ähnlicher Name naheliegt (Tippfehler)
+    function unsure(snap, set) {
+      if (!snap.partial || snap.catSets || snap.types[set]) return false;
+      var low = String(set).toLowerCase();
+      if ((snap.catalog || []).some(function (l) { return low.indexOf(String(l).toLowerCase()) === 0; })) return true; // Singular steckt im Namen: unregelmäßiger Plural
+      var near = similar(set, Object.keys(snap.sets).concat((snap.catalog || []).map(plural)), 2);
+      return !near.length;
+    }
     function notLoaded(snap, set, b, a) {
       if (!snap.partial) return false;
       var lg = logicalOf(snap, set);
@@ -458,8 +466,12 @@
           var snap = snapFor(inp.systemLink); if (!snap) continue;
           var t = typeOfSet(snap, inp.entity);
           if (!t && notLoaded(snap, inp.entity, blk.id, aid)) continue;
+          if (!t && unsure(snap, inp.entity)) {
+            add('warn', 'Tabelle „' + inp.entity + '“ ist nicht im Snapshot und lässt sich ohne Tabellenverzeichnis nicht sicher zuordnen (Entitätsmengen heißen nicht immer regelmäßig im Plural). Im Mandanten-Dialog „Metadaten direkt laden…“ ausführen oder die Tabelle dort auswählen.', blk.id, aid, inp.entity);
+            continue;
+          }
           if (!t) {
-            var guess = snap.types[inp.entity] ? setsOfType(snap, inp.entity) : similar(inp.entity, Object.keys(snap.sets).concat(snap.partial ? (snap.catalog || []).map(plural) : []), 3);
+            var guess = snap.types[inp.entity] ? setsOfType(snap, inp.entity) : similar(inp.entity, Object.keys(snap.sets).concat(snap.catSets ? Object.keys(snap.catSets) : snap.partial ? (snap.catalog || []).map(plural) : []), 3);
             add('error', 'Entität „' + inp.entity + '“ gibt es in ' + inp.systemLink + ' nicht.' + hint(guess), blk.id, aid, inp.entity);
             continue;
           }
@@ -495,7 +507,8 @@
           (inp.entities || []).forEach(function (e) {
             var t2 = typeOfSet(snap2, e.entityName);
             if (!t2 && notLoaded(snap2, e.entityName, blk.id, aid)) return;
-            if (!t2) { add('error', 'Entität „' + e.entityName + '“ gibt es in ' + inp.systemLink + ' nicht.' + hint(similar(e.entityName, Object.keys(snap2.sets), 3)), blk.id, aid, e.entityName); return; }
+            if (!t2 && unsure(snap2, e.entityName)) { add('warn', 'Tabelle „' + e.entityName + '“ ist nicht im Snapshot und lässt sich ohne Tabellenverzeichnis nicht sicher zuordnen. Im Mandanten-Dialog „Metadaten direkt laden…“ ausführen.', blk.id, aid, e.entityName); return; }
+            if (!t2) { add('error', 'Entität „' + e.entityName + '“ gibt es in ' + inp.systemLink + ' nicht.' + hint(similar(e.entityName, Object.keys(snap2.sets).concat(snap2.catSets ? Object.keys(snap2.catSets) : []), 3)), blk.id, aid, e.entityName); return; }
             var m2 = members(snap2, t2);
             (e.keyColumnNames || []).forEach(function (k) { if (!(k in m2.props)) add('error', 'keys: Spalte „' + k + '“ gibt es in ' + e.entityName + ' nicht.' + hint(suggestCol(snap2, t2, k)), blk.id, aid, k); else if (m2.key && k !== m2.key) add('warn', 'keys: „' + k + '“ ist nicht der Primärschlüssel von ' + e.entityName + ' (' + m2.key + ').', blk.id, aid, k); });
             (e.relations || []).forEach(function (r) {

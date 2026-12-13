@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.32.1 – 2026-12-13
+
+- Korrigiert: Bei teilweise geladenen Metadaten (ohne Tabellenverzeichnis mit den echten Entitätsmengen) meldete die Prüfung Tabellen mit unregelmäßigem Plural als „gibt es nicht“, bis die Tabelle z. B. über den KI-Assistenten nachgeladen war. Jetzt erscheint in diesem Fall eine Warnung mit Hinweis auf „Metadaten direkt laden…“; ein Fehler kommt nur noch bei einem naheliegenden Tippfehler. Vorschläge stammen aus dem echten Tabellenverzeichnis, sobald es geladen ist.
+
 ## 1.32.0 – 2026-12-13
 
 - **Jobs in einen Mandanten importieren:** Jeder Mandant hat in der Jobliste neben „+ Job“ den Knopf „⇪“. Er importiert JSON- oder YAML-Dateien direkt in diesen Mandanten – auch in einen neuen Mandanten ohne Jobs. „Job einfügen“ fragt jetzt nach dem Mandanten. Bisher landete ein Import immer beim Mandanten des gerade offenen Jobs.
