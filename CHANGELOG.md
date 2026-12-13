@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.33.0 – 2026-12-13
+
+- **Suche im JSON:** Suchfeld im JSON-Tab (auch Strg+F, wenn der Tab aktiv ist). Treffer werden markiert und gezählt; Enter / Umschalt+Enter springt zum nächsten bzw. vorherigen.
+- **Im JSON zeigen:** Knopf „⇢ Im JSON zeigen“ bzw. Strg+Alt+J springt im JSON-Tab zu der Stelle, an der der Cursor im YAML steht – Block, Action und Feld, auch bei anderen Feldnamen (z. B. into → targetParameter) und für Subjobs im Gesamt-JSON. Nur auf Anweisung, nicht automatisch.
+- **Zurück ins YAML:** Doppelklick auf eine Zeile im JSON setzt den Cursor an die passende Stelle im YAML, bei Bedarf im richtigen Subjob.
+
 ## 1.32.1 – 2026-12-13
 
 - Korrigiert: Bei teilweise geladenen Metadaten (ohne Tabellenverzeichnis mit den echten Entitätsmengen) meldete die Prüfung Tabellen mit unregelmäßigem Plural als „gibt es nicht“, bis die Tabelle z. B. über den KI-Assistenten nachgeladen war. Jetzt erscheint in diesem Fall eine Warnung mit Hinweis auf „Metadaten direkt laden…“; ein Fehler kommt nur noch bei einem naheliegenden Tippfehler. Vorschläge stammen aus dem echten Tabellenverzeichnis, sobald es geladen ist.

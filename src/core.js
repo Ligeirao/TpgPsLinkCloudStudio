@@ -178,6 +178,75 @@
   }
 
 
+
+  /* ---------- JSON ↔ YAML: Zeilen-Zuordnung ---------- */
+  /** JSON wie JSON.stringify(x, null, 2), dazu für jeden Pfad die Zeilen von–bis. */
+  function jsonWithMap(obj) {
+    var out = [], line = 0, map = [];
+    function w(s) { out.push(s); var n = s.split('\n').length - 1; line += n; }
+    function ser(v, ind, path, key) {
+      var start = line;
+      if (Array.isArray(v)) {
+        if (!v.length) w('[]');
+        else {
+          w('[\n');
+          v.forEach(function (x, i) { w(ind + '  '); ser(x === undefined ? null : x, ind + '  ', path.concat(i), i); w(i < v.length - 1 ? ',\n' : '\n'); });
+          w(ind + ']');
+        }
+      } else if (v && typeof v === 'object') {
+        var ks = Object.keys(v).filter(function (k) { return v[k] !== undefined && typeof v[k] !== 'function'; });
+        if (!ks.length) w('{}');
+        else {
+          w('{\n');
+          ks.forEach(function (k, i) { w(ind + '  ' + JSON.stringify(k) + ': '); ser(v[k], ind + '  ', path.concat(k), k); w(i < ks.length - 1 ? ',\n' : '\n'); });
+          w(ind + '}');
+        }
+      } else w(JSON.stringify(v === undefined ? null : v));
+      map.push({ path: path, start: start, end: line });
+    }
+    ser(obj, '', [], null);
+    return { text: out.join(''), map: map };
+  }
+  var FIELD_ALIAS = { into: ['targetParameter'], system: ['systemLink'], run: ['blockId'], then: ['thenBlockId'], else: ['elseBlockId'], from: ['fromValue'], to: ['toValue', 'to'], var: ['valueParameterName'], do: ['doBlockId'], cases: ['mapCases'], keys: ['keyColumnNames'], entity: ['entity', 'entityName'], body: ['body', 'rawExpression'] };
+  /** YAML-Stelle {block, action, key} → JSON-Zeile */
+  function jsonLineFor(jm, job, loc) {
+    var bi = -1; (job.blocks || []).forEach(function (b, i) { if (String(b.id) === String(loc.block)) bi = i; });
+    if (bi < 0) return null;
+    function find(path) { var p = path.join('\u0001'); for (var i = 0; i < jm.map.length; i++) if (jm.map[i].path.join('\u0001') === p) return jm.map[i]; return null; }
+    var base = ['blocks', bi], hit = find(base);
+    if (loc.action === undefined) return hit ? hit.start : null;
+    var acts = job.blocks[bi].actions || [], ai = -1;
+    for (var k = 1; k < acts.length; k += 2) if (acts[k] && String(acts[k].id) === String(loc.action)) ai = k;
+    if (ai < 0) return hit ? hit.start : null;
+    var apath = base.concat(['actions', ai]), act = find(apath);
+    if (!act) return hit ? hit.start : null;
+    if (loc.key) {
+      var cands = [loc.key].concat(FIELD_ALIAS[loc.key] || []), pre = apath.join('\u0001');
+      var best = null;
+      jm.map.forEach(function (e) {
+        if (e.path.length <= apath.length || e.path.slice(0, apath.length).join('\u0001') !== pre) return;
+        var last = e.path[e.path.length - 1];
+        if (cands.indexOf(last) >= 0 && (!best || e.path.length < best.path.length || (e.path.length === best.path.length && e.start < best.start))) best = e;
+      });
+      if (best) return best.start;
+    }
+    return act.start - 1;
+  }
+  /** JSON-Zeile → {block, action, key} */
+  function locForJsonLine(jm, job, line) {
+    var best = null;
+    jm.map.forEach(function (e) { if (e.start <= line && line <= e.end && e.path[0] === 'blocks' && (!best || e.path.length > best.path.length)) best = e; });
+    if (!best) return null;
+    var p = best.path, b = job.blocks[p[1]]; if (!b) return null;
+    var loc = { block: b.id };
+    if (p[2] === 'actions' && typeof p[3] === 'number') {
+      var ai = p[3] % 2 ? p[3] : p[3] + 1, d = (b.actions || [])[ai];
+      if (d) loc.action = d.id;
+      var key = null; for (var i = p.length - 1; i > 3; i--) if (typeof p[i] === 'string' && ['input', 'output', 'result'].indexOf(p[i]) < 0) { key = p[i]; break; }
+      if (key) { loc.key = key; loc.keys = [key]; Object.keys(FIELD_ALIAS).forEach(function (k) { if (FIELD_ALIAS[k].indexOf(key) >= 0) loc.keys.push(k); }); }
+    }
+    return loc;
+  }
   /* ---------- KI-Abschnitte zielgenau einsetzen ---------- */
   /** Zielzeile einer KI-Antwort lesen: „Einfügen: in Block B nach A“, „Einfügen: am Anfang von Block B“,
    *  „Einfügen: als neuer Block nach B“, „Ersetzen: A in Block B“ (auch englisch). */
@@ -1330,7 +1399,7 @@
   var api = {
     FIELDS: FIELDS, complete: complete,
     TYPES: TYPES, yamlToJob: yamlToJob, jsonToYaml: jsonToYaml, jobToModel: jobToModel, modelToJob: modelToJob,
-    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, extractBlocks: extractBlocks, parseTarget: parseTarget, describeTarget: describeTarget, placeSnippet: placeSnippet, lineOf: lineOf, parseYaml: parseYaml,
+    analyzeJob: analyzeJob, callTree: callTree, indexLines: indexLines, extractBlocks: extractBlocks, jsonWithMap: jsonWithMap, jsonLineFor: jsonLineFor, locForJsonLine: locForJsonLine, parseTarget: parseTarget, describeTarget: describeTarget, placeSnippet: placeSnippet, lineOf: lineOf, parseYaml: parseYaml,
     SNIPPETS: SNIPPETS, newJobYaml: newJobYaml, learnActions: learnActions, ACT_NAME: ACT_NAME,
     docKind: docKind, subjobName: subjobName, yamlToBlocks: yamlToBlocks, combineJobs: combineJobs, toSubjobYaml: toSubjobYaml, toJobYaml: toJobYaml, isUntouchedNewJob: isUntouchedNewJob, newSubjobYaml: newSubjobYaml, applyYamlFix: applyYamlFix, explainYamlError: explainYamlError
   };

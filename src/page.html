@@ -231,7 +231,11 @@ li.CodeMirror-hint-active { background: var(--accent-soft); color: var(--ink); }
 .badge.e { background: var(--err-soft); color: var(--err); } .badge.w { background: var(--warn-soft); color: var(--warn); }
 .panel { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .toolbar { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
-pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-space: pre; tab-size: 2; }
+pre.json { margin: 0; padding: 12px 14px; font: 12px/1.5 var(--f-mono); white-space: pre; tab-size: 2; position: relative; }
+pre.json mark { background: #ffe58a; color: inherit; border-radius: 2px; }
+pre.json mark.cur { background: #f5a524; outline: 1px solid #b86e00; }
+.jhl { position: absolute; left: 0; right: 0; height: 18px; background: color-mix(in srgb, var(--accent) 22%, transparent); pointer-events: none; transition: opacity .8s; z-index: 0; }
+.jhl.fade { opacity: 0; }
 .j-k { color: var(--cm-key); } .j-s { color: var(--cm-str); } .j-n { color: var(--cm-num); } .j-p { color: var(--cm-param); font-weight: 500; }
 .blocked { margin: 12px; padding: 12px; border-radius: var(--r); background: var(--err-soft); color: var(--err); font-weight: 500; }
 .issues { list-style: none; margin: 0; padding: 6px; display: grid; gap: 4px; }
@@ -470,6 +474,7 @@ table.t td.link { cursor: pointer; color: var(--accent); }
         </div>
         <button class="btn sm" type="button" id="btnBlock">+ Block</button>
         <button class="btn sm" type="button" id="btnComment" title="Strg+/ bzw. Cmd+/"># Ein-/Auskommentieren</button>
+        <button class="btn sm" type="button" id="btnShowJson" title="Stelle am Cursor im JSON zeigen – Strg+Alt+J">⇢ Im JSON zeigen</button>
         <button class="btn sm" type="button" id="btnFmtQuery" title="Abfrage am Cursor mehrzeilig bzw. wieder einzeilig – Strg+Alt+F">⇅ Abfrage formatieren</button>
         <button class="btn sm ghost" type="button" id="btnFold">Alles einklappen</button>
         <button class="btn sm ghost" type="button" id="btnUnfold">Ausklappen</button>
@@ -501,9 +506,13 @@ table.t td.link { cursor: pointer; color: var(--accent); }
         <div class="toolbar">
           <button class="btn sm" type="button" id="jsonCopy">Kopieren</button>
           <button class="btn sm" type="button" id="jsonSave">Speichern</button>
+          <input type="search" id="jsonSearch" placeholder="Im JSON suchen" aria-label="Im JSON suchen" autocomplete="off" spellcheck="false" style="width:180px">
+          <span class="kbd" id="jsonCount" aria-live="polite"></span>
+          <button class="btn sm ghost" type="button" id="jsonPrev" title="Vorheriger Treffer (Umschalt+Enter)" aria-label="Vorheriger Treffer">↑</button>
+          <button class="btn sm ghost" type="button" id="jsonNext" title="Nächster Treffer (Enter)" aria-label="Nächster Treffer">↓</button>
           <span class="spacer"></span><span class="kbd" id="jsonSize"></span>
         </div>
-        <div class="scroll"><div id="jsonBlocked" class="blocked" hidden></div><pre class="json" id="jsonOut"></pre></div>
+        <div class="scroll" id="jsonScroll" style="position:relative"><div id="jsonBlocked" class="blocked" hidden></div><div id="jsonHl" class="jhl" hidden></div><pre class="json" id="jsonOut" title="Doppelklick: Stelle im YAML zeigen"></pre></div>
       </div>
 
       <div class="panel" data-panel="check" hidden>
@@ -855,6 +864,7 @@ function initEditor() {
       'Ctrl-Space': function (cm) { openHints(cm, 'manual'); },
       'Ctrl-I': function (cm) { openHints(cm, 'manual'); },
       'Ctrl-Alt-F': function () { formatQueryAtCursor(); }, 'Cmd-Alt-F': function () { formatQueryAtCursor(); },
+      'Ctrl-Alt-J': function () { showInJson(); }, 'Cmd-Alt-J': function () { showInJson(); },
       'Enter': function (cm) { cm.execCommand('newlineAndIndent'); setTimeout(function () { openHints(cm, 'auto'); }, 0); },
       'Ctrl-S': function () { flushSave(); toast('Gespeichert'); }, 'Cmd-S': function () { flushSave(); toast('Gespeichert'); }
     }
@@ -2530,11 +2540,13 @@ function renderLegend() {
 /* JSON */
 function exportName() { return safeName(jobName(S.parsed && S.parsed.fam ? S.parsed.fam.root : S.current)); }
 function jobJson() { return S.parsed && S.parsed.ok && S.parsed.job ? JSON.stringify(S.parsed.job, null, 2) : null; }
+var JM = null;
 function renderJson() {
   var pre = $('#jsonOut'), blk = $('#jsonBlocked');
-  pre.textContent = '';
-  if (!S.parsed) { blk.hidden = true; $('#jsonSize').textContent = ''; return; }
+  pre.textContent = ''; JM = null; jsonMarks = []; $('#jsonHl').hidden = true;
+  if (!S.parsed) { blk.hidden = true; $('#jsonSize').textContent = ''; jsonSearchCount(); return; }
   var txt = jobJson();
+  if (txt) { JM = C.jsonWithMap(S.parsed.job); txt = JM.text; }
   blk.classList.remove('fam');
   if (!txt) {
     blk.hidden = false;
@@ -2559,7 +2571,101 @@ function renderJson() {
   }
   frag.appendChild(document.createTextNode(txt.slice(last)));
   pre.appendChild(frag);
+  applyJsonSearch(true);
 }
+
+/* JSON: Suche, Stelle zeigen, zurück ins YAML */
+var jsonMarks = [], jsonCur = -1;
+function jsonSearchCount() { var c = $('#jsonCount'); if (c) c.textContent = !$('#jsonSearch').value ? '' : jsonMarks.length ? (jsonCur + 1) + ' von ' + jsonMarks.length : 'keine Treffer'; }
+function applyJsonSearch(keep) {
+  var pre = $('#jsonOut'), q = ($('#jsonSearch').value || '').toLowerCase();
+  pre.querySelectorAll('mark').forEach(function (m) { var t = document.createTextNode(m.textContent); m.parentNode.replaceChild(t, m); });
+  pre.normalize();
+  var prev = jsonCur; jsonMarks = []; jsonCur = -1;
+  if (q) {
+    var walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT), nodes = [], n;
+    while ((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var t = node.nodeValue, low = t.toLowerCase(), i = low.indexOf(q), cur = node;
+      var off = 0;
+      while (i >= 0 && jsonMarks.length < 2000) {
+        var mid = cur.splitText(i - off), rest = mid.splitText(q.length);
+        var mk = document.createElement('mark'); mk.textContent = mid.nodeValue; mid.parentNode.replaceChild(mk, mid);
+        jsonMarks.push(mk); cur = rest; off = i + q.length; i = low.indexOf(q, off);
+      }
+    });
+    if (jsonMarks.length) jsonGo(keep && prev >= 0 ? Math.min(prev, jsonMarks.length - 1) : 0, keep);
+  }
+  jsonSearchCount();
+}
+function jsonGo(i, noScroll) {
+  if (!jsonMarks.length) return;
+  if (jsonCur >= 0 && jsonMarks[jsonCur]) jsonMarks[jsonCur].classList.remove('cur');
+  jsonCur = (i + jsonMarks.length) % jsonMarks.length;
+  jsonMarks[jsonCur].classList.add('cur');
+  if (!noScroll) jsonMarks[jsonCur].scrollIntoView({ block: 'center', inline: 'nearest' });
+  jsonSearchCount();
+}
+var jsonSearchTimer = null;
+$('#jsonSearch').addEventListener('input', function () { clearTimeout(jsonSearchTimer); jsonSearchTimer = setTimeout(function () { applyJsonSearch(false); }, 150); });
+$('#jsonSearch').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); jsonGo(jsonCur + (e.shiftKey ? -1 : 1)); } if (e.key === 'Escape') { this.value = ''; applyJsonSearch(false); } });
+$('#jsonNext').addEventListener('click', function () { jsonGo(jsonCur + 1); });
+$('#jsonPrev').addEventListener('click', function () { jsonGo(jsonCur - 1); });
+document.addEventListener('keydown', function (e) {
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f' && $('.panel[data-panel="json"]') && !$('.panel[data-panel="json"]').hidden && $('.tab[data-tab="json"]').getAttribute('aria-selected') === 'true' && !(document.activeElement && document.activeElement.closest && document.activeElement.closest('.CodeMirror'))) {
+    e.preventDefault(); $('#jsonSearch').focus(); $('#jsonSearch').select();
+  }
+});
+var jsonHlTimer = null;
+function jsonHighlightLine(line) {
+  var pre = $('#jsonOut'), hl = $('#jsonHl'), sc = $('#jsonScroll');
+  var cs = getComputedStyle(pre), lh = parseFloat(cs.lineHeight) || 18, top = pre.offsetTop + (parseFloat(cs.paddingTop) || 0) + line * lh;
+  hl.style.top = top + 'px'; hl.style.height = lh + 'px'; hl.hidden = false; hl.classList.remove('fade');
+  sc.scrollTop = Math.max(0, top - sc.clientHeight / 3);
+  clearTimeout(jsonHlTimer); jsonHlTimer = setTimeout(function () { hl.classList.add('fade'); }, 1800);
+}
+function yamlKeyAt(line) {
+  for (var i = line; i >= 0 && i > line - 40; i--) {
+    var l = editor.getLine(i), m = /^\s*(?:-\s+)?([A-Za-z_][\w]*):/.exec(l);
+    if (/^\s*-\s+[A-Z][A-Za-z0-9_]*:/.test(l) || /^\s*-\s+block:/.test(l)) return i === line && m ? null : null;
+    if (m) return m[1];
+  }
+  return null;
+}
+function showInJson() {
+  if (!editor || !S.parsed) return;
+  if (!JM) { toast(S.parsed.ok ? 'Kein JSON vorhanden' : 'Das JSON erscheint erst, wenn das YAML fehlerfrei ist – dann lässt sich die Stelle zeigen'); return; }
+  var ln = editor.getCursor().line, loc = flowLocAt(ln);
+  if (!loc) { activateTab('json'); jsonHighlightLine(0); return; }
+  loc.key = yamlKeyAt(ln);
+  var jl = C.jsonLineFor(JM, S.parsed.job, loc);
+  activateTab('json');
+  if (jl == null) { toast('Stelle im JSON nicht gefunden'); return; }
+  setTimeout(function () { jsonHighlightLine(jl); }, 20);
+}
+$('#btnShowJson').addEventListener('click', showInJson);
+$('#jsonOut').addEventListener('dblclick', function (e) {
+  if (!JM || !S.parsed || !S.parsed.job) return;
+  var pre = this, cs = getComputedStyle(pre), lh = parseFloat(cs.lineHeight) || 18;
+  var line = Math.floor((e.clientY - pre.getBoundingClientRect().top - (parseFloat(cs.paddingTop) || 0)) / lh);
+  var loc = C.locForJsonLine(JM, S.parsed.job, line);
+  if (!loc) { toast('Diese Zeile gehört zu keinem Block'); return; }
+  var fam = S.parsed.fam ? [S.parsed.fam.root].concat(S.parsed.fam.subs) : [S.current], target = null, tline = null;
+  for (var i = 0; i < fam.length && !target; i++) {
+    var id = fam[i], text = id === S.current ? editor.getValue() : S.jobs[id].yaml, ix = C.indexLines(text), l0 = C.lineOf(ix, loc);
+    var b = ix.blocks.filter(function (x) { return x.id === String(loc.block); })[0];
+    if (!b) continue;
+    target = id; tline = l0;
+    if (loc.keys && loc.action !== undefined) {
+      var lines = text.split('\n'), a = b.actions.filter(function (x) { return x.id === String(loc.action); })[0];
+      if (a) { var nextA = b.actions.filter(function (x) { return x.line > a.line; })[0], endL = nextA ? nextA.line : Math.min(lines.length, a.line + 200);
+        for (var k = a.line; k < endL; k++) { var mm = /^\s*(?:-\s+)?([A-Za-z_]\w*):/.exec(lines[k]); if (mm && loc.keys.indexOf(mm[1]) >= 0) { tline = k; break; } } }
+    }
+  }
+  if (target == null) { toast('Block „' + loc.block + '“ im YAML nicht gefunden'); return; }
+  function go() { editor.setCursor({ line: tline, ch: 0 }); editor.scrollIntoView({ line: tline, ch: 0 }, 120); editor.focus(); }
+  if (target !== S.current) { selectJob(target); setTimeout(go, 60); } else go();
+});
 
 /* Checks */
 function renderCheck() {

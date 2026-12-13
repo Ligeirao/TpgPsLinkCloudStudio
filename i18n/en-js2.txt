@@ -659,3 +659,18 @@ Das Secret liegt nur im SecretStorage von VS Code (Windows-Anmeldeinformationen 
 Anmeldung|Sign-in
 “ ist nicht im Snapshot und lässt sich ohne Tabellenverzeichnis nicht sicher zuordnen (Entitätsmengen heißen nicht immer regelmäßig im Plural). Im Mandanten-Dialog „Metadaten direkt laden…“ ausführen oder die Tabelle dort auswählen.|” is not in the snapshot and cannot be matched reliably without the table directory (entity set names are not always regular plurals). Run “Load metadata directly…” in the client dialog or select the table there.
 “ ist nicht im Snapshot und lässt sich ohne Tabellenverzeichnis nicht sicher zuordnen. Im Mandanten-Dialog „Metadaten direkt laden…“ ausführen.|” is not in the snapshot and cannot be matched reliably without the table directory. Run “Load metadata directly…” in the client dialog.
+Im JSON suchen|Search in JSON
+Vorheriger Treffer (Umschalt+Enter)|Previous match (Shift+Enter)
+Vorheriger Treffer|Previous match
+Nächster Treffer (Enter)|Next match (Enter)
+Nächster Treffer|Next match
+Doppelklick: Stelle im YAML zeigen|Double-click: show the place in the YAML
+Stelle am Cursor im JSON zeigen – Strg+Alt+J|Show the place at the cursor in the JSON – Ctrl+Alt+J
+⇢ Im JSON zeigen|⇢ Show in JSON
+ von | of 
+keine Treffer|no matches
+Kein JSON vorhanden|No JSON available
+Das JSON erscheint erst, wenn das YAML fehlerfrei ist – dann lässt sich die Stelle zeigen|The JSON appears only once the YAML has no errors – then the place can be shown
+Stelle im JSON nicht gefunden|Place not found in the JSON
+Diese Zeile gehört zu keinem Block|This line belongs to no block
+“ im YAML nicht gefunden|” not found in the YAML

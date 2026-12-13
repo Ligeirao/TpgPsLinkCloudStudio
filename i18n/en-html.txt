@@ -96,3 +96,11 @@ Abfrage am Cursor mehrzeilig bzw. wieder einzeilig – Strg+Alt+F|Query at the c
 Ganzen Job mit echten Lesezugriffen simulieren – schreibt nichts|Simulate the whole job with real reads – writes nothing
 Blöcke auslagern…|Move blocks out…
 Ausgewählte Blöcke samt Kommentaren in einen neuen oder bestehenden Subjob verschieben|Move selected blocks with their comments into a new or existing sub job
+Im JSON suchen|Search in JSON
+Vorheriger Treffer (Umschalt+Enter)|Previous match (Shift+Enter)
+Vorheriger Treffer|Previous match
+Nächster Treffer (Enter)|Next match (Enter)
+Nächster Treffer|Next match
+Doppelklick: Stelle im YAML zeigen|Double-click: show the place in the YAML
+Stelle am Cursor im JSON zeigen – Strg+Alt+J|Show the place at the cursor in the JSON – Ctrl+Alt+J
+⇢ Im JSON zeigen|⇢ Show in JSON

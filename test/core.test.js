@@ -182,3 +182,15 @@ test('placeSnippet: KI-Abschnitt zielgenau einsetzen, Kommentare bleiben', () =>
   assert.deepStrictEqual(C.parseTarget('**Insert:** as new block after A'), { op: 'block', after: 'A' });
   assert.match(C.placeSnippet(t, C.parseTarget('Einfügen: in Block X nach S1'), snip).error, /gibt es in diesem Dokument nicht/);
 });
+
+test('JSON-Zuordnung: gleiche Ausgabe wie JSON.stringify, YAML-Stelle ↔ JSON-Zeile', () => {
+  const C = require('../src/core.js');
+  const job = { metadata: { id: 1, name: 'x', parameters: [] }, blocks: [{ id: 'A', actions: ['SetParameter', { id: 'S1', input: { value: '1' }, output: { result: { targetParameter: '@x' } } }, 'ExecuteBlock', { id: 'E', input: { blockId: 'B' } }] }, { id: 'B', actions: [] }] };
+  const jm = C.jsonWithMap(job);
+  assert.strictEqual(jm.text, JSON.stringify(job, null, 2));
+  const L = jm.text.split('\n');
+  assert.match(L[C.jsonLineFor(jm, job, { block: 'A', action: 'S1', key: 'into' })], /"targetParameter": "@x"/);
+  assert.match(L[C.jsonLineFor(jm, job, { block: 'A', action: 'E', key: 'run' })], /"blockId": "B"/);
+  const back = C.locForJsonLine(jm, job, C.jsonLineFor(jm, job, { block: 'A', action: 'E', key: 'run' }));
+  assert.deepStrictEqual([back.block, back.action, back.keys.includes('run')], ['A', 'E', true]);
+});
