@@ -194,3 +194,12 @@ test('JSON-Zuordnung: gleiche Ausgabe wie JSON.stringify, YAML-Stelle ↔ JSON-Z
   const back = C.locForJsonLine(jm, job, C.jsonLineFor(jm, job, { block: 'A', action: 'E', key: 'run' }));
   assert.deepStrictEqual([back.block, back.action, back.keys.includes('run')], ['A', 'E', true]);
 });
+
+test('AnalyzeDifferences: Ausgaben werden immer im YAML gezeigt', () => {
+  const C = require('../src/core.js');
+  const out = {}; ['duplicates', 'operations', 'mappings', 'mappedOperations'].forEach((k) => { out[k] = { targetParameter: '@' + k }; });
+  const job = { metadata: { id: '00000000-0000-0000-0000-000000000001', name: 't', parameters: [] }, blocks: [{ id: 'b', actions: ['AnalyzeDifferences', { id: 'd', input: { left: '@L', right: '@R', match: '_left.a = _right.a', mapCases: [{ condition: '_isCreate', mappings: [{ rightColumnName: 'x', valueExpression: '_left.x' }] }] }, output: out }] }] };
+  const y = C.jsonToYaml(job); const yaml = typeof y === 'string' ? y : y.yaml;
+  require('node:assert').match(yaml, /into:\n\s+duplicates: "?@duplicates"?\n\s+operations: "?@operations"?\n\s+mappings: "?@mappings"?\n\s+mappedOperations: "?@mappedOperations"?/);
+  const back = C.yamlToJob(yaml); require('node:assert').deepStrictEqual(back.job.blocks[0].actions[1].output, out);
+});

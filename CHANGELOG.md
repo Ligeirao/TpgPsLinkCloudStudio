@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.34.1 – 2026-12-14
+
+- AnalyzeDifferences zeigt im YAML jetzt immer alle vier Ausgabetabellen unter `into:` (`duplicates`, `operations`, `mappings`, `mappedOperations`), auch wenn sie auf die Standardnamen `@duplicates` usw. zeigen. Bisher wurden sie in diesem Fall ausgeblendet. Die Vorlage für eine neue AnalyzeDifferences-Action enthält sie ebenfalls. Das JSON ändert sich nicht.
+
 ## 1.34.0 – 2026-12-14
 
 - Neu: Regeltabelle für den Workgroup-Verifier („Prüfung“ → **Regeln…**). Jede Meldung lässt sich pro Code abschalten oder auf Fehler, Warnung oder Hinweis umstufen. Das gilt für die Prüfung im Studio und für die Selbstprüfung des KI-Assistenten.

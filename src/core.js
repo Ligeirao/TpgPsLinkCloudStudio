@@ -886,8 +886,7 @@
         m.left = i.left; m.right = i.right; m.match = i.match;
         if (hasDup(conds) || conds.some(function (n) { return /^\d+$/.test(n); })) m.cases = i.mapCases.map(function (c) { return { condition: c.condition, mappings: mapOf(c) }; });
         else { m.cases = {}; i.mapCases.forEach(function (c) { m.cases[c.condition] = mapOf(c); }); }
-        var allDefault = DIFF_OUT.every(function (k) { return o[k].targetParameter === '@' + k; });
-        if (!allDefault) { m.into = {}; DIFF_OUT.forEach(function (k) { m.into[k] = o[k].targetParameter; }); }
+        m.into = {}; DIFF_OUT.forEach(function (k) { m.into[k] = o[k].targetParameter; });
         return m;
       }
       case 'MaintainOData': {
@@ -1137,7 +1136,7 @@
     If: ['- If: IF_Pruefung', '  condition: (SELECT COUNT(*) FROM operations) > 0', '  then: blockWennJa', '  else: blockSonst'],
     For: ['- For: FOR_Schleife', '  from: 1', '  to: 10', '  step: 1', '  var: "@i"', '  do: blockSchleife'],
     ExecuteSapRfc: ['- ExecuteSapRfc: RFC_Aufruf', '  system: SAP', '  calls:', '    - name: BAPI_NAME', '      params:', '        IV_PARAM: "\'Wert\'"', '  into:', '    ET_RESULT: "@SapErgebnis"'],
-    AnalyzeDifferences: ['- AnalyzeDifferences: DIFF_Abgleich', '  left: "@Quelle"', '  right: "@Ziel"', '  match: _right.schluessel = _left.schluessel', '  cases:', '    _isCreate:', '      spalte: _left.spalte', '    _isUpdate:', '      spalte: _left.spalte', '  # into: duplicates/operations/mappings/mappedOperations (Standard: @gleicherName)'],
+    AnalyzeDifferences: ['- AnalyzeDifferences: DIFF_Abgleich', '  left: "@Quelle"', '  right: "@Ziel"', '  match: _right.schluessel = _left.schluessel', '  cases:', '    _isCreate:', '      spalte: _left.spalte', '    _isUpdate:', '      spalte: _left.spalte', '  into:', '    duplicates: "@duplicates"', '    operations: "@operations"', '    mappings: "@mappings"', '    mappedOperations: "@mappedOperations"'],
     MaintainOData: ['- MaintainOData: MAINTAIN_Ziel', '  system: PPP', '  entities:', '    - entity: tpg_projects', '      keys: [tpg_projectid]', '      operations: "@operations"', '      mappings: "@mappings"', '      relations:', '        ownerid: "\'systemusers(\' + TO_STRING(_entity.ownerid) + \')\'"', '  into: "@MaintainResult"'],
     SendMail: ['- SendMail: MAIL_Info', '  to: "\'name@firma.ch\'"', '  subject: "\'Betreff\'"', '  body: "Text @(SELECT COUNT(*) FROM MaintainResult)@"'],
     Block: ['- block: neuerBlock', '  actions:', '    - Query: Q_Start', '      query: SELECT 1 AS x', '      into: "@Start"']
