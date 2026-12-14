@@ -385,7 +385,7 @@
               if (!ct || /^null$/i.test(lit)) continue;
               var lt = /^'/.test(lit) ? 'Text' : /^[0-9a-f]{8}-/i.test(lit) ? 'Guid' : /^(true|false)$/i.test(lit) ? 'Ja/Nein' : 'Zahl';
               if (ct === 'Datum' && lt === 'Text') lt = 'Datum';
-              if (ct === 'Guid' && lt === 'Text') { add('warn', 'Typvergleich (filter): „' + fm[1] + '“ ist eine Guid, der Wert steht aber als Text in Anführungszeichen. In OData werden Guids ohne Anführungszeichen geschrieben.', blk.id, aid, fm[1]); continue; }
+              if (ct === 'Guid' && lt === 'Text') continue; // Guid als Text in Anführungszeichen ist im OData-Filter von PSLink erlaubt
               if (ct === 'Datum' || ct === lt) continue;
               add('warn', 'Typvergleich (filter): „' + fm[1] + '“ (' + ct + ') wird mit ' + lit + ' (' + lt + ') verglichen.', blk.id, aid, fm[1]);
             }

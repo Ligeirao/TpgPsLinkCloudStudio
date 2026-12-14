@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.33.1 – 2026-12-14
+
+- Keine Warnung mehr, wenn im OData-Filter einer QueryOData eine Guid-Spalte mit einem Wert in Anführungszeichen verglichen wird (`tpg_projectid eq '…'`). Das ist im OData-Filter von PSLink erlaubt. Die übrigen Typvergleiche im Filter und in NQuery (WHERE, JOIN, match) bleiben.
+
 ## 1.33.0 – 2026-12-13
 
 - **Suche im JSON:** Suchfeld im JSON-Tab (auch Strg+F, wenn der Tab aktiv ist). Treffer werden markiert und gezählt; Enter / Umschalt+Enter springt zum nächsten bzw. vorherigen.

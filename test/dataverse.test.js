@@ -144,3 +144,9 @@ test('Teil-Snapshot ohne Verzeichnis: unregelmäßiger Plural ist kein Fehler', 
   const msgs = D.checkJob(job, { PPP: s }).map((x) => x.level + ' ' + x.msg);
   assert.ok(!msgs.some((m) => /^error/.test(m)), JSON.stringify(msgs));
 });
+
+test('OData-Filter: Guid als Text in Anführungszeichen ist erlaubt (keine Warnung)', () => {
+  const job = { blocks: [{ id: 'A', actions: ['QueryOData', { id: 'Q', input: { systemLink: 'PPP', entity: 'tpg_projects', select: 'tpg_projectid', filter: "'tpg_projectid eq ''6f2b1a3c-1111-4a6e-9b2b-0d3c8e3b9a11'''" }, output: { result: { targetParameter: '@T' } } }] }] };
+  const msgs = D.checkJob(job, { PPP: snap() }).map((x) => x.level + ' ' + x.msg);
+  assert.ok(!msgs.some((m) => /Typvergleich \(filter\)/.test(m)), JSON.stringify(msgs));
+});
