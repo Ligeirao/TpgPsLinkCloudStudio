@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.34.2 – 2026-12-14
+
+- Autovervollständigung unter `into:` einer AnalyzeDifferences: Das Studio schlägt die vier Ausgaben `duplicates`, `operations`, `mappings` und `mappedOperations` vor (nur die noch fehlenden), als Wert jeweils den Standardparameter und die Parameter des Jobs.
+
 ## 1.34.1 – 2026-12-14
 
 - AnalyzeDifferences zeigt im YAML jetzt immer alle vier Ausgabetabellen unter `into:` (`duplicates`, `operations`, `mappings`, `mappedOperations`), auch wenn sie auf die Standardnamen `@duplicates` usw. zeigen. Bisher wurden sie in diesem Fall ausgeblendet. Die Vorlage für eine neue AnalyzeDifferences-Action enthält sie ebenfalls. Das JSON ändert sich nicht.

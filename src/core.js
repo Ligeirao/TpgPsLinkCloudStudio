@@ -1215,7 +1215,7 @@
       F('into', 0, 'Ausgaben: Name: "@Parameter"', ['into:', '  |: "@"'])],
     AnalyzeDifferences: [F('left', 1, 'Soll (Quelle)', 'param'), F('right', 1, 'Ist (Ziel)', 'param'), F('match', 1, 'Zuordnung _left/_right'),
       F('cases', 1, 'Mappings je Fall', ['cases:', '  _isCreate:', '    |: _left.', '  _isUpdate:', '    : _left.']),
-      F('into', 0, 'Ausgaben umbenennen (Standard: @duplicates, @operations, @mappings, @mappedOperations)', ['into:', '  duplicates: "@duplicates"', '  operations: "@operations"', '  mappings: "@mappings"', '  mappedOperations: "@mappedOperations"'])],
+      F('into', 0, 'Ausgabetabellen: duplicates, operations, mappings, mappedOperations', ['into:', '  duplicates: "@duplicates"', '  operations: "@operations"', '  mappings: "@mappings"', '  mappedOperations: "@mappedOperations"'])],
     MaintainOData: [F('system', 1, 'systemLink, z. B. PPP'), F('entities', 1, 'Zu schreibende Entitäten',
       ['entities:', '  - entity: |', '    keys: []', '    operations: "@operations"', '    mappings: "@mappings"']), F('into', 1, 'Ergebnisparameter', 'param')],
     SendMail: [F('to', 1, 'Empfänger (Textliteral)', ['to: "\'|\'"']), F('subject', 1, 'Betreff (Textliteral)', ['subject: "\'|\'"']), F('body', 1, 'Text; @( NQuery )@ bettet Ergebnisse ein')],
@@ -1356,6 +1356,10 @@
         var km = /^\s*([A-Za-z_]\w*)\s*:\s*(#.*)?$/.exec(pl);
         if (km && km[1] === 'job' && pInd === 0) list = FIELDS.$job;
         else if (km && km[1] === 'cases') list = FIELDS.$cases;
+        else if (km && km[1] === 'into') {
+          var ip = parentLine(lines, p, pInd), im = ip >= 0 ? /^(\s*)-\s+([A-Z][A-Za-z0-9_]*)\s*:/.exec(lines[ip]) : null;
+          if (im && im[2] === 'AnalyzeDifferences') list = DIFF_OUT.map(function (k) { return { key: k, req: 0, desc: 'Ausgabetabelle (Standard: @' + k + ')', t: [k + ': "@' + k + '|"'] }; });
+        }
         else if (km && (km[1] === 'input' || km[1] === 'output')) {
           var ap = parentLine(lines, p, pInd), am = ap >= 0 ? /^(\s*)-\s+([A-Z][A-Za-z0-9_]*)\s*:/.exec(lines[ap]) : null;
           var cc = am && ctx.catalog && ctx.catalog[am[2]];
@@ -1379,9 +1383,9 @@
       var key = m[2], val = m[4], q = m[3], fromV = before.length - val.length - q.length;
       var opts = null, kind = 'value';
       if (['run', 'then', 'else', 'do'].indexOf(key) >= 0) { opts = (ctx.blocks || []).map(function (b) { return { v: /^[\w-]+$/.test(b) && !/^\d+$/.test(b) ? b : '"' + b + '"', label: b, detail: 'Block' }; }); kind = 'block'; }
-      else if (['into', 'left', 'right', 'operations', 'mappings', 'var'].indexOf(key) >= 0 || val[0] === '@') {
+      else if (['into', 'left', 'right', 'operations', 'mappings', 'duplicates', 'mappedOperations', 'var'].indexOf(key) >= 0 || val[0] === '@') {
         opts = (ctx.params || []).map(function (p) { return { v: '"@' + p + '"', label: '@' + p, detail: 'Parameter' }; });
-        if (key === 'operations' || key === 'mappings') opts.unshift({ v: '"@' + key + '"', label: '@' + key, detail: 'Standardausgabe von AnalyzeDifferences' });
+        if (DIFF_OUT.indexOf(key) >= 0) opts.unshift({ v: '"@' + key + '"', label: '@' + key, detail: 'Standardausgabe von AnalyzeDifferences' });
         kind = 'param';
       }
       else if (key === 'system') opts = (ctx.systems && ctx.systems.length ? ctx.systems : ['PPP', 'SAP']).map(function (s) { return { v: s, label: s, detail: 'systemLink' }; });

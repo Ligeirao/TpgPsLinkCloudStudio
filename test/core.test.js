@@ -203,3 +203,10 @@ test('AnalyzeDifferences: Ausgaben werden immer im YAML gezeigt', () => {
   require('node:assert').match(yaml, /into:\n\s+duplicates: "?@duplicates"?\n\s+operations: "?@operations"?\n\s+mappings: "?@mappings"?\n\s+mappedOperations: "?@mappedOperations"?/);
   const back = C.yamlToJob(yaml); require('node:assert').deepStrictEqual(back.job.blocks[0].actions[1].output, out);
 });
+
+test('AnalyzeDifferences: into-Ausgaben werden vorgeschlagen', () => {
+  const C = require('../src/core.js');
+  const L = ['job:', '  name: t', 'blocks:', '  - id: b', '    actions:', '      - AnalyzeDifferences: d', '        into:', '          duplicates: "@duplicates"', '          '];
+  const r = C.complete(L.join('\n'), L.length - 1, 10);
+  require('node:assert').deepStrictEqual(r.items.map((i) => i.label), ['operations', 'mappings', 'mappedOperations']);
+});
