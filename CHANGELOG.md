@@ -2,6 +2,12 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.34.0 – 2026-12-14
+
+- Neu: Regeltabelle für den Workgroup-Verifier („Prüfung“ → **Regeln…**). Jede Meldung lässt sich pro Code abschalten oder auf Fehler, Warnung oder Hinweis umstufen. Das gilt für die Prüfung im Studio und für die Selbstprüfung des KI-Assistenten.
+- Die Tabelle kennt alle Codes des eingebauten Workgroup-Standards. Kommen nach einem Update neue Codes dazu, sind sie als „neu“ markiert und standardmäßig aktiv. Entfallene Codes werden angezeigt. Eigene Einstellungen bleiben erhalten.
+- Export und Import als JSON, um die Tabelle im Team zu teilen. Angepasste Meldungen tragen den Zusatz „(Stufe angepasst)“.
+
 ## 1.33.1 – 2026-12-14
 
 - Keine Warnung mehr, wenn im OData-Filter einer QueryOData eine Guid-Spalte mit einem Wert in Anführungszeichen verglichen wird (`tpg_projectid eq '…'`). Das ist im OData-Filter von PSLink erlaubt. Die übrigen Typvergleiche im Filter und in NQuery (WHERE, JOIN, match) bleiben.

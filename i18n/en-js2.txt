@@ -674,3 +674,32 @@ Das JSON erscheint erst, wenn das YAML fehlerfrei ist – dann lässt sich die S
 Stelle im JSON nicht gefunden|Place not found in the JSON
 Diese Zeile gehört zu keinem Block|This line belongs to no block
 “ im YAML nicht gefunden|” not found in the YAML
+Fehler|Error
+Warnung|Warning
+Hinweis|Note
+ (Stufe angepasst)| (level adjusted)
+Gilt für dieses Studio (alle Mandanten und Jobs). Abgeschaltete Meldungen erscheinen nicht mehr, herabgestufte mit der gewählten Stufe. Die Prüflogik selbst bleibt die des Workgroup-Standards. Mit Export/Import lässt sich die Tabelle im Team teilen.|Applies to this studio (all tenants and jobs). Disabled messages no longer appear; downgraded ones show with the chosen level. The checking logic itself stays that of the workgroup standard. Use export/import to share the table with your team.
+Neu seit dem letzten Bestätigen: |New since last confirmed: 
+Nicht mehr im Workgroup-Standard: |No longer in the workgroup standard: 
+Code filtern …|Filter codes …
+Filter|Filter
+Aktiv|Active
+Code|Code
+WG-Stufe|WG level
+Eigene Stufe|Own level
+Standard|Default
+ neu| new
+Regeltabelle gespeichert|Rule table saved
+Regeln importiert|rules imported
+Datei ist keine Regeltabelle|File is not a rule table
+Workgroup-Regeln|Workgroup rules
+ Meldungscodes · | message codes · 
+ angepasst| adjusted
+Abbrechen|Cancel
+Zurücksetzen|Reset
+Importieren…|Import…
+Exportieren|Export
+Speichern|Save
+Regeln…|Rules…
+ neu| new
+Workgroup-Meldungen pro Code abschalten oder herabstufen|Disable or downgrade workgroup messages per code

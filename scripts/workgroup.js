@@ -65,9 +65,12 @@ function build() {
   const ver = (/^##\s*\[?v?([0-9][^\]\s]*)/m.exec(chg) || [])[1] || '';
   let extVer = '';
   try { extVer = JSON.parse(fs.readFileSync(path.join(dir, 'vscode-extension', 'package.json'), 'utf8')).version || ''; } catch (e) { /* optional */ }
+  // Meldungscodes des Verifiers (für die Regeltabelle im Studio)
+  const codes = new Set();
+  (function w(d) { fs.readdirSync(d).forEach((f) => { const q = path.join(d, f); if (fs.statSync(q).isDirectory()) { if (f !== 'catalog') w(q); } else if (/\.ts$/.test(f)) { const t = fs.readFileSync(q, 'utf8'); let m; const re = /["'`]((?:ACTION|BLOCK|CLIENT|HEAP|HEAPFLOW|JOB|JSON|MAINTAIN|METADATA|MSP|NQ|OUTPUT|REQUIRES|TYPE|UNKNOWN)_[A-Z0-9_]+)["'`]/g; while ((m = re.exec(t))) codes.add(m[1]); } }); })(path.join(dir, 'src'));
   const info = { version: extVer || ver, examples: jobs.length, builtAt: new Date().toISOString().slice(0, 10) };
-  const data = JSON.stringify({ catalog, docs, info, functions, types, fnTypes, aggregates }).replace(/</g, '\\u003c');
-  const script = bundle + '\n;(function(){var d=' + data + ';PSWorkgroup.catalog=d.catalog;PSWorkgroup.docs=d.docs;PSWorkgroup.info=d.info;PSWorkgroup.functions=d.functions;PSWorkgroup.types=d.types;PSWorkgroup.fnTypes=d.fnTypes;PSWorkgroup.aggregates=d.aggregates;})();';
+  const data = JSON.stringify({ catalog, docs, info, functions, types, fnTypes, aggregates, codes: Array.from(codes).sort() }).replace(/</g, '\\u003c');
+  const script = bundle + '\n;(function(){var d=' + data + ';PSWorkgroup.catalog=d.catalog;PSWorkgroup.docs=d.docs;PSWorkgroup.info=d.info;PSWorkgroup.functions=d.functions;PSWorkgroup.types=d.types;PSWorkgroup.fnTypes=d.fnTypes;PSWorkgroup.aggregates=d.aggregates;PSWorkgroup.codes=d.codes;})();';
   return { script: script.replace(/<\/script/gi, '<\\/script'), info };
 }
 

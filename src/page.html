@@ -247,6 +247,9 @@ pre.json mark.cur { background: #f5a524; outline: 1px solid #b86e00; }
 .srcb.src-ref { background: #f3ecdf; color: #6b4b12; }
 .wgdocs { border: 1px solid var(--line, #e3e7ea); border-radius: 6px; padding: 6px 10px 8px; display: grid; gap: 4px; }
 .wgdocs legend { font-size: 12px; color: var(--muted, #5b6770); padding: 0 4px; }
+.wgrules { border-collapse: collapse; width: 100%; margin-top: 8px; }
+.wgrules th, .wgrules td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }
+.wgrules tr.off td:not(:first-child) { opacity: .5; text-decoration: line-through; }
 .wgbar { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 8px 10px 2px; }
 .issue.error .lv { color: var(--err); } .issue.warn .lv { color: var(--warn); } .issue.info .lv { color: var(--muted); }
 .issue .lnno { color: var(--faint); font: 11px var(--f-mono); }
@@ -1037,16 +1040,78 @@ function wgLoc(job, p, lines) {
   return loc;
 }
 var WG_INFO_CODES = { HEAP_UNUSED: 1 };
+/* Regeltabelle: Workgroup-Meldungen pro Code abschalten oder herabstufen */
+var LS_WGRULES = 'pslink-studio-wg-rules', WG_LEVELS = { error: 'Fehler', warn: 'Warnung', info: 'Hinweis' };
+function wgRulesGet() {
+  var o; try { o = JSON.parse(lsGet(LS_WGRULES) || '{}'); } catch (e) { o = {}; }
+  o.rules = o.rules || {}; o.seen = o.seen || {};
+  if (!o.known && WG && WG.codes) { o.known = WG.codes.slice(); lsSet(LS_WGRULES, JSON.stringify(o)); }
+  return o;
+}
+function wgRulesSet(o) { lsSet(LS_WGRULES, JSON.stringify(o)); wgCache.src = null; }
+function wgDefaultLevel(d) { return d.severity === 'error' ? 'error' : WG_INFO_CODES[d.code] ? 'info' : 'warn'; }
+/** Stufe nach Regeltabelle; null = abgeschaltet. Merkt sich die Original-Stufe für die Tabelle. */
+function wgRuleLevel(d, rs) {
+  var lv = wgDefaultLevel(d);
+  if (rs && rs.seen[d.code] !== lv) { rs.seen[d.code] = lv; rs._dirty = true; }
+  var r = rs && rs.rules[d.code];
+  if (r && r.off) return null;
+  return r && WG_LEVELS[r.level] ? r.level : lv;
+}
+function wgAllCodes(rs) {
+  var set = {}; ((WG && WG.codes) || []).forEach(function (c) { set[c] = 1; });
+  Object.keys(rs.seen).concat(Object.keys(rs.rules)).forEach(function (c) { set[c] = 1; });
+  return Object.keys(set).sort();
+}
+function wgNewCodes(rs) { return rs.known ? wgAllCodes(rs).filter(function (c) { return rs.known.indexOf(c) < 0; }) : []; }
+function openWgRules() {
+  var rs = wgRulesGet(), codes = wgAllCodes(rs), fresh = wgNewCodes(rs), gone = (rs.known || []).filter(function (c) { return codes.indexOf(c) < 0; });
+  var wrap = el('div', { cls: 'sim' });
+  wrap.appendChild(el('div', { cls: 'banner', text: 'Gilt für dieses Studio (alle Mandanten und Jobs). Abgeschaltete Meldungen erscheinen nicht mehr, herabgestufte mit der gewählten Stufe. Die Prüflogik selbst bleibt die des Workgroup-Standards. Mit Export/Import lässt sich die Tabelle im Team teilen.' }));
+  if (fresh.length) wrap.appendChild(el('div', { cls: 'banner', text: 'Neu seit dem letzten Bestätigen: ' + fresh.join(', ') }));
+  if (gone.length) wrap.appendChild(el('div', { cls: 'banner err', text: 'Nicht mehr im Workgroup-Standard: ' + gone.join(', ') }));
+  var flt = el('input', { type: 'text', id: 'wgrFilter', placeholder: 'Code filtern …', spellcheck: 'false' });
+  wrap.appendChild(el('label', { for: 'wgrFilter' }, ['Filter', flt]));
+  var tbl = el('table', { cls: 'wgrules' }), tb = el('tbody');
+  tbl.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: 'Aktiv' }), el('th', { text: 'Code' }), el('th', { text: 'WG-Stufe' }), el('th', { text: 'Eigene Stufe' })])]));
+  tbl.appendChild(tb);
+  codes.forEach(function (c) {
+    var r = rs.rules[c] || {}, cb = el('input', { type: 'checkbox', 'aria-label': c + ' aktiv' }); cb.checked = !r.off;
+    var sel = el('select', { 'aria-label': c + ' Stufe' });
+    [['', 'Standard']].concat(Object.keys(WG_LEVELS).map(function (k) { return [k, WG_LEVELS[k]]; })).forEach(function (o) { var op = el('option', { value: o[0], text: o[1] }); if ((r.level || '') === o[0]) op.selected = true; sel.appendChild(op); });
+    function upd() { var x = {}; if (!cb.checked) x.off = true; if (sel.value) x.level = sel.value; if (x.off || x.level) rs.rules[c] = x; else delete rs.rules[c]; tr.classList.toggle('off', !cb.checked); }
+    cb.addEventListener('change', upd); sel.addEventListener('change', upd);
+    var tr = el('tr', { 'data-code': c }, [el('td', {}, [cb]), el('td', {}, [el('code', { text: c }), fresh.indexOf(c) >= 0 ? el('span', { cls: 'badge', text: ' neu' }) : '']), el('td', { text: WG_LEVELS[rs.seen[c]] || '–' }), el('td', {}, [sel])]);
+    if (r.off) tr.classList.add('off');
+    tb.appendChild(tr);
+  });
+  flt.addEventListener('input', function () { var q = flt.value.trim().toUpperCase(); Array.prototype.forEach.call(tb.children, function (tr) { tr.hidden = !!q && tr.getAttribute('data-code').indexOf(q) < 0; }); });
+  wrap.appendChild(el('div', { style: 'overflow-x:auto' }, [tbl]));
+  function apply() { rs.known = wgAllCodes(rs); delete rs._dirty; wgRulesSet(rs); closeModal(); reparse(); toast('Regeltabelle gespeichert'); }
+  function exp() { save('pslink-verifier-rules.json', JSON.stringify({ wgVersion: WG && WG.info && WG.info.version || '', rules: rs.rules }, null, 2)); }
+  function imp() {
+    var inp = el('input', { type: 'file', accept: '.json', hidden: 'hidden' }); document.body.appendChild(inp);
+    inp.addEventListener('change', function () { var f = inp.files[0]; inp.remove(); if (!f) return; f.text().then(function (t) {
+      try { var o = JSON.parse(t), n = 0; Object.keys(o.rules || {}).forEach(function (c) { if (/^[A-Z][A-Z0-9_]+$/.test(c)) { var r = o.rules[c] || {}, x = {}; if (r.off) x.off = true; if (WG_LEVELS[r.level]) x.level = r.level; rs.rules[c] = x; n++; } }); rs.known = wgAllCodes(rs); wgRulesSet(rs); closeModal(); reparse(); toast(n + ' Regeln importiert'); }
+      catch (e) { toast('Datei ist keine Regeltabelle'); }
+    }); });
+    inp.click();
+  }
+  function reset() { rs.rules = {}; apply(); }
+  showModal('Workgroup-Regeln', codes.length + ' Meldungscodes · ' + Object.keys(rs.rules).length + ' angepasst', wrap, [['Abbrechen', closeModal], ['Zurücksetzen', reset], ['Importieren…', imp], ['Exportieren', exp], ['Speichern', apply]]);
+  $('#modal .modal').classList.add('wide');
+}
 function wgIssues(job, lines) {
   if (!wgOn() || !job) return [];
-  var r = wgVerify(job), refc = refCatalog().cat;
-  var out = r.diagnostics.map(function (d) {
-    var loc = wgLoc(job, d.path, lines);
-    var level = d.severity === 'error' ? 'error' : 'warn', msg = d.message;
-    if (WG_INFO_CODES[d.code]) level = 'info';
-    if (d.code === 'ACTION_UNKNOWN' && loc.type && refc[loc.type]) { level = 'warn'; msg += ' – kommt in Referenzjobs vor, ist aber (noch) nicht im Workgroup-Standard.'; }
-    return Object.assign({ level: level, msg: msg, src: 'wg', code: d.code }, loc);
+  var r = wgVerify(job), refc = refCatalog().cat, rs = wgRulesGet(), out = [];
+  r.diagnostics.forEach(function (d) {
+    var level = wgRuleLevel(d, rs); if (!level) return;
+    var loc = wgLoc(job, d.path, lines), msg = d.message;
+    if (level !== wgDefaultLevel(d)) msg += ' (Stufe angepasst)';
+    if (d.code === 'ACTION_UNKNOWN' && loc.type && refc[loc.type] && level === 'error') { level = 'warn'; msg += ' – kommt in Referenzjobs vor, ist aber (noch) nicht im Workgroup-Standard.'; }
+    out.push(Object.assign({ level: level, msg: msg, src: 'wg', code: d.code }, loc));
   });
+  if (rs._dirty) { delete rs._dirty; lsSet(LS_WGRULES, JSON.stringify(rs)); }
   if (r.crash) out.push({ level: 'info', msg: 'Workgroup-Prüfung abgebrochen: ' + r.crash, src: 'wg', line: 1 });
   return out;
 }
@@ -2701,6 +2766,9 @@ function wgBar() {
   cb.addEventListener('change', function () { lsSet(LS_WG, cb.checked ? 'on' : 'off'); wgCache.src = null; reparse(); });
   var rc = refCatalog();
   bar.appendChild(el('label', { cls: 'check', for: 'chkWg' }, [cb, ' Workgroup-Verifier ' + (WG.info && WG.info.version ? 'v' + WG.info.version : '') + ' (' + Object.keys(WG_ACTIONS).length + ' Actions)']));
+  var rs = wgRulesGet(), nAdj = Object.keys(rs.rules).length, nNew = wgNewCodes(rs).length;
+  var rb = el('button', { cls: 'btn sm', type: 'button', text: 'Regeln…' + (nAdj ? ' (' + nAdj + ' angepasst)' : '') + (nNew ? ' · ' + nNew + ' neu' : ''), title: 'Workgroup-Meldungen pro Code abschalten oder herabstufen' });
+  rb.addEventListener('click', openWgRules); bar.appendChild(rb);
   bar.appendChild(el('span', { cls: 'note', text: rc.n ? 'Gelernt aus ' + rc.n + (rc.n === 1 ? ' Referenzjob' : ' Referenzjobs') + ': ' + Object.keys(rc.cat).length + (Object.keys(rc.cat).length === 1 ? ' Action-Typ' : ' Action-Typen') : 'Keine Referenzjobs – Actions werden nur aus dem Standard vorgeschlagen.' }));
   return bar;
 }
@@ -3459,7 +3527,7 @@ function verifyToolFor(am) {
           if (rb.blocks) job = { metadata: base ? base.metadata : { id: '00000000-0000-0000-0000-000000000000', name: 'Vorschlag' }, blocks: (base ? base.blocks : []).concat(rb.blocks) };
         } else { var r = C.yamlToJob(y); studio = r.issues; job = r.job; }
         var errs = studio.filter(function (i) { return i.level === 'error'; }).map(function (i) { return i.msg; });
-        var diags = job && !errs.length ? wgVerify(job).diagnostics.filter(function (d) { return d.code !== 'HEAP_UNUSED'; }).map(function (d) { var l = wgLoc(job, d.path); return { severity: d.severity, code: d.code, message: d.message, block: l.block, action: l.action }; })
+        var diags = job && !errs.length ? (function () { var rs = wgRulesGet(); return wgVerify(job).diagnostics.map(function (d) { var lv = wgRuleLevel(d, rs); if (!lv || lv === 'info') return null; var l = wgLoc(job, d.path); return { severity: lv === 'error' ? 'error' : 'warning', code: d.code, message: d.message, block: l.block, action: l.action }; }).filter(Boolean); })()
           .filter(function (d) { return !only || (d.block !== undefined && only.indexOf(d.block) >= 0); }).slice(0, 40) : [];
         step('Prüfung des Vorschlags: ' + (errs.length ? errs.length + ' Studio-Fehler' : diags.filter(function (d) { return d.severity === 'error'; }).length + ' Fehler, ' + diags.filter(function (d) { return d.severity !== 'error'; }).length + ' Warnungen'));
         return { ok: !errs.length && !diags.some(function (d) { return d.severity === 'error'; }), studioErrors: errs.slice(0, 20), verifier: diags };
