@@ -150,3 +150,15 @@ test('OData-Filter: Guid als Text in Anführungszeichen ist erlaubt (keine Warnu
   const msgs = D.checkJob(job, { PPP: snap() }).map((x) => x.level + ' ' + x.msg);
   assert.ok(!msgs.some((m) => /Typvergleich \(filter\)/.test(m)), JSON.stringify(msgs));
 });
+
+test('filter mit Parameter-Verkettung: Parameter ist keine Spalte, Literale werden weiter geprüft', () => {
+  const mk = (flt) => C.yamlToJob(['job:', '  id: a', '  name: T', '  description: d', 'blocks:', '  - block: "1"', '    actions:',
+    '      - QueryOData: ODATA_P', '        system: PPP', '        entity: tpg_projects', '        select: tpg_projectid',
+    '        filter: ' + JSON.stringify(flt), '        into: "@P"'].join('\n')).job;
+  const msgs = (f) => D.checkJob(mk(f), { PPP: snap() }).map((i) => i.level + ' ' + i.msg).join('\n');
+  const a = msgs("'tpg_subject eq ''' + currentPSLinkQueueEntryId + ''''");
+  assert.doesNotMatch(a, /currentPSLinkQueueEntryId|__nq__/, a);
+  const b = msgs("'tpg_nichtda eq ''' + currentPSLinkQueueEntryId + ''''");
+  assert.match(b, /Spalte „tpg_nichtda“/, b);
+  assert.equal(D.unLiteral ? D.unLiteral("'a eq ''' + x + ''''") : null, null);
+});

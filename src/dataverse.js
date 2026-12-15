@@ -266,10 +266,35 @@
   /* Prüfung                                                              */
   /* ------------------------------------------------------------------ */
   // OData-Textliteral 'abc ''x'' ' → abc 'x'
-  function unLiteral(s) {
+  var NQ_PH = '__nq__';
+  /**
+   * Text eines NQuery-Ausdrucks für OData (filter, select …).
+   * Ein einzelnes Literal 'abc' wird zu abc. Bei Verkettungen ('a eq ''' + param + '''') werden die
+   * Literale zusammengesetzt; nur mit withParams werden die Nicht-Literal-Teile durch einen Platzhalter ersetzt.
+   */
+  function unLiteral(s, withParams) {
     s = String(s == null ? '' : s).trim();
-    if (/^'.*'$/.test(s)) return s.slice(1, -1).replace(/''/g, "'");
-    return null;
+    var parts = [], i = 0, cur = '', depth = 0, inS = false;
+    for (; i < s.length; i++) {
+      var c = s[i];
+      if (inS) { cur += c; if (c === "'") { if (s[i + 1] === "'") { cur += "'"; i++; } else inS = false; } continue; }
+      if (c === "'") { inS = true; cur += c; continue; }
+      if (c === '(') depth++; else if (c === ')') depth--;
+      if (c === '+' && depth === 0) { parts.push(cur.trim()); cur = ''; continue; }
+      cur += c;
+    }
+    if (inS) return null;
+    parts.push(cur.trim());
+    var lit = /^'((?:[^']|'')*)'$/, out = '', expr = false;
+    for (i = 0; i < parts.length; i++) {
+      var m = lit.exec(parts[i]);
+      if (m) out += m[1].replace(/''/g, "'");
+      else if (parts[i]) { expr = true; out += NQ_PH; }
+      else return null;
+    }
+    if (!parts.some(function (p) { return lit.test(p); })) return null;
+    if (expr && !withParams) return null;
+    return out;
   }
   function splitTop(s) {
     var out = [], depth = 0, cur = '';
@@ -289,7 +314,7 @@
     while ((m = re.exec(s))) {
       if (m[2]) continue; // Funktion
       var w = m[1];
-      if (ODATA_WORDS[w.toLowerCase()] || /^Microsoft\./.test(w)) continue;
+      if (ODATA_WORDS[w.toLowerCase()] || /^Microsoft\./.test(w) || w === NQ_PH) continue;
       if (/^[0-9a-f]{8}$/i.test(w)) continue;
       out.push(w);
     }
@@ -377,12 +402,12 @@
           var sel = Array.isArray(inp.select) ? inp.select : typeof inp.select === 'string' ? inp.select.split(',') : Object.keys(mm.props);
           sel.map(function (x) { return String(x).trim(); }).forEach(function (c) { var tc = typeClass(mm.props[c]); if (tc) map[c.toLowerCase()] = tc; });
           if (into) ptypes[into.toLowerCase()] = map;
-          var f = unLiteral(inp.filter);
+          var f = unLiteral(inp.filter, true);
           if (f) {
             var re = /([A-Za-z_]\w*)\s+(eq|ne|gt|ge|lt|le)\s+('(?:[^']|'')*'|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|-?\d+(?:\.\d+)?|true|false|null)/gi, fm;
             while ((fm = re.exec(f))) {
               var ct = typeClass(mm.props[fm[1]]), lit = fm[3];
-              if (!ct || /^null$/i.test(lit)) continue;
+              if (!ct || /^null$/i.test(lit) || lit.indexOf(NQ_PH) >= 0) continue;
               var lt = /^'/.test(lit) ? 'Text' : /^[0-9a-f]{8}-/i.test(lit) ? 'Guid' : /^(true|false)$/i.test(lit) ? 'Ja/Nein' : 'Zahl';
               if (ct === 'Datum' && lt === 'Text') lt = 'Datum';
               if (ct === 'Guid' && lt === 'Text') continue; // Guid als Text in Anführungszeichen ist im OData-Filter von PSLink erlaubt
@@ -481,7 +506,7 @@
             if (col in mm.navs) { add('error', 'select: „' + col + '“ ist eine Navigation, keine Spalte. Für die ID „' + (mm.navs[col][2] || '_' + col + '_value') + '“ verwenden, für Werte expand.', blk.id, aid, col); return; }
             add('error', 'select: Spalte „' + col + '“ gibt es in ' + inp.entity + ' nicht.' + hint(suggestCol(snap, t, col)), blk.id, aid, col);
           });
-          var f = unLiteral(inp.filter);
+          var f = unLiteral(inp.filter, true);
           if (f) filterIdents(f).forEach(function (path) {
             var segs = path.split('/'), cur = t;
             for (var k = 0; k < segs.length; k++) {

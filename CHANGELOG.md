@@ -2,6 +2,10 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.34.3 – 2026-12-15
+
+- Dataverse-Prüfung von OData-`filter`: Verkettete NQuery-Ausdrücke wie `'tpgch_entryid eq ''' + currentPSLinkQueueEntryId + ''''` werden jetzt richtig gelesen. Teile außerhalb der Hochkommas (Parameter, Funktionen) gelten als Werte und nicht mehr als Spalte der Tabelle. Spalten in den Literal-Teilen werden weiter geprüft. Ein Typvergleich mit einem solchen Wert wird nicht bemängelt.
+
 ## 1.34.2 – 2026-12-14
 
 - Autovervollständigung unter `into:` einer AnalyzeDifferences: Das Studio schlägt die vier Ausgaben `duplicates`, `operations`, `mappings` und `mappedOperations` vor (nur die noch fehlenden), als Wert jeweils den Standardparameter und die Parameter des Jobs.
