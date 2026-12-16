@@ -719,3 +719,9 @@ Jobs ausblenden|Hide jobs
 Jobs einblenden: |Show jobs: 
 Jobs ausblenden: |Hide jobs: 
  Jobs| jobs
+Subjobs einblenden|Show sub jobs
+Subjobs ausblenden|Hide sub jobs
+Subjobs einblenden: |Show sub jobs: 
+Subjobs ausblenden: |Hide sub jobs: 
+ Subjobs ausgeblendet| sub jobs hidden
+ Jobs mit Fehlern| jobs with errors

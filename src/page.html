@@ -75,6 +75,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .main { min-height: 0; display: grid; grid-template-columns: var(--w-left, 270px) minmax(0, 1fr) var(--w-right, minmax(340px, 34%)); position: relative; }
 .splitter { position: absolute; top: 0; bottom: 0; width: 9px; margin-left: -4px; cursor: col-resize; z-index: 5; touch-action: none; }
 .splitter::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent; transition: background .12s; }
+.splitter::before { content: ""; position: absolute; top: 50%; left: 3px; width: 3px; height: 28px; margin-top: -14px; border-radius: 2px; background: var(--line-strong); opacity: .7; }
 .splitter:hover::after, .splitter:focus-visible::after, .splitter.drag::after { background: var(--accent); width: 3px; left: 3px; }
 .splitter:focus { outline: none; }
 body.resizing { cursor: col-resize; user-select: none; }
@@ -111,6 +112,13 @@ body.resizing .CodeMirror, body.resizing iframe { pointer-events: none; }
 .thead .tog { border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: 11px; width: 16px; }
 .thead .cnt { font: 500 11px/1 var(--f-mono); color: var(--muted); }
 .thead.cur .tn { color: var(--accent); }
+.thead .act { opacity: 0; transition: opacity .12s; }
+.thead:hover .act, .thead:focus-within .act { opacity: 1; }
+@media (hover: none) { .thead .act { opacity: 1; } }
+.thead .errs { font: 600 10.5px/1 var(--f-mono); color: #fff; background: var(--err, #c62828); border-radius: 8px; padding: 2px 6px; }
+.jobrow .mtog { border: 0; background: none; padding: 0; width: 14px; margin-left: -4px; cursor: pointer; color: var(--muted); font-size: 10px; }
+.jobrow .mtog + .dot { margin-left: -3px; }
+.jobrow .kc { font: 500 10.5px/1 var(--f-mono); color: var(--muted); }
 .tgroup + .tgroup { margin-top: 12px; }
 .thead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 8px; font: 600 12px/1.2 var(--f-head); letter-spacing: .03em; color: var(--muted); }
 .thead .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
@@ -686,7 +694,7 @@ var S = {
 };
 var D = window.PSDataverse;
 var LS_REFS = 'pslink-studio-show-refs';
-var LS_TFILTER = 'pslink-studio-tenant-filter', LS_TCOLLAPSED = 'pslink-studio-tenant-collapsed';
+var LS_MCOLLAPSED = 'pslink-studio-master-collapsed', LS_TFILTER = 'pslink-studio-tenant-filter', LS_TCOLLAPSED = 'pslink-studio-tenant-collapsed';
 function lsJson(k, d) { try { var v = JSON.parse(lsGet(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
 /* Mandantenfilter: Liste von Mandanten-IDs ('' = ohne Mandant); leer = alle */
 function tFilter() { return lsJson(LS_TFILTER, []); }
@@ -1011,7 +1019,7 @@ function loadIntoEditor(text, keepView) {
 function selectJob(id) {
   if (S.current && S.current !== id) flushSave();
   S.current = id;
-  if (id) { lsSet(LS_CUR, id); var oc = tCollapsed(), ok = (S.tenants[tenantOf(id)] ? tenantOf(id) : '') || '_'; if (oc[ok]) { delete oc[ok]; setTCollapsed(oc); } }
+  if (id) { lsSet(LS_CUR, id); var oc = tCollapsed(), ok = (S.tenants[tenantOf(id)] ? tenantOf(id) : '') || '_'; if (oc[ok]) { delete oc[ok]; setTCollapsed(oc); } var mc = lsJson(LS_MCOLLAPSED, {}), ch = false, m = S.jobs[id] && S.jobs[id].master, guard = 0; while (m && guard++ < 20) { if (mc[m]) { delete mc[m]; ch = true; } m = S.jobs[m] && S.jobs[m].master; } if (ch) lsSet(LS_MCOLLAPSED, JSON.stringify(mc)); }
   S.chat = [];
   var has = !!id;
   $('#emptyState').hidden = has;
@@ -1342,19 +1350,22 @@ function renderJobs() {
   if (S.mode === 'loading') { host.appendChild(el('p', { cls: 'note', text: 'Lade…', style: 'padding:0 8px' })); return; }
   var kids = {};
   ids.forEach(function (id) { var m = S.jobs[id].master; if (m && S.jobs[m] && m !== id && tenantOf(m) === tenantOf(id)) (kids[m] = kids[m] || []).push(id); });
+  var mColl = lsJson(LS_MCOLLAPSED, {});
   function row(id, depth, path) {
-    var isMaster = kids[id] && kids[id].length;
+    var isMaster = kids[id] && kids[id].length, mClosed = isMaster && !!mColl[id];
     var r = el('div', { cls: 'jobrow' + (id === S.current ? ' active' : ''), role: 'button', tabindex: '0', 'data-id': id, title: jobName(id) }, [
+      isMaster ? el('button', { type: 'button', cls: 'mtog', text: mClosed ? '▸' : '▾', 'aria-expanded': mClosed ? 'false' : 'true', title: mClosed ? 'Subjobs einblenden' : 'Subjobs ausblenden', 'aria-label': (mClosed ? 'Subjobs einblenden: ' : 'Subjobs ausblenden: ') + jobName(id), onclick: function (e) { e.stopPropagation(); var o = lsJson(LS_MCOLLAPSED, {}); if (mClosed) delete o[id]; else o[id] = 1; lsSet(LS_MCOLLAPSED, JSON.stringify(o)); renderJobs(); } }) : null,
       el('span', { cls: 'dot' }),
       el('span', { cls: 'nm', text: jobName(id) }),
       S.jobs[id].ref ? el('span', { cls: 'role', text: 'REF', title: 'Referenzjob' }) : null,
+      mClosed ? el('span', { cls: 'kc', text: '+' + kids[id].length, title: kids[id].length + ' Subjobs ausgeblendet' }) : null,
       isMaster ? el('span', { cls: 'role', text: 'MASTER' }) : null,
       isSub(id) ? el('span', { cls: 'role sub', text: 'SUB', title: 'Subjob: nur Blöcke, geht im JSON des Masterjobs auf' }) : (S.jobs[id].master && S.jobs[S.jobs[id].master] ? el('span', { cls: 'role', text: 'JSON', title: 'Eigenständiger Job mit Masterjob – wird als eigenes JSON exportiert' }) : null)
     ]);
     r.addEventListener('click', function () { selectJob(id); });
     r.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectJob(id); } });
     var wrap = el('div', null, [r]);
-    if (isMaster && path.indexOf(id) < 0) {
+    if (isMaster && !mClosed && path.indexOf(id) < 0) {
       var k = el('div', { cls: 'kids' });
       kids[id].forEach(function (c) { k.appendChild(row(c, depth + 1, path.concat(id))); });
       wrap.appendChild(k);
@@ -1376,14 +1387,15 @@ function renderJobs() {
       var dvl = t ? t.links.filter(function (l) { return isDvType(l.type); }) : [];
       var loaded = dvl.filter(function (l) { return S.snapInfo[snapKey(tid, l.name)]; }).length;
       var tName = t ? t.name : 'Ohne Mandant';
-      g.appendChild(el('div', { cls: 'thead' + (tid === curT ? ' cur' : '') }, [
+      g.appendChild(el('div', { cls: 'thead' + (tid === curT ? ' cur' : ''), 'data-tid': tid }, [
         el('button', { type: 'button', cls: 'tog', text: closed ? '▸' : '▾', 'aria-expanded': closed ? 'false' : 'true', title: (closed ? 'Jobs einblenden' : 'Jobs ausblenden'), 'aria-label': (closed ? 'Jobs einblenden: ' : 'Jobs ausblenden: ') + tName, onclick: function () { var o = tCollapsed(); if (closed) delete o[tid || '_']; else o[tid || '_'] = 1; setTCollapsed(o); renderJobs(); } }),
         el('span', { cls: 'tn', text: tName, title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
+        el('span', { cls: 'errs', hidden: 'hidden' }),
         el('span', { cls: 'cnt', text: String(inG.length), title: inG.length + ' Jobs' }),
         t && dvl.length ? el('span', { cls: 'dv' + (loaded === dvl.length ? ' ok' : ''), text: 'DV ' + loaded + '/' + dvl.length, title: 'Dataverse-Links mit geladenen Metadaten' }) : null,
-        el('button', { type: 'button', text: '+ Job', title: 'Neuen Job ' + (t ? 'für ' + t.name : 'ohne Mandant') + ' anlegen', onclick: function () { newJob(tid); } }),
-        el('button', { type: 'button', text: '⇪', title: 'Bestehende Jobs (JSON oder YAML) ' + (t ? 'in „' + t.name + '“' : 'ohne Mandant') + ' importieren', 'aria-label': 'Jobs importieren', onclick: function () { importTarget = tid; $('#fileInput').click(); } }),
-        t ? el('button', { type: 'button', text: '⚙', title: 'Mandant bearbeiten', 'aria-label': 'Mandant ' + t.name + ' bearbeiten', onclick: function () { showTenants(tid); } }) : null
+        el('button', { type: 'button', cls: 'act', text: '+ Job', title: 'Neuen Job ' + (t ? 'für ' + t.name : 'ohne Mandant') + ' anlegen', onclick: function () { newJob(tid); } }),
+        el('button', { type: 'button', cls: 'act', text: '⇪', title: 'Bestehende Jobs (JSON oder YAML) ' + (t ? 'in „' + t.name + '“' : 'ohne Mandant') + ' importieren', 'aria-label': 'Jobs importieren', onclick: function () { importTarget = tid; $('#fileInput').click(); } }),
+        t ? el('button', { type: 'button', cls: 'act', text: '⚙', title: 'Mandant bearbeiten', 'aria-label': 'Mandant ' + t.name + ' bearbeiten', onclick: function () { showTenants(tid); } }) : null
       ]));
     }
     if (!closed) inG.forEach(function (id) {
@@ -1461,7 +1473,14 @@ function renderTFilter(groups, ids) {
   };
 }
 document.addEventListener('click', function () { var p = document.querySelector('#tFilter .tfpop'); if (p) { p.remove(); $('#tfBtn').setAttribute('aria-expanded', 'false'); } });
+function jobHasErr(id) { return id === S.current && S.parsed ? !S.parsed.ok : !quickCheck(id); }
 function updateJobRowState() {
+  var vis = sortedIds().filter(visibleJob);
+  $$('.thead[data-tid]').forEach(function (h) {
+    var tid = h.getAttribute('data-tid'), b = h.querySelector('.errs'); if (!b) return;
+    var ne = vis.filter(function (id) { return (S.tenants[tenantOf(id)] ? tenantOf(id) : '') === tid && jobHasErr(id); }).length;
+    b.hidden = !ne; b.textContent = String(ne); b.title = ne + ' Jobs mit Fehlern';
+  });
   $$('.jobrow').forEach(function (r) {
     var id = r.getAttribute('data-id');
     var d = r.querySelector('.dot');
@@ -1748,7 +1767,7 @@ function initSplitters() {
   function total() { return main.getBoundingClientRect().width; }
   function clamp() {
     var t = total(); if (!t) return;
-    if (w.left != null) w.left = Math.max(180, Math.min(w.left, Math.min(520, t - 600)));
+    if (w.left != null) w.left = Math.max(180, Math.min(w.left, Math.min(760, t - 600)));
     if (w.right != null) w.right = Math.max(280, Math.min(w.right, t - (w.left != null ? w.left : 270) - 320));
   }
   function apply() {

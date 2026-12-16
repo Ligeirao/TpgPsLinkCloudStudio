@@ -2,6 +2,13 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.36.0 – 2026-12-16
+
+- Masterjobs auf- und zuklappen: Ein Pfeil vor dem Masterjob blendet seine Subjobs ein oder aus. Zugeklappt zeigt „+n“ die Anzahl. Wird ein Subjob geöffnet, klappt sein Master automatisch auf.
+- Fehlerzahl pro Mandant: Eine rote Zahl in der Kopfzeile zeigt, wie viele Jobs des Mandanten Fehler haben. Sie ist auch bei zugeklapptem Mandanten sichtbar und wird beim Tippen aktualisiert.
+- Kompaktere Mandanten-Kopfzeile: „+ Job“, Import und ⚙ erscheinen erst, wenn die Maus darüber ist oder die Tastatur dort steht. Auf Touch-Geräten bleiben sie sichtbar.
+- Breite der Jobliste: Der Griff zum Ziehen ist jetzt sichtbar markiert, und die Leiste darf bis 760 px breit werden (bisher 520 px).
+
 ## 1.35.0 – 2026-12-16
 
 - Mandantenfilter in der Jobliste: eine Auswahlbox mit Mehrfachauswahl, Suchfeld und Jobanzahl pro Mandant. „Alle“ setzt den Filter zurück, „Nur Treffer“ wählt alle Mandanten, die zur Suche passen. Der Mandant des geöffneten Jobs bleibt immer sichtbar. Die Auswahl bleibt erhalten.
