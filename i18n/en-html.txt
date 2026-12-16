@@ -104,3 +104,8 @@ Nächster Treffer|Next match
 Doppelklick: Stelle im YAML zeigen|Double-click: show the place in the YAML
 Stelle am Cursor im JSON zeigen – Strg+Alt+J|Show the place at the cursor in the JSON – Ctrl+Alt+J
 ⇢ Im JSON zeigen|⇢ Show in JSON
+Alle Mandanten|All clients
+Alle auf|Expand all
+Alle zu|Collapse all
+Alle Mandanten aufklappen|Expand all clients
+Alle Mandanten zuklappen|Collapse all clients

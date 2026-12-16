@@ -97,6 +97,20 @@ body.resizing .CodeMirror, body.resizing iframe { pointer-events: none; }
 .jobrow .role.sub { border-style: dashed; }
 .kids { margin-left: 14px; border-left: 1px dashed var(--line-strong); padding-left: 4px; }
 .tgroup { margin-top: 6px; }
+.tfilter { position: relative; margin: 6px 0 4px; }
+.tfilter .tfbtn { width: 100%; display: flex; align-items: center; gap: 6px; text-align: left; font: inherit; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 5px; background: var(--bg); color: var(--ink); cursor: pointer; }
+.tfilter .tfbtn span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tfpop { position: absolute; z-index: 30; left: 0; right: 0; top: calc(100% + 4px); background: var(--bg); border: 1px solid var(--line-strong); border-radius: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 6px; max-height: 340px; display: flex; flex-direction: column; gap: 4px; }
+.tfpop input[type=search] { width: 100%; box-sizing: border-box; }
+.tfpop .tflist { overflow-y: auto; min-height: 0; }
+.tfpop label { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+.tfpop label:hover { background: var(--panel); }
+.tfpop label .n { margin-left: auto; color: var(--muted); font: 500 11px/1 var(--f-mono); }
+.tfpop .tfacts { display: flex; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--line); padding-top: 6px; }
+.tftools { display: flex; gap: 6px; justify-content: flex-end; margin-bottom: 2px; }
+.thead .tog { border: 0; background: none; padding: 0 2px; cursor: pointer; color: var(--muted); font-size: 11px; width: 16px; }
+.thead .cnt { font: 500 11px/1 var(--f-mono); color: var(--muted); }
+.thead.cur .tn { color: var(--accent); }
 .tgroup + .tgroup { margin-top: 12px; }
 .thead { display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 8px; font: 600 12px/1.2 var(--f-head); letter-spacing: .03em; color: var(--muted); }
 .thead .tn { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
@@ -435,6 +449,8 @@ table.t td.link { cursor: pointer; color: var(--accent); }
         <div class="sec">
           <div class="sec-head"><span class="label">Jobs</span><button class="btn sm ghost" type="button" id="btnTenants">Mandanten</button><button class="btn sm ghost" type="button" id="btnKb" title="Skills: Arbeitsweise und Regeln für den KI-Assistenten – global und pro Mandant">Skills</button><button class="btn sm ghost" type="button" id="btnAiCfg" title="KI-Modell wählen und einrichten – ohne Modell ist der KI-Assistent ausgeblendet">KI-Modell</button></div>
           <label class="check refswitch" for="chkShowRefs"><input type="checkbox" id="chkShowRefs"> Referenzjobs anzeigen <span class="badge" id="refCount"></span></label>
+          <div class="tfilter" id="tFilter"><button type="button" class="tfbtn" id="tfBtn" aria-haspopup="true" aria-expanded="false"><span id="tfLabel">Alle Mandanten</span>▾</button></div>
+          <div class="tftools"><button class="btn sm ghost" type="button" id="btnTExpand" title="Alle Mandanten aufklappen">Alle auf</button><button class="btn sm ghost" type="button" id="btnTCollapse" title="Alle Mandanten zuklappen">Alle zu</button></div>
           <div id="jobList"></div>
           <div class="jobmeta" id="jobMeta" hidden>
             <label for="selTenant">Mandant
@@ -670,6 +686,12 @@ var S = {
 };
 var D = window.PSDataverse;
 var LS_REFS = 'pslink-studio-show-refs';
+var LS_TFILTER = 'pslink-studio-tenant-filter', LS_TCOLLAPSED = 'pslink-studio-tenant-collapsed';
+function lsJson(k, d) { try { var v = JSON.parse(lsGet(k) || 'null'); return v == null ? d : v; } catch (e) { return d; } }
+/* Mandantenfilter: Liste von Mandanten-IDs ('' = ohne Mandant); leer = alle */
+function tFilter() { return lsJson(LS_TFILTER, []); }
+function tCollapsed() { return lsJson(LS_TCOLLAPSED, {}); }
+function setTCollapsed(o) { lsSet(LS_TCOLLAPSED, JSON.stringify(o)); }
 var LS_KB = 'pslink-studio-kb-global', LS_KEY = 'pslink-studio-jobs-v1', LS_CUR = 'pslink-studio-current', LS_TEN = 'pslink-studio-tenants-v1', LS_SNAP = 'pslink-studio-snapinfo-v1';
 
 function setStatus(kind, text) {
@@ -989,7 +1011,7 @@ function loadIntoEditor(text, keepView) {
 function selectJob(id) {
   if (S.current && S.current !== id) flushSave();
   S.current = id;
-  if (id) lsSet(LS_CUR, id);
+  if (id) { lsSet(LS_CUR, id); var oc = tCollapsed(), ok = (S.tenants[tenantOf(id)] ? tenantOf(id) : '') || '_'; if (oc[ok]) { delete oc[ok]; setTCollapsed(oc); } }
   S.chat = [];
   var has = !!id;
   $('#emptyState').hidden = has;
@@ -1343,26 +1365,32 @@ function renderJobs() {
   var hasLoose = ids.some(function (id) { return !tenantOf(id); });
   // (ids enthält nur sichtbare Jobs)
   if (hasLoose || !groups.length) groups.push('');
+  var flt = tFilter().filter(function (tid) { return tid === '' || S.tenants[tid]; }), coll = tCollapsed(), curT = S.current ? (S.tenants[tenantOf(S.current)] ? tenantOf(S.current) : '') : null;
+  renderTFilter(groups, ids);
+  if (flt.length) groups = groups.filter(function (tid) { return flt.indexOf(tid) >= 0 || tid === curT; });
   groups.forEach(function (tid) {
     var inG = ids.filter(function (id) { return tenantOf(id) === tid; });
-    var g = el('div', { cls: 'tgroup' });
+    var g = el('div', { cls: 'tgroup' }), closed = !!coll[tid || '_'];
     if (groups.length > 1 || tid || Object.keys(S.tenants).length) {
       var t = S.tenants[tid];
       var dvl = t ? t.links.filter(function (l) { return isDvType(l.type); }) : [];
       var loaded = dvl.filter(function (l) { return S.snapInfo[snapKey(tid, l.name)]; }).length;
-      g.appendChild(el('div', { cls: 'thead' }, [
-        el('span', { cls: 'tn', text: t ? t.name : 'Ohne Mandant', title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
+      var tName = t ? t.name : 'Ohne Mandant';
+      g.appendChild(el('div', { cls: 'thead' + (tid === curT ? ' cur' : '') }, [
+        el('button', { type: 'button', cls: 'tog', text: closed ? '▸' : '▾', 'aria-expanded': closed ? 'false' : 'true', title: (closed ? 'Jobs einblenden' : 'Jobs ausblenden'), 'aria-label': (closed ? 'Jobs einblenden: ' : 'Jobs ausblenden: ') + tName, onclick: function () { var o = tCollapsed(); if (closed) delete o[tid || '_']; else o[tid || '_'] = 1; setTCollapsed(o); renderJobs(); } }),
+        el('span', { cls: 'tn', text: tName, title: t ? t.name : 'Jobs ohne Mandant: keine Dataverse-Prüfung' }),
+        el('span', { cls: 'cnt', text: String(inG.length), title: inG.length + ' Jobs' }),
         t && dvl.length ? el('span', { cls: 'dv' + (loaded === dvl.length ? ' ok' : ''), text: 'DV ' + loaded + '/' + dvl.length, title: 'Dataverse-Links mit geladenen Metadaten' }) : null,
         el('button', { type: 'button', text: '+ Job', title: 'Neuen Job ' + (t ? 'für ' + t.name : 'ohne Mandant') + ' anlegen', onclick: function () { newJob(tid); } }),
         el('button', { type: 'button', text: '⇪', title: 'Bestehende Jobs (JSON oder YAML) ' + (t ? 'in „' + t.name + '“' : 'ohne Mandant') + ' importieren', 'aria-label': 'Jobs importieren', onclick: function () { importTarget = tid; $('#fileInput').click(); } }),
         t ? el('button', { type: 'button', text: '⚙', title: 'Mandant bearbeiten', 'aria-label': 'Mandant ' + t.name + ' bearbeiten', onclick: function () { showTenants(tid); } }) : null
       ]));
     }
-    inG.forEach(function (id) {
+    if (!closed) inG.forEach(function (id) {
       var m = S.jobs[id].master;
       if (!m || !S.jobs[m] || m === id || tenantOf(m) !== tid) g.appendChild(row(id, 0, []));
     });
-    if (!inG.length) g.appendChild(el('p', { cls: 'note', text: all.some(function (id) { return tenantOf(id) === tid; }) ? 'Nur Referenzjobs (ausgeblendet).' : 'Noch keine Jobs.', style: 'padding:0 8px' }));
+    if (!closed && !inG.length) g.appendChild(el('p', { cls: 'note', text: all.some(function (id) { return tenantOf(id) === tid; }) ? 'Nur Referenzjobs (ausgeblendet).' : 'Noch keine Jobs.', style: 'padding:0 8px' }));
     host.appendChild(g);
   });
   // Mandant select
@@ -1397,6 +1425,42 @@ function renderJobs() {
   updateJobRowState();
   renderCrumb();
 }
+function renderTFilter(groups, ids) {
+  var flt = tFilter().filter(function (tid) { return groups.indexOf(tid) >= 0; });
+  var name = function (tid) { return S.tenants[tid] ? S.tenants[tid].name : 'Ohne Mandant'; };
+  $('#tfLabel').textContent = !flt.length ? 'Alle Mandanten (' + groups.length + ')' : flt.length === 1 ? name(flt[0]) : flt.length + ' von ' + groups.length + ' Mandanten';
+  $('#tFilter').hidden = groups.length < 2;
+  $('#tfBtn').title = flt.length ? flt.map(name).join(', ') : '';
+  $('#tfBtn').onclick = function (e) {
+    e.stopPropagation();
+    var old = $('#tFilter .tfpop'); if (old) { old.remove(); $('#tfBtn').setAttribute('aria-expanded', 'false'); return; }
+    var sel = {}; flt.forEach(function (t) { sel[t] = 1; });
+    var pop = el('div', { cls: 'tfpop', role: 'dialog', 'aria-label': 'Mandanten auswählen' });
+    var q = el('input', { type: 'search', placeholder: 'Mandant suchen …', 'aria-label': 'Mandant suchen' }), list = el('div', { cls: 'tflist' });
+    function save() { var a = Object.keys(sel).filter(function (k) { return sel[k]; }); lsSet(LS_TFILTER, JSON.stringify(a.length === groups.length ? [] : a)); renderJobs(); }
+    function draw() {
+      list.textContent = ''; var term = q.value.trim().toLowerCase();
+      groups.forEach(function (tid) {
+        if (term && name(tid).toLowerCase().indexOf(term) < 0) return;
+        var cb = el('input', { type: 'checkbox' }); cb.checked = !!sel[tid];
+        cb.addEventListener('change', function () { sel[tid] = cb.checked; save(); });
+        list.appendChild(el('label', {}, [cb, el('span', { text: name(tid) }), el('span', { cls: 'n', text: String(ids.filter(function (id) { return tenantOf(id) === tid; }).length) })]));
+      });
+      if (!list.children.length) list.appendChild(el('p', { cls: 'note', text: 'Kein Mandant gefunden.' }));
+    }
+    q.addEventListener('input', draw);
+    var acts = el('div', { cls: 'tfacts' }, [
+      el('button', { type: 'button', cls: 'btn sm', text: 'Alle', onclick: function () { sel = {}; save(); draw(); } }),
+      el('button', { type: 'button', cls: 'btn sm', text: 'Nur Treffer', title: 'Nur die Mandanten wählen, die zur Suche passen', onclick: function () { var term = q.value.trim().toLowerCase(); sel = {}; groups.forEach(function (t) { if (!term || name(t).toLowerCase().indexOf(term) >= 0) sel[t] = 1; }); save(); draw(); } }),
+      el('button', { type: 'button', cls: 'btn sm', text: 'Schließen', onclick: function () { pop.remove(); $('#tfBtn').setAttribute('aria-expanded', 'false'); $('#tfBtn').focus(); } })
+    ]);
+    pop.appendChild(q); pop.appendChild(list); pop.appendChild(acts);
+    pop.addEventListener('click', function (ev) { ev.stopPropagation(); });
+    pop.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') { pop.remove(); $('#tfBtn').setAttribute('aria-expanded', 'false'); $('#tfBtn').focus(); } });
+    $('#tFilter').appendChild(pop); $('#tfBtn').setAttribute('aria-expanded', 'true'); draw(); q.focus();
+  };
+}
+document.addEventListener('click', function () { var p = document.querySelector('#tFilter .tfpop'); if (p) { p.remove(); $('#tfBtn').setAttribute('aria-expanded', 'false'); } });
 function updateJobRowState() {
   $$('.jobrow').forEach(function (r) {
     var id = r.getAttribute('data-id');
@@ -3836,6 +3900,8 @@ $('#selTenant').addEventListener('change', function (e) {
   renderJobs(); ensureSnaps(tid); reparse();
   toast(moved.length > 1 ? moved.length + ' Jobs (inkl. Subjobs) verschoben' : 'Mandant gesetzt');
 });
+$('#btnTExpand').addEventListener('click', function () { setTCollapsed({}); renderJobs(); });
+$('#btnTCollapse').addEventListener('click', function () { var o = {}; Object.keys(S.tenants).forEach(function (t) { o[t] = 1; }); o._ = 1; setTCollapsed(o); renderJobs(); });
 $('#chkShowRefs').addEventListener('change', function (e) {
   lsSet(LS_REFS, e.target.checked ? '1' : '0');
   renderJobs();

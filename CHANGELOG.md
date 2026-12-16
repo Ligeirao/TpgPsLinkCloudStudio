@@ -2,6 +2,11 @@
 
 Die aktuelle Version steht im Studio oben links neben dem Namen (Tooltip: Build-Zeitpunkt).
 
+## 1.35.0 – 2026-12-16
+
+- Mandantenfilter in der Jobliste: eine Auswahlbox mit Mehrfachauswahl, Suchfeld und Jobanzahl pro Mandant. „Alle“ setzt den Filter zurück, „Nur Treffer“ wählt alle Mandanten, die zur Suche passen. Der Mandant des geöffneten Jobs bleibt immer sichtbar. Die Auswahl bleibt erhalten.
+- Mandanten auf- und zuklappen: Pfeil vor dem Mandantennamen sowie „Alle auf“ und „Alle zu“. Zugeklappte Mandanten zeigen nur Kopfzeile und Jobanzahl. Wird ein Job geöffnet, klappt sein Mandant automatisch auf. Der Mandant des geöffneten Jobs ist farbig hervorgehoben.
+
 ## 1.34.3 – 2026-12-15
 
 - Dataverse-Prüfung von OData-`filter`: Verkettete NQuery-Ausdrücke wie `'tpgch_entryid eq ''' + currentPSLinkQueueEntryId + ''''` werden jetzt richtig gelesen. Teile außerhalb der Hochkommas (Parameter, Funktionen) gelten als Werte und nicht mehr als Spalte der Tabelle. Spalten in den Literal-Teilen werden weiter geprüft. Ein Typvergleich mit einem solchen Wert wird nicht bemängelt.

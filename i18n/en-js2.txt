@@ -703,3 +703,19 @@ Speichern|Save
 Regeln…|Rules…
  neu| new
 Workgroup-Meldungen pro Code abschalten oder herabstufen|Disable or downgrade workgroup messages per code
+Alle Mandanten (|All clients (
+ von | of 
+ Mandanten| clients
+Mandanten auswählen|Select clients
+Mandant suchen …|Search client …
+Mandant suchen|Search client
+Kein Mandant gefunden.|No client found.
+Alle|All
+Nur Treffer|Only matches
+Nur die Mandanten wählen, die zur Suche passen|Select only the clients that match the search
+Schließen|Close
+Jobs einblenden|Show jobs
+Jobs ausblenden|Hide jobs
+Jobs einblenden: |Show jobs: 
+Jobs ausblenden: |Hide jobs: 
+ Jobs| jobs
